@@ -74,12 +74,13 @@ class ReceiptService
 
         $api = 'https://tapi.bale.ai/bot' . $token;
 
-        // getFile را هم با GET و هم با POST امتحان می‌کنیم؛ بعضی نسخه‌های بله فقط یکی را می‌پذیرند
-        $j = self::getFile($api, $fileId);
-        if (!is_array($j) || empty($j['result']['file_path'])) {
-            $why = is_array($j) && isset($j['description']) ? (string)$j['description'] : 'پاسخ نامعتبر';
-            return array('ok' => false, 'bin' => '', 'ext' => '', 'error' => 'بله: ' . $why);
+        $gf = self::getFile($api, $fileId);
+        if ($gf['file'] === null) {
+            $why = 'پاسخ نامعتبر';
+            foreach ($gf['tries'] as $t) { $why = $t['note']; if ($t['code'] === 400) break; }
+            return array('ok' => false, 'bin' => '', 'ext' => '', 'error' => 'بله: ' . $why, 'tries' => $gf['tries']);
         }
+        $j = $gf['file'];
 
         $path = (string)$j['result']['file_path'];
         $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
@@ -104,40 +105,72 @@ class ReceiptService
         return array('ok' => true, 'bin' => $bin, 'ext' => $ext, 'error' => '');
     }
 
-    /** درخواست getFile با دو روش؛ خروجی آرایهٔ پاسخ بله */
-    private static function getFile(string $api, string $fileId): ?array
+    /** یک درخواست خام؛ خروجی: ['code'=>int,'body'=>string,'json'=>array|null,'err'=>string] */
+    private static function http(string $method, string $url, $payload = null, array $headers = array()): array
     {
-        // ۱) GET با پارامتر
-        $ch = curl_init($api . '/getFile?file_id=' . rawurlencode($fileId));
-        curl_setopt_array($ch, array(
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-        ));
-        $resp = curl_exec($ch);
+        $ch = curl_init($url);
+        $opt = array(
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS      => 3,
+            CURLOPT_CUSTOMREQUEST  => $method,
+        );
+        if ($payload !== null) $opt[CURLOPT_POSTFIELDS] = $payload;
+        if ($headers) $opt[CURLOPT_HTTPHEADER] = $headers;
+        curl_setopt_array($ch, $opt);
+        $body = curl_exec($ch);
         $err  = curl_error($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        $j = $resp !== false ? json_decode($resp, true) : null;
-        if (is_array($j) && !empty($j['result']['file_path'])) return $j;
+        $json = ($body !== false) ? json_decode($body, true) : null;
+        return array('code' => $code, 'body' => ($body === false ? '' : (string)$body), 'json' => is_array($json) ? $json : null, 'err' => $err);
+    }
 
-        // ۲) POST با JSON
-        $ch = curl_init($api . '/getFile');
-        curl_setopt_array($ch, array(
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode(array('file_id' => $fileId)),
-            CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-        ));
-        $resp2 = curl_exec($ch);
-        $err2  = curl_error($ch);
-        curl_close($ch);
-        $j2 = $resp2 !== false ? json_decode($resp2, true) : null;
-        if (is_array($j2) && !empty($j2['result']['file_path'])) return $j2;
+    /**
+     * getFile را با همهٔ شکل‌های پذیرفته‌شده امتحان می‌کند.
+     * خروجی: ['file'=>array|null, 'tries'=>array]
+     * طبق مستندات بله، هم query string و هم body پذیرفته می‌شود؛
+     * بعضی نسخه‌های سرور فقط یکی را قبول می‌کنند.
+     */
+    public static function getFile(string $api, string $fileId): array
+    {
+        $tries = array();
+        $variants = array(
+            'GET query'   => array('GET',  $api . '/getFile?file_id=' . rawurlencode($fileId), null, array()),
+            'POST json'   => array('POST', $api . '/getFile', json_encode(array('file_id' => $fileId)), array('Content-Type: application/json')),
+            'POST form'   => array('POST', $api . '/getFile', http_build_query(array('file_id' => $fileId)), array('Content-Type: application/x-www-form-urlencoded')),
+            'POST url'    => array('POST', $api . '/getFile?file_id=' . rawurlencode($fileId), '', array()),
+        );
 
-        // هیچ‌کدام نشد: پاسخ گویاتر را برگردان
-        if (is_array($j2)) return $j2;
-        if (is_array($j)) return $j;
-        return array('ok' => false, 'description' => $err2 !== '' ? $err2 : $err);
+        foreach ($variants as $label => $v) {
+            $r = self::http($v[0], $v[1], $v[2], $v[3]);
+            $desc = is_array($r['json']) && isset($r['json']['description']) ? (string)$r['json']['description'] : ($r['err'] !== '' ? $r['err'] : 'HTTP ' . $r['code']);
+            $tries[] = array('variant' => $label, 'code' => $r['code'], 'ok' => is_array($r['json']) ? !empty($r['json']['ok']) : false, 'note' => $desc);
+            if (is_array($r['json']) && !empty($r['json']['result']['file_path'])) {
+                return array('file' => $r['json'], 'tries' => $tries);
+            }
+        }
+        return array('file' => null, 'tries' => $tries);
+    }
+
+    /** تست دستی یک شناسه برای صفحهٔ عیب‌یابی */
+    public static function probe(string $fileId): array
+    {
+        $token = self::baleToken();
+        if ($token === '') return array('token' => '', 'me' => null, 'tries' => array());
+        $api = 'https://tapi.bale.ai/bot' . $token;
+        $me = self::http('GET', $api . '/getMe', null, array());
+        $gf = self::getFile($api, $fileId);
+        return array(
+            'tokenLen' => strlen($token),
+            'me' => is_array($me['json']) ? ($me['json']['result'] ?? null) : null,
+            'meErr' => is_array($me['json']) && isset($me['json']['description']) ? $me['json']['description'] : $me['err'],
+            'tries' => $gf['tries'],
+            'found' => $gf['file'] !== null,
+        );
     }
 
     /** ذخیرهٔ عکس روی سرور؛ خروجی نام فایل یا '' در صورت خطا */
