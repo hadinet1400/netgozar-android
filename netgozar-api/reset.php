@@ -93,10 +93,16 @@ function ngResetCols($pdo, $table) {
 }
 
 function ngResetHasTable($pdo, $table) {
+    // SHOW TABLES LIKE ? با prepared statement نیتیو کار نمی‌کند؛ از information_schema می‌خوانیم
     try {
-        $st = $pdo->prepare('SHOW TABLES LIKE ?');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
         $st->execute(array($table));
-        return (bool)$st->fetch();
+        if ((int)$st->fetchColumn() > 0) return true;
+    } catch (Exception $e) {}
+    try {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND LOWER(table_name) = LOWER(?)');
+        $st->execute(array($table));
+        return (int)$st->fetchColumn() > 0;
     } catch (Exception $e) { return false; }
 }
 
@@ -137,7 +143,7 @@ if ($NG_FATAL !== '') {
 
         if (!ngResetHasTable($db, 'ng_admins')) {
             try {
-                $db->exec("CREATE TABLE ng_admins (
+                $db->exec("CREATE TABLE IF NOT EXISTS ng_admins (
                     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                     username VARCHAR(64) NOT NULL,
                     pass_hash VARCHAR(255) NOT NULL DEFAULT '',
