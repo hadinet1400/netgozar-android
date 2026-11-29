@@ -85,6 +85,7 @@ try {
         
         if (file_exists($panelFile) && is_file($panelFile)) {
             $ext = strtolower(pathinfo($panelFile, PATHINFO_EXTENSION));
+            if ($ext === 'php') { require $panelFile; exit; }   // اسکریپت باید اجرا شود، نه متن خام
             $mimeTypes = [
                 'html' => 'text/html', 'css' => 'text/css', 'js' => 'application/javascript',
                 'json' => 'application/json', 'png' => 'image/png', 'svg' => 'image/svg+xml',

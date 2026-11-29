@@ -449,25 +449,28 @@ td .bar{flex:1 1 100%}
     <h1 id="ngaTitle">ورود به پنل مدیریت</h1>
     <div class="nga-sub" id="ngaSub">NetGozar Control Center</div>
     <div class="nga-warn" id="ngaWarn" hidden></div>
-    <label class="nga-f" for="ngaU"><span>نام کاربری</span>
-      <div class="nga-in">
-        <svg class="ic nga-ico"><use href="#i-users"/></svg>
-        <input id="ngaU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" placeholder="admin">
-      </div>
-    </label>
-    <label class="nga-f" for="ngaP"><span>رمز عبور</span>
-      <div class="nga-in">
-        <svg class="ic nga-ico"><use href="#i-key"/></svg>
-        <input id="ngaP" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••">
-        <button class="nga-eye" id="ngaEye" type="button" aria-label="نمایش رمز"><svg class="ic"><use href="#i-eye"/></svg></button>
-      </div>
-    </label>
-    <label class="nga-rem"><input type="checkbox" id="ngaRem" checked><span>مرا به خاطر بسپار</span></label>
-    <button class="nga-btn p" id="ngaGo" type="button">ورود</button>
-    <div class="nga-err" id="ngaErr" hidden></div>
-    <div class="nga-foot"><a href="../reset.php" target="_blank" rel="noopener">فراموشی رمز؟</a><span>اتصال امن</span></div>
+    <form method="post" action="login.php" autocomplete="on" id="ngaForm">
+      <label class="nga-f" for="ngaU"><span>نام کاربری</span>
+        <div class="nga-in">
+          <svg class="ic nga-ico"><use href="#i-users"/></svg>
+          <input id="ngaU" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" placeholder="username" required>
+        </div>
+      </label>
+      <label class="nga-f" for="ngaP"><span>رمز عبور</span>
+        <div class="nga-in">
+          <svg class="ic nga-ico"><use href="#i-key"/></svg>
+          <input id="ngaP" name="password" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••" required>
+          <button class="nga-eye" id="ngaEye" type="button" aria-label="نمایش رمز"><svg class="ic"><use href="#i-eye"/></svg></button>
+        </div>
+      </label>
+      <label class="nga-rem"><input type="checkbox" id="ngaRem" checked><span>مرا به خاطر بسپار</span></label>
+      <button class="nga-btn p" id="ngaGo" type="submit">ورود</button>
+      <div class="nga-err" id="ngaErr" hidden></div>
+    </form>
+    <div class="nga-foot"><a href="../reset.php" target="_blank" rel="noopener">فراموشی رمز؟</a><a href="login.php?debug=1" target="_blank" rel="noopener">تشخیص</a></div>
   </div>
 </div>
+
 <div class="shell" id="shell" hidden>
   <div class="scrim" id="scrim" data-act="nav-close"></div>
   <aside class="side" id="side">
@@ -532,7 +535,7 @@ var ROUTES="../routes/",LS="ng_admin_token",LN="ng_admin_name";
 var listeners={},st={token:"",name:"",ready:false,expired:false,busy:false};
 function rc(n){var m=document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"));return m?decodeURIComponent(m[1]):""}
 function wc(n,v,d){try{document.cookie=n+"="+encodeURIComponent(v)+"; path=/; max-age="+(d*86400)+"; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"")}catch(e){}}
-function load(){st.token=localStorage.getItem(LS)||sessionStorage.getItem(LS)||rc("ng_token")||"";st.name=localStorage.getItem(LN)||"admin"}
+function load(){st.token=rc("ng_token")||localStorage.getItem(LS)||sessionStorage.getItem(LS)||"";st.name=localStorage.getItem(LN)||sessionStorage.getItem(LN)||"admin"}
 function save(t,n,remember){st.token=t;st.name=n||st.name||"admin";try{if(remember===false){localStorage.removeItem(LS);sessionStorage.setItem(LS,t);sessionStorage.setItem(LN,st.name)}else{localStorage.setItem(LS,t);localStorage.setItem(LN,st.name)}}catch(e){}wc("ng_token",t,7)}
 function emit(ev,d){(listeners[ev]||[]).forEach(function(f){try{f(d)}catch(e){console.error(e)}})}
 function on(ev,f){(listeners[ev]=listeners[ev]||[]).push(f)}
@@ -564,42 +567,27 @@ function setErr(m){var e=document.getElementById("ngaErr");if(!e)return;e.textCo
 function show(mode){var root=document.getElementById("nga");if(!root)return;root.hidden=false;document.body.classList.add("nga-lock");var T=document.getElementById("ngaTitle"),S=document.getElementById("ngaSub"),W=document.getElementById("ngaWarn");if(mode==="expired"){T.textContent="نشست شما منقضی شد";S.textContent="برای ادامه دوباره وارد شوید";W.hidden=false;W.textContent="نشست قبلی معتبر نبود یا منقضی شده است."}else{T.textContent="ورود به پنل مدیریت";S.textContent="NetGozar Control Center";W.hidden=true}setErr("");setTimeout(function(){var u=document.getElementById("ngaU"),p=document.getElementById("ngaP");if(u&&u.value){if(p)p.focus()}else if(u){u.focus()}},80)}
 function hide(){var r=document.getElementById("nga");if(r)r.hidden=true;document.body.classList.remove("nga-lock");setErr("");var p=document.getElementById("ngaP");if(p)p.value=""}
 function expired(m){if(st.expired)return;st.expired=true;log("401 — "+m,"er");emit("authfail",m);show("expired")}
-function doLogin(){
-  var uEl=document.getElementById("ngaU"),pEl=document.getElementById("ngaP");
-  var u=(uEl&&uEl.value||"").trim(),p=(pEl&&pEl.value)||"";
-  if(!u||!p){setErr("نام کاربری و رمز عبور را وارد کنید.");return}
-  if(st.busy)return;st.busy=true;
-  var b=document.getElementById("ngaGo");
-  if(b){b.disabled=true;b.innerHTML='<span class="nga-spin"></span> در حال ورود…'}
-  setErr("");
-  var rem=document.getElementById("ngaRem");
-  fetch(ROUTES+"admin.php?action=login&_ts="+Date.now(),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},cache:"no-store",credentials:"same-origin",body:JSON.stringify({username:u,password:p})})
-  .then(function(r){return r.text().then(function(t){
-    var d=null;try{d=JSON.parse(t)}catch(e){}
-    if(!d)throw new Error("پاسخ سرور نامعتبر بود (HTTP "+r.status+") — احتمالاً خطای PHP در admin.php");
-    if(!r.ok||d.error)throw new Error(d.error||("ورود ناموفق (HTTP "+r.status+")"));
-    if(!d.token)throw new Error("سرور توکن برنگرداند");
-    return d;
-  })})
-  .then(function(d){
-    save(d.token,(d.admin&&d.admin.username)||u,!(rem&&!rem.checked));
-    st.expired=false;st.ready=true;
-    log("ورود موفق","ok");hide();emit("ready",{name:st.name});
-    req("whoami",{method:"GET"}).then(function(r){if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}}).catch(function(){});
-  })
-  .catch(function(e){setErr(e.message);log("خطا: "+e.message,"er")})
-  .then(function(){st.busy=false;if(b){b.disabled=false;b.textContent="ورود"}});
-}
 function boot(){
   load();
-  var go=document.getElementById("ngaGo"),uEl=document.getElementById("ngaU"),pEl=document.getElementById("ngaP"),eye=document.getElementById("ngaEye");
-  if(uEl&&st.name&&st.name!=="admin")uEl.value=st.name;
-  if(go)go.addEventListener("click",doLogin);
-  if(pEl)pEl.addEventListener("keydown",function(e){if(e.key==="Enter")doLogin()});
-  if(uEl)uEl.addEventListener("keydown",function(e){if(e.key==="Enter"&&pEl)pEl.focus()});
+  var pEl=document.getElementById("ngaP"),uEl=document.getElementById("ngaU"),eye=document.getElementById("ngaEye"),frm=document.getElementById("ngaForm");
   if(eye&&pEl)eye.addEventListener("click",function(){var vis=pEl.type==="password";pEl.type=vis?"text":"password";eye.classList.toggle("on",vis);try{pEl.focus()}catch(e){}});
-  if(st.token){st.ready=true;hide();emit("ready",{name:st.name,cached:true});req("whoami",{method:"GET"}).then(function(r){if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}}).catch(function(e){log("whoami: "+e.message,"wn");try{localStorage.removeItem(LS);sessionStorage.removeItem(LS)}catch(x){}})}
-  else show("login");
+  if(frm){frm.addEventListener("submit",function(e){
+    var u=(uEl&&uEl.value||"").trim(),p=(pEl&&pEl.value)||"";
+    if(!u||!p){e.preventDefault();setErr("نام کاربری و رمز عبور را وارد کنید.");return}
+    setErr("");var b=document.getElementById("ngaGo");if(b){b.disabled=true;b.innerHTML='<span class="nga-spin"></span> در حال ورود…'}
+  })}
+  if(st.token){
+    st.ready=true;hide();emit("ready",{name:st.name,cached:true});
+    req("whoami",{method:"GET"}).then(function(r){
+      if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}
+    }).catch(function(e){
+      log("whoami: "+e.message,"wn");
+      st.token="";st.ready=false;
+      try{localStorage.removeItem(LS);sessionStorage.removeItem(LS)}catch(x){}
+      wc("ng_token","",-1);
+      show("expired");
+    });
+  } else show("login");
 }
 function logout(){st.token="";st.ready=false;st.expired=false;try{localStorage.removeItem(LS);sessionStorage.removeItem(LS)}catch(e){}wc("ng_token","",-1);emit("logout");show("login")}
 window.NGAuth={boot:boot,on:on,req:req,xhr:xhr,logout:logout,log:log,routes:ROUTES,get token(){return st.token},get name(){return st.name},get ready(){return st.ready}};
