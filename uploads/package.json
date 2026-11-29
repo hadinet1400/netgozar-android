@@ -1,0 +1,86 @@
+{
+  "name": "netgozar",
+  "version": "1.5.0",
+  "description": "NetGozar — Secure anti-sanction client, DNS manager and gaming optimizer",
+  "main": "main.js",
+  "author": "NetGozar",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "preflight": "node tools/preflight.js",
+    "ico": "node tools/make-icons.js",
+    "build": "node tools/preflight.js && electron-builder --win nsis portable --x64",
+    "build:fast": "electron-builder --win nsis portable --x64",
+    "dist": "electron-builder --win nsis --x64",
+    "portable": "electron-builder --win portable --x64",
+    "audit:files": "node tools/organize.js"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "top.netgozar.app",
+    "productName": "NetGozar",
+    "copyright": "© NetGozar",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "requireAdministrator",
+      "legalTrademarks": "NetGozar",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetGozar",
+      "menuCategory": "NetGozar",
+      "artifactName": "NetGozar-${version}-Setup.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "unicode": true
+    },
+    "portable": {
+      "artifactName": "NetGozar-Portable-${version}.exe",
+      "requestExecutionLevel": "admin",
+      "unicode": true,
+      "unpackDirName": "NetGozar"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "core/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json",
+      "!**/*.bak",
+      "!**/*.bak2",
+      "!**/*.bak3",
+      "!**/*.bak4",
+      "!**/*.rejected",
+      "!**/*.map",
+      "!**/node_modules/*/{CHANGELOG.md,README.md,readme.md}"
+    ],
+    "extraResources": [
+      { "from": "assets", "to": "assets", "filter": ["**/*"] },
+      { "from": "build/icon.ico", "to": "icon.ico" }
+    ],
+    "publish": null
+  }
+}
