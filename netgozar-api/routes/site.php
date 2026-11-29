@@ -204,17 +204,37 @@ function siteOrder()
         siteOut(array('ok' => false, 'error' => 'برای ثبت سفارش، سریال خود را وارد کنید یا از ربات خرید کنید.', 'code' => 'NO_SERIAL'), 400);
     }
 
+    // وضعیت فعلی کاربر: آیا از قبل سرویس فعال دارد؟ سفارش در انتظار دارد؟
+    $hasActivePlan = false;
+    $pendingCount = 0;
+    try {
+        $q1 = $db->prepare("SELECT COUNT(*) FROM ng_user_servers WHERE user_id = ? AND state = 'active'");
+        $q1->execute(array((int)$user['id']));
+        $hasActivePlan = ((int)$q1->fetchColumn() > 0);
+    } catch (Throwable $e) {
+        $hasActivePlan = ((int)($user['total_traffic'] ?? 0) > 0);
+    }
+    try {
+        $q2 = $db->prepare("SELECT COUNT(*) FROM ng_orders WHERE user_id = ? AND status = 'pending'");
+        $q2->execute(array((int)$user['id']));
+        $pendingCount = (int)$q2->fetchColumn();
+    } catch (Throwable $e) {}
+
     /* ---- ثبت سفارش ---- */
     $st = $db->prepare('INSERT INTO ng_orders (user_id, plan_id, type, amount_toman, traffic_gb, days) VALUES (?,?,?,?,?,?)');
     $st->execute(array((int)$user['id'], $planId > 0 ? $planId : null, $type, $amount, $gb, $days));
+
+    // شناسه را همان لحظه بگیر؛ قبل از هر UPDATE دیگر
+    $orderId = (int)$db->lastInsertId();
+    if ($orderId <= 0) siteOut(array('ok' => false, 'error' => 'ثبت سفارش ناموفق بود؛ دوباره تلاش کنید.'), 500);
+
     if ($phone !== '') {
-        try { getDb()->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($phone, (int)getDb()->lastInsertId())); }
+        try { $db->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($phone, $orderId)); }
         catch (Throwable $e) {
-            try { getDb()->exec("ALTER TABLE ng_orders ADD COLUMN `phone` VARCHAR(20) NULL");
-                  getDb()->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($phone, (int)getDb()->lastInsertId())); } catch (Throwable $e2) {}
+            try { $db->exec("ALTER TABLE ng_orders ADD COLUMN `phone` VARCHAR(20) NULL");
+                  $db->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($phone, $orderId)); } catch (Throwable $e2) {}
         }
     }
-    $orderId = (int)$db->lastInsertId();
 
     // کد پیگیری قطعی و مستقل از ستون‌های دیتابیس: فقط از شناسهٔ سفارش ساخته می‌شود
     siteEnsureSchema();
@@ -239,8 +259,9 @@ function siteOrder()
         'ok'        => true,
         'order_id'  => $orderId,
         'code'      => $code,
-        'order_id'  => $orderId,
         'phone'     => $phone,
+        'has_plan'  => $hasActivePlan ? 1 : 0,
+        'pending_count' => $pendingCount,
         'amount'    => $amount,
         'gb'        => $gb,
         'days'      => $days,
@@ -270,13 +291,47 @@ function ngCacheFlushPublic()
 }
 
 /* ==================== وضعیت سفارش ==================== */
+/* خروجی یکسان وضعیت سفارش */
+function siteOrderPayload($o)
+{
+    return array(
+        'id' => (int)$o['id'],
+        'status' => (string)$o['status'],
+        'status_fa' => $o['status'] === 'pending' ? 'در انتظار بررسی' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده'),
+        'gb' => (float)$o['traffic_gb'],
+        'days' => (int)$o['days'],
+        'amount' => (int)$o['amount_toman'],
+        'note' => (string)($o['admin_note'] ?? ''),
+        'created_at' => (string)$o['created_at'],
+        'code' => strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$o['id']), 0, 8)),
+    );
+}
+
 function siteOrderStatus()
 {
-    $codeRaw = trim((string)(isset($_GET['code']) ? $_GET['code'] : ''));
-    $phoneIn = sitePhone(isset($_GET['phone']) ? $_GET['phone'] : '');
+    $codeRaw  = trim((string)(isset($_GET['code']) ? $_GET['code'] : ''));
+    $phoneIn  = sitePhone(isset($_GET['phone']) ? $_GET['phone'] : '');
+    $serialIn = strtoupper(trim((string)(isset($_GET['serial']) ? $_GET['serial'] : '')));
     $code = strtoupper($codeRaw);
-    if ($code === '' && $phoneIn === '') siteOut(array('ok' => false, 'error' => 'کد پیگیری یا شماره موبایل لازم است.'), 400);
+    if ($code === '' && $phoneIn === '' && $serialIn === '') {
+        siteOut(array('ok' => false, 'error' => 'کد پیگیری، شماره موبایل یا سریال لازم است.'), 400);
+    }
     ngRateLimit('site-status:' . ngClientIp(), 30, 60);
+
+    // پیگیری با سریال: آخرین سفارش همان کاربر
+    if ($serialIn !== '' && $code === '' && $phoneIn === '') {
+        if (!preg_match('/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $serialIn)) {
+            siteOut(array('ok' => false, 'error' => 'سریال معتبر نیست.'), 400);
+        }
+        $dbs = getDb();
+        $q = $dbs->prepare("SELECT o.id, o.status, o.traffic_gb, o.days, o.amount_toman, o.created_at, o.admin_note
+                            FROM ng_orders o JOIN ng_users u ON u.id = o.user_id
+                            WHERE u.serial_key = ? ORDER BY o.id DESC LIMIT 1");
+        $q->execute(array($serialIn));
+        $found = $q->fetch() ?: null;
+        if (!$found) siteOut(array('ok' => false, 'error' => 'برای این سریال سفارشی ثبت نشده است.'), 404);
+        $code = strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$found['id']), 0, 8));
+    }
 
     // پیگیری با شماره موبایل: آخرین سفارش همان شماره
     if ($phoneIn !== '' && $code === '') {
@@ -312,14 +367,19 @@ function siteOrderStatus()
         }
         if (!$found) siteOut(array('ok' => false, 'error' => 'سفارشی با این شماره ثبت نشده است.'), 404);
         $code = strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$found['id']), 0, 8));
+        $order = $found;
     }
+    if (!isset($order)) $order = null;
 
     $db = getDb();
     if ($code === '' || !preg_match('/^[A-Z0-9]{6,16}$/', $code)) {
         siteOut(array('ok' => false, 'error' => 'کد پیگیری معتبر نیست.'), 400);
     }
+    // اگر با شماره یا سریال پیدا شد، همان را استفاده کن و دوباره نگرد
+    if (is_array($order)) {
+        siteOut(array('ok' => true, 'order' => siteOrderPayload($order)));
+    }
     $orderIdIn = (int)(isset($_GET['order_id']) ? $_GET['order_id'] : 0);
-    $order = null;
     if ($orderIdIn > 0 && hash_equals(siteCodeFor($orderIdIn), $code)) {
         $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE id = ? LIMIT 1');
         $st->execute(array($orderIdIn));
@@ -342,19 +402,7 @@ function siteOrderStatus()
     $o = $order;
     if (!$o) siteOut(array('ok' => false, 'error' => 'سفارش پیدا نشد.'), 404);
 
-    siteOut(array(
-        'ok' => true,
-        'order' => array(
-            'id' => (int)$o['id'],
-            'status' => (string)$o['status'],
-            'status_fa' => $o['status'] === 'pending' ? 'در انتظار بررسی' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده'),
-            'gb' => (float)$o['traffic_gb'],
-            'days' => (int)$o['days'],
-            'amount' => (int)$o['amount_toman'],
-            'note' => (string)($o['admin_note'] ?? ''),
-            'created_at' => (string)$o['created_at'],
-        ),
-    ));
+    siteOut(array('ok' => true, 'order' => siteOrderPayload($o)));
 }
 
 /* ==================== صدور سریال بدون ربات ==================== */
@@ -475,12 +523,27 @@ function siteReceipt()
     siteEnsureSchema();
     $db = getDb();
     $orderIdIn = (int)($in['order_id'] ?? 0);
+    $serialIn  = strtoupper(trim((string)($in['serial'] ?? '')));
 
     // مسیر اصلی: کد از روی شناسهٔ سفارش بازسازی و مقایسه می‌شود (بدون وابستگی به ستون)
     if ($orderIdIn > 0 && hash_equals(siteCodeFor($orderIdIn), $code)) {
         $st = $db->prepare('SELECT * FROM ng_orders WHERE id = ? LIMIT 1');
         $st->execute(array($orderIdIn));
         $order = $st->fetch() ?: null;
+    } elseif ($serialIn !== '' && preg_match('/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $serialIn)) {
+        // بدون کد معتبر: آخرین سفارش در انتظار همان سریال (کاربر کد را گم کرده)
+        $order = null;
+        try {
+            $q = $db->prepare("SELECT o.* FROM ng_orders o JOIN ng_users u ON u.id = o.user_id
+                               WHERE u.serial_key = ? AND o.status = 'pending'
+                               ORDER BY o.id DESC LIMIT 1");
+            $q->execute(array($serialIn));
+            $order = $q->fetch() ?: null;
+        } catch (Throwable $e) {}
+        if ($order) {
+            // کد را با سفارش هماهنگ کن تا پیام‌های بعدی درست باشند
+            $code = siteCodeFor((int)$order['id']);
+        }
     } else {
         $order = null;
         if (ReceiptColumnExists($db, 'site_code')) {

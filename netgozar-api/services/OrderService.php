@@ -43,8 +43,11 @@ class OrderService
         $days = max(1, (int)($order['days'] ?? 30));
         $uid  = (int)$order['user_id'];
 
-        // تخصیص واقعی روی پنل (اگر سرور پنل‌دار وجود داشته باشد)
+        // تخصیص واقعی روی پنل.
+        // نکته: حجم و تاریخ انقضا همیشه باید اضافه شوند؛ اگر پنل در دسترس نبود،
+        // سفارش رد نمی‌شود بلکه تخصیص سرور جداگانه گزارش می‌شود تا مدیر بعداً همگام کند.
         $provisioned = false;
+        $provisionError = '';
         try {
             $hasPanel = (int)$db->query("SELECT COUNT(*) FROM ng_servers WHERE enabled=1 AND panel_type IN ('marzban','marzneshin','xui','x-ui','3x-ui')")->fetchColumn() > 0;
             if ($hasPanel) {
@@ -53,8 +56,8 @@ class OrderService
                 $provisioned = true;
             }
         } catch (Throwable $e) {
-            logAction($uid, 'provision_failed', "order={$orderId} " . mb_substr($e->getMessage(), 0, 200));
-            throw new Exception('تخصیص سرور ناموفق بود: ' . $e->getMessage());
+            $provisionError = $e->getMessage();
+            logAction($uid, 'provision_failed', "order={$orderId} " . mb_substr($provisionError, 0, 200));
         }
 
         $db->beginTransaction();
@@ -85,6 +88,7 @@ class OrderService
         return [
             'success' => true, 'order_id' => $orderId, 'user_id' => $uid,
             'gb' => $gb, 'days' => $days, 'provisioned' => $provisioned,
+            'provision_error' => $provisionError,
             'bale_user_id' => (string)($order['bale_user_id'] ?? ''),
             'username' => (string)($order['username'] ?? ''),
         ];

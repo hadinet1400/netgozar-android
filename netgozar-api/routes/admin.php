@@ -922,7 +922,9 @@ try {
                     BaleBotService::notifyOrderResult($r['bale_user_id'], $id, 'approved',
                         "📦 {$r['gb']} گیگابایت • {$r['days']} روز");
                 }
-                ngJson(array('success'=>true,'gb'=>$r['gb'],'user_id'=>$r['user_id'],'provisioned'=>$r['provisioned']));
+                ngJson(array('success'=>true,'gb'=>$r['gb'],'user_id'=>$r['user_id'],
+                    'provisioned'=>$r['provisioned'],
+                    'provision_error'=>(string)($r['provision_error'] ?? '')));
             } catch(Throwable $e) {
                 ngJson(array('error'=>$e->getMessage(),'code'=>'APPROVE'),400);
             }

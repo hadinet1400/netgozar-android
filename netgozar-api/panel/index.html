@@ -1223,7 +1223,11 @@ var ACT={
  "ord-codes":function(){req("backfill-codes",{body:{}}).then(function(r){toast(num(r.updated||0)+" کد پیگیری ذخیره شد","ok");W.shop.load()}).catch(function(e){toast(e.message,"dg")})},
  "ord-req":function(el){var id=parseInt(el.getAttribute("data-id"));req("request-receipt",{body:{id:id}}).then(function(){toast("درخواست برای کاربر ارسال شد","ok")}).catch(function(e){toast(e.message,"dg")})},
  "ord-receipt":function(el){showReceipt(el.getAttribute("data-id"))},
- "ord-ok":function(el){var id=parseInt(el.getAttribute("data-id"));confirmDlg({title:"تأیید",text:"حجم اضافه می‌شود.",ok:"تأیید"}).then(function(o){if(!o)return;req("approve-order",{body:{id:id}}).then(function(){toast("تأیید شد","ok");W.shop.load()}).catch(function(e){toast(e.message,"dg")})})},
+ "ord-ok":function(el){var id=parseInt(el.getAttribute("data-id"));confirmDlg({title:"تأیید",text:"حجم به کاربر اضافه می‌شود.",ok:"تأیید"}).then(function(o){if(!o)return;req("approve-order",{body:{id:id}}).then(function(r){
+   if(r&&r.provision_error){toast("حجم اضافه شد، اما تخصیص سرور ناموفق بود: "+r.provision_error,"wn")}
+   else if(r&&r.provisioned){toast("تأیید شد و سرور هم تخصیص یافت","ok")}
+   else{toast("تأیید شد","ok")}
+   W.shop.load()}).catch(function(e){toast(e.message,"dg")})})},
  "ord-no":function(el){var r=prompt("دلیل رد:","رسید نامعتبر");if(r===null)return;req("reject-order",{body:{id:parseInt(el.getAttribute("data-id")),reason:r}}).then(function(){W.shop.load()}).catch(function(e){toast(e.message,"dg")})},
  "san-add":function(){var arr=parseBulk(V("sanBulk"));if(!arr.length){toast("آدرسی نیست","wn");return}var seen={};CT.san.forEach(function(s){seen[s]=1});arr.forEach(function(s){if(!seen[s]){seen[s]=1;CT.san.push(s)}});SV("sanBulk","");W.content.paintSan();ctCommit("ذخیره شد")},
  "san-del":function(el){CT.san=CT.san.filter(function(x){return x!==el.getAttribute("data-v")});W.content.paintSan();ctCommit("حذف شد")},
