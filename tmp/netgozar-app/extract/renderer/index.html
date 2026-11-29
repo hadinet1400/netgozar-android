@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https:; font-src 'self' data:">
+<title>NetGozar</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-6h5v6"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.66 0l2.5-2.5a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.66 0l-2.5 2.5a4 4 0 0 0 5.66 5.66l1-1"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v5a4 4 0 0 0 4 4h5.5"/><path d="M13 6h5"/><path d="M15.5 3.5 18 6l-2.5 2.5"/></symbol>
+<symbol id="i-game" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="19" height="10" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r="1"/><circle cx="18.5" cy="14" r="1"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21"/><path d="M17 12v3M19.5 12v2.5"/></symbol>
+<symbol id="i-doctor" viewBox="0 0 24 24"><path d="M12 21s7-4.3 7-9.5V5.5L12 3 5 5.5v6C5 16.7 12 21 12 21z"/><path d="M8.5 12h2l1.5-2.5 1.5 5 1.5-2.5h2"/></symbol>
+<symbol id="i-logs" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.4 7.3l2 1.15M17.6 15.55l2 1.15M4.4 16.7l2-1.15M17.6 8.45l2-1.15"/><circle cx="12" cy="12" r="8.4"/></symbol>
+<symbol id="i-support" viewBox="0 0 24 24"><path d="M20.5 12.2c0 3.9-3.8 7-8.5 7-1 0-2-.14-2.9-.4L4 21l1.3-3.6a6.7 6.7 0 0 1-1.8-4.6c0-3.9 3.8-7 8.5-7s8.5 3.1 8.5 6.8z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></symbol>
+<symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.8h.01"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5"/><path d="M6.9 6.9a7.5 7.5 0 1 0 10.2 0"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h6l-1.5 8L19 10h-6z"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14.5 16 10"/><circle cx="12" cy="15.4" r="1.6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V9"/><path d="M7.5 13.5 12 9l4.5 4.5"/><path d="M4.5 4.5h15"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.6h-4.6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v5.5M13.5 11v5.5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z"/><path d="M14.5 5.5l4 4"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16l-6 7v6l-4-2v-4z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 21s7.5-4 7.5-9.5V5.5L12 3 4.5 5.5v6C4.5 17 12 21 12 21z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+<symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.5 2"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M8 3.5v4M16 3.5v4M4 10.5h16"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.6A4.45 4.45 0 0 0 7 18.5z"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9.5" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/><path d="M3 4h2.2l2.4 10.5h10.6L20.5 7H6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7 12 13l8.5-6"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 4.2v3.8"/><circle cx="12" cy="3" r="1.2"/><path d="M9.5 12.5h.01M14.5 12.5h.01"/><path d="M9.5 16h5"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.6 6.1.85-4.4 4.3 1.05 6.1L12 17.5l-5.45 2.85L7.6 14.25 3.2 9.95l6.1-.85z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 4.5v15M15.5 4.5v15"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5z"/><path d="M12 9.5v5M12 17.2h.01"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3l1.7 4.4L17 9l-4.3 1.6L11 15l-1.7-4.4L5 9l4.3-1.6z"/><path d="M18 15l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.5h7.4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5V8.5h5"/><path d="M12 11v6"/><path d="M9.5 14.5 12 17l2.5-2.5"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5V8.5h5"/><path d="M12 17v-6"/><path d="M9.5 13.5 12 11l2.5 2.5"/></symbol>
+<symbol id="i-quota" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-11"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/></symbol>
+<symbol id="i-ping" viewBox="0 0 24 24"><path d="M3 18h3l2.5-8 3 12 3-9 2 5h4.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><path d="M4 6.5h.01M4 12h.01M4 17.5h.01"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 10l2.5 2.5L7 15"/><path d="M12.5 15h4.5"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 21c3.9 0 6.5-2.4 6.5-5.8 0-4.2-4-5.7-3.2-11.2-3.4 1-5.3 3.6-5.3 6 0 1.6.7 2.6.7 3.4 0 1-.8 1.8-1.8 1.8-1.2 0-2-1-2-2.4-1 1.2-1.4 2.6-1.4 4C5.5 18.6 8.1 21 12 21z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7"/><path d="M17 8.5 20.5 12 17 15.5"/><path d="M20 12h-9"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4.5h11L19.5 8v11a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V6A1.5 1.5 0 0 1 6 4.5z"/><path d="M8 4.5v5h7v-5"/><path d="M8 15h8"/></symbol>
+</svg>
+
+<div class="fx aurora a1"></div><div class="fx aurora a2"></div><div class="fx aurora a3"></div>
+<div class="fx mesh"></div><div class="fx grain"></div>
+<div class="scrim" id="scrim"></div>
+
+<div class="shell" id="appShell">
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark"><img id="brandLogo" alt="" hidden><span id="brandFallback">NG</span></div>
+    <div class="brand-text"><b id="brandName">NetGozar</b><span id="brandVersion">v1.4.0</span></div>
+    <button class="side-close" id="btnCloseNav"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <nav class="nav">
+    <button class="nav-item active" data-page="home"><svg class="ic"><use href="#i-home"/></svg><span>خانه</span></button>
+    <button class="nav-item" data-page="servers"><svg class="ic"><use href="#i-server"/></svg><span>سرورها</span><em class="nav-count" id="navServerCount">0</em></button>
+    <button class="nav-item" data-page="subs"><svg class="ic"><use href="#i-link"/></svg><span>اشتراک‌ها</span></button>
+    <button class="nav-item" data-page="dns"><svg class="ic"><use href="#i-globe"/></svg><span>DNS</span></button>
+    <button class="nav-item" data-page="routing"><svg class="ic"><use href="#i-route"/></svg><span>مسیریابی</span><em class="nav-count" id="navSanCount" hidden>0</em></button>
+    <button class="nav-item" data-page="gaming"><svg class="ic"><use href="#i-game"/></svg><span>حالت بازی</span><em class="nav-dot" id="navGameDot" hidden></em></button>
+    <button class="nav-item" data-page="license"><svg class="ic"><use href="#i-key"/></svg><span>اشتراک من</span></button>
+    <button class="nav-item" data-page="doctor"><svg class="ic"><use href="#i-doctor"/></svg><span>عیب‌یابی</span></button>
+    <button class="nav-item" data-page="logs"><svg class="ic"><use href="#i-logs"/></svg><span>گزارش‌ها</span></button>
+    <button class="nav-item" data-page="settings"><svg class="ic"><use href="#i-settings"/></svg><span>تنظیمات</span></button>
+    <button class="nav-item" data-page="support"><svg class="ic"><use href="#i-support"/></svg><span>پشتیبانی</span></button>
+    <button class="nav-item" data-page="about"><svg class="ic"><use href="#i-about"/></svg><span>درباره ما</span></button>
+  </nav>
+  <div class="side-foot">
+    <div class="side-status" id="sideStatus"><span class="dot off"></span><span>قطع</span></div>
+    <div class="side-admin" id="sideAdmin" hidden><svg class="ic ic14"><use href="#i-warn"/></svg> بدون دسترسی مدیر</div>
+  </div>
+</aside>
+
+<main class="main">
+<header class="topbar">
+  <button class="icon-btn menu-btn" id="btnOpenNav"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <div class="topbar-title"><h2 id="pageTitle">خانه</h2><span class="crumb" id="pageCrumb">DASHBOARD</span></div>
+  <div class="topbar-actions">
+    <div class="chip" id="chipLicense"><svg class="ic ic14"><use href="#i-key"/></svg> <span>مهمان</span></div>
+    <div class="chip" id="chipPing"><svg class="ic ic14"><use href="#i-ping"/></svg> <span>—</span></div>
+    <button class="icon-btn" id="btnRefreshAll" title="بروزرسانی"><svg class="ic"><use href="#i-refresh"/></svg></button>
+  </div>
+</header>
+
+<!-- ============ HOME ============ -->
+<section class="page active" id="page-home">
+  <div class="conn-stage">
+    <div class="conn-left">
+      <div class="orbit idle" id="orbit">
+        <div class="orbit-halo"></div><div class="orbit-halo h2"></div>
+        <svg class="orbit-svg" viewBox="0 0 260 260" aria-hidden="true">
+          <defs>
+            <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2dd4bf"/><stop offset="55%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#4d8dff"/></linearGradient>
+            <linearGradient id="gLive" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a3e635"/><stop offset="55%" stop-color="#31d68a"/><stop offset="100%" stop-color="#2dd4bf"/></linearGradient>
+            <linearGradient id="gBusy" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb020"/><stop offset="60%" stop-color="#ff4fa3"/><stop offset="100%" stop-color="#a879ff"/></linearGradient>
+          </defs>
+          <circle class="o-track" cx="130" cy="130" r="118"/>
+          <circle class="o-ticks" cx="130" cy="130" r="118"/>
+          <circle class="o-spin" cx="130" cy="130" r="118"/>
+          <circle class="o-arc-a" cx="130" cy="130" r="100"/>
+          <circle class="o-arc-b" cx="130" cy="130" r="84"/>
+          <circle class="o-meter" cx="130" cy="130" r="118"/>
+        </svg>
+        <div class="orbit-sat s1"><i></i></div><div class="orbit-sat s2"><i></i></div>
+        <div class="orbit-sparks"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <button class="orbit-core" id="btnPower" title="اتصال / قطع">
+          <span class="oc-ring"></span>
+          <span class="oc-icon"><svg class="ic"><use href="#i-power"/></svg></span>
+          <span class="oc-label" id="orbitLabel">اتصال</span>
+        </button>
+      </div>
+      <div class="conn-meta">
+        <div class="hero-state" id="heroState">قطع</div>
+        <div class="hero-server" id="heroServer">سروری انتخاب نشده</div>
+        <div class="hero-timer"><span class="ht-dot"></span><span id="heroUptime">—</span></div>
+        <div class="conn-btns">
+          <button class="primary-btn" id="btnConnect"><svg class="ic"><use href="#i-power"/></svg> اتصال</button>
+          <button class="ghost-btn" id="btnBest"><svg class="ic"><use href="#i-bolt"/></svg> سریع‌ترین</button>
+          <button class="ghost-btn" id="btnSpeed"><svg class="ic"><use href="#i-gauge"/></svg> تست سرعت</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="conn-right">
+      <div class="ip-head">
+        <h3>وضعیت شبکه شما</h3>
+        <button class="mini-btn" id="btnIpRefresh"><svg class="ic ic14"><use href="#i-refresh"/></svg> تشخیص مجدد</button>
+      </div>
+      <div class="ip-duo">
+        <div class="ip-card" id="ipDirectCard">
+          <div class="ip-top"><span class="ip-kind"><svg class="ic ic14"><use href="#i-globe"/></svg> اینترنت واقعی</span><span class="ip-state" id="ipDirectState">—</span></div>
+          <div class="ip-flag" id="ipDirectFlag">🏳️</div>
+          <b class="ip-addr" id="ipDirectAddr">در حال تشخیص…</b>
+          <div class="ip-geo" id="ipDirectGeo">—</div>
+          <div class="ip-isp" id="ipDirectIsp">—</div>
+        </div>
+        <div class="ip-bridge"><span class="ib-line"></span><span class="ib-icon"><svg class="ic ic16"><use href="#i-swap"/></svg></span><span class="ib-line"></span></div>
+        <div class="ip-card locked" id="ipTunnelCard">
+          <div class="ip-top"><span class="ip-kind"><svg class="ic ic14"><use href="#i-shield"/></svg> تونل NetGozar</span><span class="ip-state" id="ipTunnelState">خاموش</span></div>
+          <div class="ip-flag" id="ipTunnelFlag">🔒</div>
+          <b class="ip-addr" id="ipTunnelAddr">محافظت غیرفعال</b>
+          <div class="ip-geo" id="ipTunnelGeo">برای دیدن IP جدید وصل شوید</div>
+          <div class="ip-isp" id="ipTunnelIsp">—</div>
+        </div>
+      </div>
+      <div class="shield-bar" id="shieldBar"><svg class="ic ic18"><use href="#i-unlock"/></svg><span class="sb-text">ترافیک شما رمزنگاری نشده است — برای محافظت، متصل شوید.</span></div>
+    </div>
+  </div>
+
+  <div class="metric-row">
+    <div class="m-card"><div class="m-top"><span class="m-ico down"><svg class="ic"><use href="#i-down"/></svg></span><span class="m-lbl">دانلود</span></div><b class="m-val" id="statDown">0 KB/s</b><div class="spark" id="sparkBox"></div></div>
+    <div class="m-card"><div class="m-top"><span class="m-ico up"><svg class="ic"><use href="#i-up"/></svg></span><span class="m-lbl">آپلود</span></div><b class="m-val" id="statUp">0 KB/s</b><div class="m-foot">این جلسه: <b id="statSession">0 B</b></div></div>
+    <div class="m-card"><div class="m-top"><span class="m-ico quota"><svg class="ic"><use href="#i-quota"/></svg></span><span class="m-lbl">حجم باقی‌مانده</span></div><b class="m-val" id="statQuota">—</b><div class="m-foot">از اشتراک تحریم‌شکن</div></div>
+    <div class="m-card"><div class="m-top"><span class="m-ico srv"><svg class="ic"><use href="#i-server"/></svg></span><span class="m-lbl">سرور موجود</span></div><b class="m-val" id="dashSrvCount">0</b><div class="m-foot">در همه اشتراک‌ها</div></div>
+    <div class="m-card"><div class="m-top"><span class="m-ico days"><svg class="ic"><use href="#i-calendar"/></svg></span><span class="m-lbl">روز اعتبار</span></div><b class="m-val" id="dashDays">—</b><div class="m-foot">تا انقضای سریال</div></div>
+    <div class="m-card"><div class="m-top"><span class="m-ico game"><svg class="ic"><use href="#i-game"/></svg></span><span class="m-lbl">حالت بازی</span></div><b class="m-val" id="dashGame">خاموش</b><div class="m-foot">بهینه‌ساز پینگ</div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>مصرف اشتراک</h3><button class="mini-btn" id="btnQuotaRefresh"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
+      <div class="quota-body">
+        <div class="quota-row"><span>مصرف‌شده</span><b id="quotaUsed">—</b></div>
+        <div class="progress big"><i id="quotaBar" style="width:0%"></i></div>
+        <div class="quota-row muted"><span id="quotaTotal">از —</span><span id="quotaPercent">0%</span></div>
+        <div class="quota-row"><span>انقضا</span><b id="quotaExpire">—</b></div>
+        <div class="quota-warn" id="quotaWarn" hidden></div>
+        <div class="quota-btns">
+          <button class="ghost-btn sm" id="btnBuyTraffic"><svg class="ic ic14"><use href="#i-cart"/></svg> خرید حجم</button>
+          <button class="ghost-btn sm" id="btnSyncCloud"><svg class="ic ic14"><use href="#i-cloud"/></svg> همگام‌سازی</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>کیفیت اتصال</h3></div>
+      <div class="speed-body">
+        <div class="speed-item"><span>تأخیر</span><b id="spDelay">—</b></div>
+        <div class="speed-item"><span>دانلود</span><b id="spDown">—</b></div>
+        <div class="speed-item"><span>آپلود</span><b id="spUp">—</b></div>
+        <div class="dash-hint" id="dashHint">برای سنجش کیفیت، «تست سرعت» را بزنید.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>دسترسی سریع</h3></div>
+    <div class="quick-grid">
+      <button class="quick" data-goto="servers"><svg class="ic"><use href="#i-server"/></svg><span>سرورها</span></button>
+      <button class="quick" data-goto="subs"><svg class="ic"><use href="#i-link"/></svg><span>اشتراک‌ها</span></button>
+      <button class="quick" data-goto="dns"><svg class="ic"><use href="#i-globe"/></svg><span>DNS</span></button>
+      <button class="quick" data-goto="routing"><svg class="ic"><use href="#i-ban"/></svg><span>سایت تحریمی</span></button>
+      <button class="quick" data-goto="gaming"><svg class="ic"><use href="#i-game"/></svg><span>حالت بازی</span></button>
+      <button class="quick" data-goto="license"><svg class="ic"><use href="#i-cart"/></svg><span>خرید اشتراک</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SERVERS ============ -->
+<section class="page" id="page-servers">
+  <div class="card">
+    <div class="card-head"><h3>افزودن سرور</h3></div>
+    <label class="fld"><span>لینک کانفیگ — چند خطی هم پشتیبانی می‌شود</span>
+      <textarea id="srvLink" rows="4" dir="ltr" placeholder="vless://... | vmess://... | trojan://... | ss://..."></textarea>
+    </label>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnAddServer"><svg class="ic"><use href="#i-plus"/></svg> افزودن</button>
+      <button class="ghost-btn" id="btnPasteLink"><svg class="ic"><use href="#i-copy"/></svg> چسباندن</button>
+      <button class="ghost-btn" id="btnImportFile"><svg class="ic"><use href="#i-import"/></svg> از فایل</button>
+    </div>
+    <div class="add-result" id="addServerResult"></div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h3>لیست سرورها</h3>
+      <div class="head-tools">
+        <input type="search" id="serverSearch" class="mini-input" placeholder="جستجو…">
+        <select id="serverGroupFilter" class="mini-input"><option value="">همه گروه‌ها</option></select>
+        <select id="serverSort" class="mini-input">
+          <option value="default">پیش‌فرض</option><option value="ping">کمترین پینگ</option>
+          <option value="speed">بیشترین سرعت</option><option value="name">نام</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="ghost-btn sm" id="btnPingAll"><svg class="ic ic14"><use href="#i-ping"/></svg> پینگ همه</button>
+      <button class="ghost-btn sm" id="btnSpeedAll"><svg class="ic ic14"><use href="#i-gauge"/></svg> تست سرعت همه</button>
+      <button class="ghost-btn sm" id="btnCancelSpeedAll" hidden><svg class="ic ic14"><use href="#i-pause"/></svg> توقف</button>
+      <button class="ghost-btn sm danger" id="btnClearServers"><svg class="ic ic14"><use href="#i-trash"/></svg> پاک کردن همه</button>
+    </div>
+    <div class="progress-wrap" id="speedAllWrap" hidden><div class="progress"><i id="speedAllBar" style="width:0%"></i></div><span class="muted" id="speedAllText">—</span></div>
+    <div class="server-list" id="serverList"></div>
+  </div>
+</section>
+
+<!-- ============ SUBSCRIPTIONS ============ -->
+<section class="page" id="page-subs">
+  <div class="card serial-card">
+    <div class="card-head"><h3><svg class="ic"><use href="#i-key"/></svg> سریال تحریم‌شکن</h3><span class="tag" id="serialTag">مهمان</span></div>
+    <p class="muted">برنامه بدون سریال هم کار می‌کند. برای دریافت سرورهای تحریم‌شکن (رایگان یا پولی) سریال را از ربات بله بگیرید و اینجا وارد کنید.</p>
+    <div class="form-grid">
+      <label class="f grow"><span>سریال</span><input type="text" id="serialInput" class="serial-input" dir="ltr" maxlength="17" placeholder="NG-XXXX-XXXX-XXXX" spellcheck="false"></label>
+      <button class="primary-btn" id="btnSerialActivate"><svg class="ic"><use href="#i-unlock"/></svg> فعال‌سازی</button>
+      <button class="ghost-btn" id="btnSerialBot"><svg class="ic"><use href="#i-bot"/></svg> دریافت از ربات</button>
+    </div>
+    <div class="serial-msg" id="serialMsg"></div>
+    <div class="serial-info" id="serialInfo"></div>
+  </div>
+  <div class="card cloud-card">
+    <div class="card-head"><h3><svg class="ic"><use href="#i-cloud"/></svg> سرورهای تحریم‌شکن من</h3><span class="tag" id="cloudTag">—</span></div>
+    <div class="kv">
+      <div><span>لینک اشتراک</span><code id="cloudUrl" class="wrap">—</code></div>
+      <div><span>آخرین همگام‌سازی</span><b id="cloudLast">—</b></div>
+      <div><span>تعداد سرور</span><b id="cloudCount">—</b></div>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnCloudSync"><svg class="ic"><use href="#i-cloud"/></svg> همگام‌سازی</button>
+      <button class="ghost-btn" id="btnCloudCopy"><svg class="ic"><use href="#i-copy"/></svg> کپی لینک</button>
+      <button class="ghost-btn danger" id="btnCloudRemove"><svg class="ic"><use href="#i-trash"/></svg> حذف</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>افزودن اشتراک شخصی</h3></div>
+    <p class="muted">لینک اشتراک هر سرویسی را وارد کنید — سرورهای همان لینک برای شما نمایش داده می‌شود.</p>
+    <div class="form-grid">
+      <label class="f"><span>نام</span><input type="text" id="subName" placeholder="اشتراک من"></label>
+      <label class="f"><span>بروزرسانی خودکار (ساعت)</span><input type="number" id="subInterval" value="12" min="1" dir="ltr"></label>
+      <label class="f span-all"><span>آدرس اشتراک</span><input type="url" id="subUrl" dir="ltr" placeholder="https://example.com/sub/..."></label>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnAddSub"><svg class="ic"><use href="#i-plus"/></svg> افزودن و دریافت</button>
+      <button class="ghost-btn" id="btnTestSub"><svg class="ic"><use href="#i-search"/></svg> فقط تست لینک</button>
+      <button class="ghost-btn" id="btnUpdateAllSubs"><svg class="ic"><use href="#i-refresh"/></svg> بروزرسانی همه</button>
+    </div>
+    <div class="add-result" id="subAddResult"></div>
+  </div>
+  <div class="card"><div class="card-head"><h3>اشتراک‌های من</h3></div><div class="sub-list" id="subList"></div></div>
+</section>
+
+<!-- ============ DNS ============ -->
+<section class="page" id="page-dns">
+  <div class="card">
+    <div class="card-head"><h3>DNS سیستم</h3></div>
+    <div class="form-grid">
+      <label class="f"><span>کارت شبکه</span><select id="adapterSelect"><option value="">همه کارت‌های فعال</option></select></label>
+      <label class="f"><span>DNS اول</span><input type="text" id="dnsP1" dir="ltr" placeholder="1.1.1.1"></label>
+      <label class="f"><span>DNS دوم</span><input type="text" id="dnsP2" dir="ltr" placeholder="1.0.0.1"></label>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnApplyDns"><svg class="ic"><use href="#i-check"/></svg> اعمال</button>
+      <button class="ghost-btn" id="btnResetDns"><svg class="ic"><use href="#i-refresh"/></svg> پیش‌فرض</button>
+      <button class="ghost-btn" id="btnFlushDns"><svg class="ic"><use href="#i-sparkle"/></svg> پاک کردن کش</button>
+    </div>
+    <div class="dns-current" id="dnsCurrent">DNS فعلی: —</div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h3>تست پینگ DNS</h3>
+      <select id="dnsCatFilter" class="mini-input">
+        <option value="">همه دسته‌ها</option><option value="gaming">گیمینگ</option>
+        <option value="sanction">ضدتحریم</option><option value="isp">اپراتور</option>
+        <option value="public">عمومی</option><option value="secure">امن</option><option value="family">خانوادگی</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnTestAllDns"><svg class="ic"><use href="#i-ping"/></svg> تست همه (۳ نمونه + Jitter)</button>
+      <button class="ghost-btn" id="btnSortDns"><svg class="ic"><use href="#i-list"/></svg> مرتب‌سازی</button>
+      <button class="ghost-btn" id="btnBestDns"><svg class="ic"><use href="#i-bolt"/></svg> اعمال بهترین</button>
+    </div>
+    <div class="progress-wrap" id="dnsProgWrap" hidden><div class="progress"><i id="dnsProgBar" style="width:0%"></i></div><span class="muted" id="dnsProgText">—</span></div>
+    <div class="dns-groups" id="dnsGroups"></div>
+  </div>
+</section>
+
+<!-- ============ ROUTING ============ -->
+<section class="page" id="page-routing">
+  <div class="card">
+    <div class="card-head"><h3>حالت مسیریابی</h3></div>
+    <div class="seg" id="routingMode">
+      <button data-mode="smart" class="active">هوشمند</button>
+      <button data-mode="global">سراسری</button>
+      <button data-mode="direct">مستقیم</button>
+    </div>
+    <p class="muted" id="routingHint">—</p>
+  </div>
+
+  <div class="card san-card">
+    <div class="card-head">
+      <h3><svg class="ic"><use href="#i-ban"/></svg> سایت‌های تحریمی</h3>
+      <span class="tag info" id="sanCount">0 سایت</span>
+    </div>
+    <p class="muted">هر سایتی که اینجا اضافه شود از تونل عبور می‌کند. آدرس را به هر شکلی وارد کنید — <code>https://site.com/path</code> · <code>www.site.com</code> · <code>site.com</code> — خودکار به قانون استاندارد تبدیل می‌شود و همه زیردامنه‌ها را هم پوشش می‌دهد.</p>
+
+    <label class="fld" style="margin-bottom:10px"><span>افزودن گروهی — هر خط یک سایت (با کاما و فاصله هم جدا می‌شود)</span>
+      <textarea id="sanBulk" rows="5" dir="ltr" placeholder="openai.com&#10;https://www.youtube.com/watch?v=...&#10;claude.ai, github.com; docker.io"></textarea>
+    </label>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnSanAdd"><svg class="ic"><use href="#i-plus"/></svg> افزودن به لیست</button>
+      <button class="ghost-btn" id="btnSanPaste"><svg class="ic"><use href="#i-copy"/></svg> چسباندن</button>
+    </div>
+
+    <div class="san-sep"></div>
+
+    <div class="btn-row">
+      <button class="ghost-btn sm" id="btnSanTxt"><svg class="ic ic14"><use href="#i-import"/></svg> ورود از TXT</button>
+      <button class="ghost-btn sm" id="btnSanJson"><svg class="ic ic14"><use href="#i-import"/></svg> ورود از JSON</button>
+      <button class="ghost-btn sm" id="btnSanExpTxt"><svg class="ic ic14"><use href="#i-export"/></svg> خروجی TXT</button>
+      <button class="ghost-btn sm" id="btnSanExpJson"><svg class="ic ic14"><use href="#i-export"/></svg> خروجی JSON</button>
+      <button class="ghost-btn sm" id="btnSanFetch"><svg class="ic ic14"><use href="#i-cloud"/></svg> دریافت از سایت</button>
+      <button class="ghost-btn sm danger" id="btnSanClear"><svg class="ic ic14"><use href="#i-trash"/></svg> پاک کردن همه</button>
+    </div>
+    <div class="add-result" id="sanResult"></div>
+
+    <div class="san-sep"></div>
+
+    <div class="san-pack-head">بسته‌های آماده</div>
+    <div class="san-packs" id="sanPacks"></div>
+
+    <div class="san-sep"></div>
+
+    <div class="san-toolbar">
+      <input type="search" id="sanSearch" class="mini-input grow" placeholder="جستجو در لیست…">
+      <span class="muted" id="sanShown">—</span>
+    </div>
+    <div class="san-list" id="sanList"></div>
+    <div class="btn-row center"><button class="ghost-btn sm" id="btnSanMore" hidden>نمایش بیشتر</button></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>پریست‌ها</h3></div>
+    <div class="preset-grid">
+      <label class="preset"><input type="checkbox" data-preset="ir"><span>سایت‌های ایرانی مستقیم</span></label>
+      <label class="preset"><input type="checkbox" data-preset="telegram"><span>تلگرام</span></label>
+      <label class="preset"><input type="checkbox" data-preset="youtube"><span>یوتیوب</span></label>
+      <label class="preset"><input type="checkbox" data-preset="instagram"><span>اینستاگرام</span></label>
+      <label class="preset"><input type="checkbox" data-preset="gaming"><span>گیمینگ</span></label>
+      <label class="preset"><input type="checkbox" data-preset="ads"><span>مسدودسازی تبلیغات</span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>قوانین سفارشی (پیشرفته)</h3>
+      <div class="head-tools">
+        <button class="mini-btn" id="btnRulesImport"><svg class="ic ic14"><use href="#i-import"/></svg> ورود JSON</button>
+        <button class="mini-btn" id="btnRulesExport"><svg class="ic ic14"><use href="#i-export"/></svg> خروج JSON</button>
+      </div>
+    </div>
+    <p class="muted">هر خط یک قانون — <code>domain:site.com</code> · <code>full:exact.com</code> · <code>regexp:\.ir$</code> · <code>geosite:google</code> · <code>10.0.0.0/8</code> — سایت‌های تحریمی بالا خودکار به بخش تونل اضافه می‌شوند.</p>
+    <div class="rules-grid">
+      <label class="f"><span class="lbl-direct">مستقیم</span><textarea id="rulesDirect" rows="7" dir="ltr"></textarea></label>
+      <label class="f"><span class="lbl-proxy">تونل</span><textarea id="rulesProxy" rows="7" dir="ltr"></textarea></label>
+      <label class="f"><span class="lbl-block">مسدود</span><textarea id="rulesBlock" rows="7" dir="ltr"></textarea></label>
+    </div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnSaveRules"><svg class="ic"><use href="#i-save"/></svg> ذخیره</button>
+      <button class="ghost-btn" id="btnReconnectRules"><svg class="ic"><use href="#i-refresh"/></svg> اعمال و اتصال مجدد</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>DNS امن داخل تونل</h3></div>
+    <div class="form-grid">
+      <label class="switch span-all"><input type="checkbox" id="secureDnsEnabled"><span>DNS رمزنگاری‌شده (DoH) و ضد نشت</span></label>
+      <label class="f"><span>ارائه‌دهنده</span>
+        <select id="secureDnsProvider">
+          <option value="cloudflare">Cloudflare</option><option value="google">Google</option>
+          <option value="adguard">AdGuard</option><option value="quad9">Quad9</option><option value="custom">سفارشی</option>
+        </select>
+      </label>
+      <label class="f"><span>آدرس سفارشی</span><input type="url" id="secureDnsCustom" dir="ltr"></label>
+      <label class="switch span-all"><input type="checkbox" id="blockQuic"><span>مسدودسازی QUIC</span></label>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAMING ============ -->
+<section class="page" id="page-gaming">
+  <div class="card game-hero" id="gameHero">
+    <div class="game-hero-left">
+      <div class="game-badge" id="gameBadge"><svg class="ic ic28"><use href="#i-game"/></svg></div>
+      <div><h3 id="gameTitle">حالت بازی خاموش است</h3><p class="muted" id="gameSub">با فعال‌سازی، DNS گیمینگ اعمال و مسیر بازی بهینه می‌شود.</p></div>
+    </div>
+    <label class="switch big"><input type="checkbox" id="gameModeToggle"><span></span></label>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>انتخاب بازی</h3><button class="mini-btn" id="btnReloadGames"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
+    <div class="game-grid" id="gameGrid"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>سرورهای پینگ این بازی</h3></div>
+    <div class="gs-list" id="gameServerList"></div>
+    <div class="form-grid" style="margin-top:12px">
+      <label class="f"><span>نام سرور</span><input type="text" id="gsName" placeholder="سرور من"></label>
+      <label class="f"><span>آدرس / IP</span><input type="text" id="gsHost" dir="ltr" placeholder="1.2.3.4"></label>
+      <label class="f"><span>پورت</span><input type="number" id="gsPort" dir="ltr" value="443"></label>
+      <button class="primary-btn" id="btnAddGameServer"><svg class="ic"><use href="#i-plus"/></svg> افزودن سرور</button>
+    </div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>پینگ زنده</h3>
+        <div class="head-tools"><button class="mini-btn" id="btnStartMonitor"><svg class="ic ic14"><use href="#i-play"/></svg> شروع</button><button class="mini-btn" id="btnStopMonitor"><svg class="ic ic14"><use href="#i-pause"/></svg> توقف</button></div>
+      </div>
+      <div class="ping-live">
+        <div class="ping-big"><b id="livePing">—</b><span>ms</span></div>
+        <div class="ping-meta">
+          <div><span>Jitter</span><b id="liveJitter">—</b></div>
+          <div><span>Lag Score</span><b id="liveScore">—</b></div>
+          <div><span>سرور</span><b id="liveServer">—</b></div>
+        </div>
+        <div class="ping-chart" id="pingChart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>تست کیفیت</h3></div>
+      <div class="btn-row"><button class="primary-btn" id="btnGamePingTest"><svg class="ic"><use href="#i-ping"/></svg> تست ۵ نمونه‌ای</button></div>
+      <div class="game-result" id="gameResult"><div class="empty-mini">هنوز تستی انجام نشده.</div></div>
+      <div class="lag-legend">
+        <span><i class="lg good"></i> عالی &lt;40</span><span><i class="lg ok"></i> خوب &lt;80</span>
+        <span><i class="lg warn"></i> متوسط &lt;150</span><span><i class="lg bad"></i> ضعیف</span>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>افزودن بازی دلخواه</h3></div>
+    <div class="form-grid">
+      <label class="f"><span>نام بازی</span><input type="text" id="cgName" placeholder="مثلاً Free Fire"></label>
+      <label class="f"><span>ایموجی</span><input type="text" id="cgEmoji" value="🎯" maxlength="4"></label>
+      <label class="f"><span>سرور پیش‌فرض</span><input type="text" id="cgHost" dir="ltr" placeholder="1.1.1.1"></label>
+      <label class="f"><span>پورت</span><input type="number" id="cgPort" dir="ltr" value="443"></label>
+      <button class="primary-btn" id="btnAddCustomGame"><svg class="ic"><use href="#i-plus"/></svg> افزودن بازی</button>
+    </div>
+    <div class="custom-game-list" id="customGameList"></div>
+  </div>
+</section>
+
+<!-- ============ MY SUBSCRIPTION ============ -->
+<section class="page" id="page-license">
+  <div class="card lic-hero">
+    <div class="lic-top">
+      <div>
+        <span class="muted">سریال شما</span>
+        <div class="lic-serial"><code id="licSerial">—</code><button class="mini-btn" id="btnCopySerial"><svg class="ic ic14"><use href="#i-copy"/></svg></button></div>
+      </div>
+      <div class="lic-badges"><span class="tag" id="licStatusTag">—</span><span class="tag" id="licTypeTag">—</span></div>
+    </div>
+    <div class="lic-quota">
+      <div class="quota-row"><span>مصرف</span><b id="licUsed">—</b></div>
+      <div class="progress big"><i id="licBar" style="width:0%"></i></div>
+      <div class="quota-row muted"><span id="licTotal">از —</span><span id="licPercent">0%</span></div>
+    </div>
+    <div class="kv">
+      <div><span>باقی‌مانده</span><b id="licRemain">—</b></div>
+      <div><span>انقضا</span><b id="licExpire">—</b></div>
+      <div><span>روز مانده</span><b id="licDays">—</b></div>
+      <div><span>شناسه دستگاه</span><code id="licMachine" class="wrap">—</code></div>
+    </div>
+    <div class="quota-warn" id="licWarn" hidden></div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnLicRefresh"><svg class="ic"><use href="#i-refresh"/></svg> بروزرسانی</button>
+      <button class="ghost-btn" id="btnLicBuy"><svg class="ic"><use href="#i-cart"/></svg> خرید / تمدید</button>
+      <button class="ghost-btn" id="btnLicBot"><svg class="ic"><use href="#i-bot"/></svg> ربات بله</button>
+      <button class="ghost-btn danger" id="btnLicDeactivate"><svg class="ic"><use href="#i-logout"/></svg> خروج از سریال</button>
+    </div>
+  </div>
+
+  <div class="card buy-hero" id="purchaseGuide">
+    <div class="buy-head">
+      <div class="buy-title"><span class="buy-ico"><svg class="ic ic24"><use href="#i-cart"/></svg></span><div><h3>خرید اشتراک تحریم‌شکن</h3><p class="muted">خرید و تمدید از طریق ربات بله انجام می‌شود — سریع، خودکار و بدون نیاز به ثبت‌نام.</p></div></div>
+      <button class="primary-btn" id="btnBuyOpenBot"><svg class="ic"><use href="#i-bot"/></svg> باز کردن ربات بله</button>
+    </div>
+    <div class="buy-steps" id="buySteps"></div>
+    <div class="pay-box" id="payBox" hidden>
+      <div class="pay-row"><span>شماره کارت</span><code id="payCard">—</code><button class="mini-btn" id="btnCopyCard"><svg class="ic ic14"><use href="#i-copy"/></svg></button></div>
+      <div class="pay-row"><span>به نام</span><b id="payHolder">—</b></div>
+      <div class="pay-note" id="payNote"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>پلن‌های فروش</h3><button class="mini-btn" id="btnReloadPlans"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
+    <div class="plan-grid" id="planGrid"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>تغییر یا افزودن سریال</h3></div>
+    <div class="form-grid">
+      <label class="f span-all"><span>سریال جدید</span><input type="text" id="licNewSerial" dir="ltr" maxlength="17" placeholder="NG-XXXX-XXXX-XXXX"></label>
+      <button class="primary-btn" id="btnLicChange"><svg class="ic"><use href="#i-unlock"/></svg> فعال‌سازی</button>
+    </div>
+    <p class="muted">هر سریال روی یک دستگاه فعال می‌شود. برای انتقال به سیستم دیگر، از پشتیبانی «ریست دستگاه» بخواهید.</p>
+  </div>
+</section>
+
+<!-- ============ DOCTOR ============ -->
+<section class="page" id="page-doctor">
+  <div class="card">
+    <div class="card-head"><h3>عیب‌یابی</h3>
+      <div class="head-tools"><button class="mini-btn" id="btnDoctorRun"><svg class="ic ic14"><use href="#i-doctor"/></svg> بررسی</button><button class="mini-btn" id="btnDoctorFixAll"><svg class="ic ic14"><use href="#i-sparkle"/></svg> رفع همه</button></div>
+    </div>
+    <div class="doctor-summary" id="doctorSummary">برای شروع «بررسی» را بزنید.</div>
+    <div class="doctor-list" id="doctorList"></div>
+  </div>
+</section>
+
+<!-- ============ LOGS ============ -->
+<section class="page" id="page-logs">
+  <div class="card">
+    <div class="card-head"><h3>گزارش رویدادها</h3>
+      <div class="head-tools">
+        <select id="logLevel" class="mini-input"><option value="">همه</option><option value="info">info</option><option value="success">success</option><option value="warn">warn</option><option value="error">error</option></select>
+        <input type="search" id="logSearch" class="mini-input" placeholder="جستجو…">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="ghost-btn sm" id="btnCopyLogs"><svg class="ic ic14"><use href="#i-copy"/></svg> کپی</button>
+      <button class="ghost-btn sm" id="btnSaveLogs"><svg class="ic ic14"><use href="#i-save"/></svg> ذخیره</button>
+      <button class="ghost-btn sm" id="btnExportXray"><svg class="ic ic14"><use href="#i-export"/></svg> کانفیگ Xray</button>
+      <button class="ghost-btn sm danger" id="btnClearLogs"><svg class="ic ic14"><use href="#i-trash"/></svg> پاک کردن</button>
+    </div>
+    <div class="log-box" id="logBox"></div>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section class="page" id="page-settings">
+  <div class="card admin-card" id="adminCard">
+    <div class="card-head"><h3><svg class="ic"><use href="#i-shield"/></svg> دسترسی برنامه</h3><span class="tag" id="adminBadge">بررسی…</span></div>
+    <p class="muted" id="adminNote">NetGozar برای تنظیم DNS، فایروال، Kill Switch و پروکسی سیستم به دسترسی Administrator نیاز دارد.</p>
+    <div class="btn-row"><button class="primary-btn" id="btnRelaunchAdmin" hidden><svg class="ic"><use href="#i-unlock"/></svg> اجرای مجدد با دسترسی مدیر</button></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>اتصال</h3></div>
+    <div class="form-grid">
+      <label class="switch"><input type="checkbox" id="setSystemProxy"><span>پروکسی سیستم</span></label>
+      <label class="switch"><input type="checkbox" id="setKillSwitch"><span>Kill Switch</span></label>
+      <label class="switch"><input type="checkbox" id="setAutoConnect"><span>اتصال خودکار</span></label>
+      <label class="switch"><input type="checkbox" id="setAutoSwitch"><span>تعویض خودکار هنگام قطعی</span></label>
+      <label class="switch"><input type="checkbox" id="setWatchdog"><span>نگهبان اتصال</span></label>
+      <label class="f"><span>فاصله نگهبان (ثانیه)</span><input type="number" id="setWatchdogSec" min="15" dir="ltr"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Kill Switch پیشرفته</h3></div>
+    <div class="form-grid">
+      <label class="switch"><input type="checkbox" id="ksAllowLan"><span>اجازه شبکه محلی</span></label>
+      <label class="switch"><input type="checkbox" id="ksStrict"><span>حالت سخت‌گیر</span></label>
+    </div>
+    <div class="app-list" id="ksAppList"></div>
+    <div class="btn-row"><button class="ghost-btn sm" id="btnKsAddApp"><svg class="ic ic14"><use href="#i-plus"/></svg> افزودن برنامه مجاز</button></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>پورت‌ها</h3></div>
+    <div class="form-grid">
+      <label class="f"><span>SOCKS</span><input type="number" id="setSocksPort" dir="ltr"></label>
+      <label class="f"><span>HTTP</span><input type="number" id="setHttpPort" dir="ltr"></label>
+      <label class="f"><span>API</span><input type="number" id="setApiPort" dir="ltr"></label>
+      <label class="f"><span>تست همزمان</span><input type="number" id="setConcurrency" min="1" max="5" dir="ltr"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>هسته Xray</h3></div>
+    <label class="f"><span>مسیر فایل</span><input type="text" id="xrayPathView" dir="ltr" spellcheck="false"></label>
+    <div class="core-tools">
+      <button class="primary-btn" id="btnCorePick"><svg class="ic"><use href="#i-folder"/></svg> انتخاب دستی</button>
+      <button class="ghost-btn" id="btnCoreSearch"><svg class="ic"><use href="#i-search"/></svg> جستجوی خودکار</button>
+      <button class="ghost-btn" id="btnCoreApply"><svg class="ic"><use href="#i-check"/></svg> اعمال</button>
+      <button class="ghost-btn" id="btnCoreTest"><svg class="ic"><use href="#i-terminal"/></svg> تست</button>
+      <button class="ghost-btn" id="btnCoreFolder"><svg class="ic"><use href="#i-folder"/></svg> پوشه</button>
+      <button class="ghost-btn danger" id="btnCoreSearchCancel" hidden><svg class="ic"><use href="#i-pause"/></svg> توقف</button>
+    </div>
+    <div class="core-state"><span class="st" id="coreStateBadge">—</span><span class="muted" id="coreStateText">بررسی نشده.</span></div>
+    <div class="core-results" id="coreResults" hidden></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>عمومی</h3></div>
+    <div class="form-grid">
+      <label class="switch"><input type="checkbox" id="setAutoStart"><span>اجرا با ویندوز</span></label>
+      <label class="switch"><input type="checkbox" id="setStartMin"><span>شروع مینیمایز</span></label>
+      <label class="switch"><input type="checkbox" id="setNotify"><span>اعلان‌ها</span></label>
+      <label class="f"><span>فاصله گزارش مصرف (ثانیه)</span><input type="number" id="setUsageInterval" min="60" dir="ltr"></label>
+    </div>
+  </div>
+
+  <div class="card locked-card">
+    <div class="card-head"><h3><svg class="ic"><use href="#i-lock"/></svg> تنظیمات مدیریت‌شده از سایت</h3><button class="mini-btn" id="btnRoRefresh"><svg class="ic ic14"><use href="#i-refresh"/></svg> دریافت</button></div>
+    <p class="muted">این مقادیر فقط از پنل مدیریت سایت قابل تغییر هستند.</p>
+    <div class="ro-grid">
+      <div class="ro-field"><span><svg class="ic ic14"><use href="#i-bot"/></svg> ربات بله</span><code id="roBot">—</code></div>
+      <div class="ro-field"><span><svg class="ic ic14"><use href="#i-globe"/></svg> وب‌سایت</span><code id="roSite">—</code></div>
+      <div class="ro-field"><span><svg class="ic ic14"><use href="#i-send"/></svg> تلگرام</span><code id="roTg">—</code></div>
+      <div class="ro-field"><span><svg class="ic ic14"><use href="#i-mail"/></svg> ایمیل</span><code id="roMail">—</code></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>میان‌برها</h3></div>
+    <div class="form-grid">
+      <label class="f"><span>نمایش / مخفی</span><input type="text" id="hkWindow" dir="ltr"></label>
+      <label class="f"><span>اتصال / قطع</span><input type="text" id="hkConnect" dir="ltr"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>به‌روزرسانی</h3></div>
+    <div class="form-grid">
+      <label class="switch"><input type="checkbox" id="setUpdAutoCheck"><span>بررسی خودکار</span></label>
+      <label class="switch"><input type="checkbox" id="setUpdAutoDownload"><span>دانلود خودکار</span></label>
+      <label class="switch"><input type="checkbox" id="setUpdInstallOnExit"><span>نصب هنگام خروج</span></label>
+    </div>
+    <div class="upd-state"><span class="tag" id="updTag">—</span><span class="muted" id="updText">بررسی نشده.</span></div>
+    <div class="progress-wrap" id="updProgWrap" hidden><div class="progress"><i id="updBar" style="width:0%"></i></div><span class="muted" id="updProgText">—</span></div>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnUpdCheck"><svg class="ic"><use href="#i-refresh"/></svg> بررسی</button>
+      <button class="ghost-btn" id="btnUpdDownload" hidden><svg class="ic"><use href="#i-down"/></svg> دانلود</button>
+      <button class="ghost-btn" id="btnUpdInstall" hidden><svg class="ic"><use href="#i-bolt"/></svg> نصب</button>
+      <button class="ghost-btn" id="btnUpdCancel" hidden><svg class="ic"><use href="#i-pause"/></svg> لغو</button>
+      <button class="ghost-btn" id="btnUpdSkip" hidden>رد این نسخه</button>
+      <button class="ghost-btn" id="btnUpdFolder"><svg class="ic"><use href="#i-folder"/></svg> پوشه</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>پشتیبان</h3></div>
+    <div class="btn-row">
+      <button class="ghost-btn" id="btnBackupExport"><svg class="ic"><use href="#i-export"/></svg> خروجی</button>
+      <button class="ghost-btn" id="btnBackupImport"><svg class="ic"><use href="#i-import"/></svg> بازیابی</button>
+      <button class="ghost-btn" id="btnOpenData"><svg class="ic"><use href="#i-folder"/></svg> پوشه داده</button>
+    </div>
+    <div class="btn-row"><button class="primary-btn" id="btnSaveSettings"><svg class="ic"><use href="#i-save"/></svg> ذخیره تنظیمات</button></div>
+  </div>
+</section>
+
+<!-- ============ SUPPORT ============ -->
+<section class="page" id="page-support">
+  <div class="card">
+    <div class="card-head"><h3>راه‌های ارتباطی</h3><button class="mini-btn" id="btnReloadBrand"><svg class="ic ic14"><use href="#i-cloud"/></svg> دریافت از سایت</button></div>
+    <p class="muted">این اطلاعات مستقیماً از سایت خوانده می‌شود و توسط تیم پشتیبانی مدیریت می‌گردد.</p>
+    <div class="support-grid">
+      <button class="support-item" id="supSite"><svg class="ic"><use href="#i-globe"/></svg><b>وب‌سایت</b><span id="supSiteUrl">—</span></button>
+      <button class="support-item" id="supBot"><svg class="ic"><use href="#i-bot"/></svg><b>ربات بله</b><span id="supBotName">—</span></button>
+      <button class="support-item" id="supTelegram"><svg class="ic"><use href="#i-send"/></svg><b>تلگرام</b><span id="supTg">—</span></button>
+      <button class="support-item" id="supEmail"><svg class="ic"><use href="#i-mail"/></svg><b>ایمیل</b><span id="supMail">—</span></button>
+    </div>
+    <div class="support-note" id="supportNote"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>گزارش عیب‌یابی برای پشتیبانی</h3></div>
+    <p class="muted">برای حل سریع‌تر مشکل، گزارش را کپی کنید و در ربات بله یا تلگرام پشتیبانی بفرستید.</p>
+    <div class="btn-row">
+      <button class="primary-btn" id="btnDiagBot"><svg class="ic"><use href="#i-bot"/></svg> کپی و باز کردن ربات</button>
+      <button class="ghost-btn" id="btnDiagCopy"><svg class="ic"><use href="#i-copy"/></svg> فقط کپی</button>
+      <button class="ghost-btn" id="btnDiagSave"><svg class="ic"><use href="#i-save"/></svg> ذخیره فایل</button>
+      <button class="ghost-btn" id="btnDiagMail"><svg class="ic"><use href="#i-mail"/></svg> ارسال ایمیل</button>
+    </div>
+    <pre class="diag-box" id="diagBox">برای تولید گزارش یکی از دکمه‌های بالا را بزنید.</pre>
+  </div>
+</section>
+
+<!-- ============ ABOUT ============ -->
+<section class="page" id="page-about">
+  <div class="card about-hero">
+    <div class="about-bg"></div>
+    <div class="about-logo"><img id="aboutLogo" alt="" hidden><span id="aboutFallback">NG</span></div>
+    <h2 id="aboutTitle">NetGozar</h2>
+    <div class="about-ver" id="aboutVersion">v1.4.0</div>
+    <p class="about-sub" id="aboutSubtitle">کلاینت امن تحریم‌شکن برای ویندوز</p>
+    <div class="about-tags"><span class="tag" id="aboutPortable">—</span><span class="tag" id="aboutEncrypted">—</span><span class="tag" id="aboutSource">—</span></div>
+    <div class="btn-row center">
+      <button class="primary-btn" id="btnAboutRefresh"><svg class="ic"><use href="#i-refresh"/></svg> دریافت از سایت</button>
+      <button class="ghost-btn" id="btnAboutSite"><svg class="ic"><use href="#i-globe"/></svg> وب‌سایت رسمی</button>
+    </div>
+  </div>
+  <div class="card"><div class="card-head"><h3>معرفی</h3></div><div class="about-body" id="aboutBody"></div></div>
+  <div class="card"><div class="card-head"><h3>قابلیت‌ها</h3></div><div class="feature-grid" id="aboutFeatures"></div></div>
+  <div class="card" id="changelogCard" hidden><div class="card-head"><h3>تغییرات نسخه‌ها</h3></div><div class="changelog" id="aboutChangelog"></div></div>
+  <div class="card" id="aboutLinksCard" hidden><div class="card-head"><h3>لینک‌ها</h3></div><div class="link-grid" id="aboutLinks"></div></div>
+</section>
+
+</main>
+</div>
+
+<div class="modal" id="serverModal">
+<div class="modal-box">
+  <div class="modal-head"><h3>ویرایش سرور</h3><button class="icon-btn" data-close-modal="serverModal"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="form-grid three">
+    <label class="f"><span>نام</span><input type="text" id="edName"></label>
+    <label class="f"><span>کشور</span><input type="text" id="edCountry" dir="ltr" maxlength="3"></label>
+    <label class="f"><span>گروه</span><input type="text" id="edGroup"></label>
+    <label class="f"><span>آدرس</span><input type="text" id="edAddress" dir="ltr"></label>
+    <label class="f"><span>پورت</span><input type="number" id="edPort" dir="ltr"></label>
+    <label class="f"><span>پروتکل</span><select id="edType"><option>vless</option><option>vmess</option><option>trojan</option><option>ss</option></select></label>
+    <label class="f"><span>UUID / رمز</span><input type="text" id="edUuid" dir="ltr"></label>
+    <label class="f"><span>شبکه</span><select id="edNetwork"><option>tcp</option><option>ws</option><option>grpc</option><option>h2</option><option>httpupgrade</option><option>xhttp</option></select></label>
+    <label class="f"><span>امنیت</span><select id="edSecurity"><option>none</option><option>tls</option><option>reality</option></select></label>
+    <label class="f"><span>SNI</span><input type="text" id="edSni" dir="ltr"></label>
+    <label class="f"><span>Host</span><input type="text" id="edHost" dir="ltr"></label>
+    <label class="f"><span>Path</span><input type="text" id="edPath" dir="ltr"></label>
+    <label class="f"><span>Fingerprint</span><input type="text" id="edFp" dir="ltr"></label>
+    <label class="f"><span>Flow</span><input type="text" id="edFlow" dir="ltr"></label>
+    <label class="f"><span>ALPN</span><input type="text" id="edAlpn" dir="ltr"></label>
+    <label class="f"><span>pbk</span><input type="text" id="edPbk" dir="ltr"></label>
+    <label class="f"><span>sid</span><input type="text" id="edSid" dir="ltr"></label>
+    <label class="f"><span>spx</span><input type="text" id="edSpx" dir="ltr"></label>
+    <label class="f"><span>Method (SS)</span><input type="text" id="edMethod" dir="ltr"></label>
+    <label class="f"><span>Alter ID</span><input type="number" id="edAlterId" dir="ltr"></label>
+    <label class="switch"><input type="checkbox" id="edInsecure"><span>Allow Insecure</span></label>
+    <label class="switch"><input type="checkbox" id="edFavorite"><span>علاقه‌مندی</span></label>
+  </div>
+  <div class="modal-foot">
+    <button class="ghost-btn" data-close-modal="serverModal">انصراف</button>
+    <button class="primary-btn" id="btnSaveServerEdit"><svg class="ic"><use href="#i-save"/></svg> ذخیره</button>
+  </div>
+</div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<script src="app.js"></script>
+<script src="engine.js"></script>
+<script src="extra.js"></script>
+</body>
+</html>
