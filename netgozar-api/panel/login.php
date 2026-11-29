@@ -341,10 +341,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $FATAL === '') {
                                  ->execute(array((int)$row['id'], 'login_success', lgSub($name, 60), isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '')); } catch (Exception $e) {}
 
                         $DONE = true;
-                        $target = 'index.html';
-                        if (isset($_GET['next']) && preg_match('/^[a-zA-Z0-9._-]+\.html$/', (string)$_GET['next'])) $target = (string)$_GET['next'];
+                        $target = 'index.php';
+                        if (isset($_GET['next']) && preg_match('/^[a-zA-Z0-9._-]+\.(html|php)$/', (string)$_GET['next'])) $target = (string)$_GET['next'];
                         $base = rtrim(dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/panel/login.php'), '/');
-                        lgGo(($base === '' ? '' : $base) . '/' . $target . '?welcome=1');
+                        // توکن یک بار در آدرس هم فرستاده می‌شود تا اگر هاست کوکی را حذف کند،
+                        // index.php خودش کوکی را ست کند و آدرس را پاک کند.
+                        lgGo(($base === '' ? '' : $base) . '/' . $target . '?t=' . rawurlencode($token));
                     }
                 }
             } catch (Exception $e) {
