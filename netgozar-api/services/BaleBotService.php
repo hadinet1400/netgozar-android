@@ -126,6 +126,107 @@ class BaleBotService
         );
     }
 
+    /** لینک ربات در بله از یوزرنیم پنل */
+    private function baleLink()
+    {
+        $u = trim((string)getSetting('bot_username', ''));
+        $u = ltrim($u, '@');
+        return $u !== '' ? 'https://ble.ir/' . $u : $this->siteUrl();
+    }
+
+    /** دادهٔ صفحهٔ سایت (همان چیزی که در تب «صفحهٔ سایت» ذخیره می‌شود) */
+    private function landingData()
+    {
+        static $d = null;
+        if ($d !== null) return $d;
+        $d = array();
+        try {
+            $raw = getSetting('app_landing', '');
+            $j = $raw !== '' ? json_decode($raw, true) : null;
+            if (is_array($j)) $d = $j;
+        } catch (Throwable $e) {}
+        return $d;
+    }
+
+    /** بخش پشتیبانی سایت: زیرنویس، آیتم‌ها و ساعات */
+    private function landingSupport()
+    {
+        $l = $this->landingData();
+        $sup = isset($l['support']) && is_array($l['support']) ? $l['support'] : array();
+        $items = isset($sup['items']) && is_array($sup['items']) ? $sup['items'] : array();
+        $hours = '';
+        $lines = array();
+        foreach ($items as $it) {
+            if (!is_array($it)) continue;
+            $label = trim((string)($it['label'] ?? ''));
+            $value = trim((string)($it['value'] ?? ''));
+            $href  = trim((string)($it['href'] ?? ''));
+            if ($label === '') continue;
+            if (mb_strpos($label, 'ساعت') !== false) { $hours = $value; continue; }
+            if ($value === '' && $href === '') continue;
+            if ($href !== '' && preg_match('#^https?://#i', $href)) {
+                $lines[] = '• <a href="' . htmlspecialchars($href) . '">' . htmlspecialchars($label) . '</a>' . ($value !== '' ? ' — ' . htmlspecialchars($value) : '');
+            } else {
+                $lines[] = '• ' . htmlspecialchars($label) . ($value !== '' ? ': <b>' . htmlspecialchars($value) . '</b>' : '');
+            }
+        }
+        return array('sub' => (string)($sup['sub'] ?? ''), 'hours' => $hours, 'lines' => $lines);
+    }
+
+    /** دکمه‌های دلخواه که مدیر از پنل یا داخل ربات اضافه می‌کند */
+    private function customButtons()
+    {
+        static $list = null;
+        if ($list !== null) return $list;
+        $list = array();
+        try {
+            $raw = trim((string)getSetting('bot_custom_buttons', ''));
+            if ($raw === '') return $list;
+            $j = json_decode($raw, true);
+            if (!is_array($j)) return $list;
+            foreach ($j as $b) {
+                if (!is_array($b)) continue;
+                $t = trim((string)($b['t'] ?? ($b['text'] ?? '')));
+                if ($t === '') continue;
+                $u = trim((string)($b['u'] ?? ($b['url'] ?? '')));
+                $r = trim((string)($b['r'] ?? ($b['reply'] ?? '')));
+                if ($u === '' && $r === '') continue;
+                $list[] = array('t' => mb_substr($t, 0, 40), 'u' => $u, 'r' => $r);
+            }
+        } catch (Throwable $e) {}
+        if (count($list) > 8) $list = array_slice($list, 0, 8);
+        return $list;
+    }
+
+    private function customButtonFor($text)
+    {
+        foreach ($this->customButtons() as $b) if ($b['t'] === $text) return $b;
+        return null;
+    }
+
+    /** نمایش دکمهٔ دلخواه: متن پاسخ + دکمهٔ لینک */
+    private function showCustomButton($chatId, array $b)
+    {
+        $body = $b['r'] !== '' ? $b['r'] : ('🔗 <b>' . htmlspecialchars($b['t']) . '</b>');
+        $rows = array();
+        if ($b['u'] !== '') $rows[] = array(array('text' => '🔗 ' . $b['t'], 'url' => $b['u']));
+        $rows[] = array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu'));
+        $this->inline($chatId, $body, $rows);
+    }
+
+    /** ذخیرهٔ دکمه‌های دلخواه از داخل ربات (فقط مدیر) */
+    private function saveCustomButtons(array $list)
+    {
+        $val = json_encode(array_values($list), JSON_UNESCAPED_UNICODE);
+        $db = getDb();
+        $st = $db->prepare('SELECT COUNT(*) FROM ng_settings WHERE key_name = ?');
+        $st->execute(array('bot_custom_buttons'));
+        $n = (int)$st->fetchColumn();
+        if ($n > 1) $db->prepare('DELETE FROM ng_settings WHERE key_name = ? LIMIT ' . ($n - 1))->execute(array('bot_custom_buttons'));
+        if ($n >= 1) $db->prepare('UPDATE ng_settings SET value = ? WHERE key_name = ?')->execute(array($val, 'bot_custom_buttons'));
+        else $db->prepare('INSERT INTO ng_settings (key_name, value) VALUES (?, ?)')->execute(array('bot_custom_buttons', $val));
+    }
+
     private function mainKeyboard()
     {
         $b = $this->btnLabels();
@@ -137,6 +238,15 @@ class BaleBotService
         if ($this->showSection('bot_show_download')) $last[] = array('text' => $b['download']);
         if ($this->showSection('bot_show_support'))  $last[] = array('text' => $b['support']);
         if ($last) $rows[] = $last;
+
+        // دکمه‌های دلخواه (دو تا در هر ردیف)
+        $row = array();
+        foreach ($this->customButtons() as $cb) {
+            $row[] = array('text' => $cb['t']);
+            if (count($row) === 2) { $rows[] = $row; $row = array(); }
+        }
+        if ($row) $rows[] = $row;
+
         $rows[] = array(array('text' => $b['help']));
         return $rows;
     }
@@ -198,7 +308,7 @@ class BaleBotService
             }
 
             // حالت «در انتظار پیام پشتیبانی»
-            if ($text !== '' && $text[0] !== '/' && $this->labelAction($text) === '') {
+            if ($text !== '' && $text[0] !== '/' && $this->labelAction($text) === '' && !$this->customButtonFor($text)) {
                 if ($this->takeWaitingSupport($fromId)) {
                     $this->forwardSupport($chatId, $fromId, $text);
                     return;
@@ -212,6 +322,10 @@ class BaleBotService
                     return;
                 }
             }
+
+            // دکمه‌های دلخواه که مدیر ساخته است
+            $custom = $text !== '' ? $this->customButtonFor($text) : null;
+            if ($custom) { $this->showCustomButton($chatId, $custom); return; }
 
             // اگر مدیر متن دکمه‌ها را از پنل عوض کرده باشد، همین‌جا به عملیات نگاشت می‌شود
             $mapped = $this->labelAction($text);
@@ -259,6 +373,15 @@ class BaleBotService
                 case $text === '/help':
                 case $text === '❓ راهنما':
                     $this->cmdHelp($chatId); break;
+
+                case strpos($text, '/addbtn') === 0:
+                    $this->cmdAddButton($chatId, $fromId, $text); break;
+
+                case strpos($text, '/delbtn') === 0:
+                    $this->cmdDelButton($chatId, $fromId, $text); break;
+
+                case strpos($text, '/btns') === 0:
+                    $this->cmdListButtons($chatId, $fromId); break;
 
                 case $text === '/cancel':
                     $this->clearWaiting($fromId);
@@ -648,11 +771,39 @@ class BaleBotService
         ]);
     }
 
+    /**
+     * پلن‌های ربات — همان منبعی که سایت و اپ استفاده می‌کنند.
+     * اگر مدیر در پنل «ارسال به اپ» زده باشد (app_plans_override) همان اولویت دارد،
+     * وگرنه جدول ng_plans؛ تا قیمت ربات با سایت فرق نکند.
+     */
     private function getPlans()
     {
+        static $cache = null;
+        if ($cache !== null) return $cache;
+        $out = array();
         try {
-            return getDb()->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
-        } catch (Throwable $e) { return []; }
+            $raw = trim((string)getSetting('app_plans_override', ''));
+            if ($raw !== '' && $raw !== '[]') {
+                $j = json_decode($raw, true);
+                if (is_array($j)) {
+                    foreach ($j as $p) {
+                        if (!is_array($p) || empty($p['id'])) continue;
+                        $out[] = array(
+                            'id'          => (int)$p['id'],
+                            'name'        => (string)($p['name'] ?? 'پلن'),
+                            'traffic_gb'  => (float)($p['traffic_gb'] ?? 0),
+                            'days'        => (int)($p['days'] ?? 30),
+                            'price_toman' => (int)($p['price_toman'] ?? 0),
+                            'sort_order'  => (int)($p['sort_order'] ?? 0),
+                        );
+                    }
+                }
+            }
+            if (!$out) {
+                $out = getDb()->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
+            }
+        } catch (Throwable $e) { $out = array(); }
+        return $cache = $out;
     }
 
     private function cmdShop($chatId, $userId)
@@ -747,9 +898,8 @@ class BaleBotService
     private function createPlanOrder($chatId, $userId, $planId, $type)
     {
         $u = $this->ensureUser($userId);
-        $st = getDb()->prepare('SELECT * FROM ng_plans WHERE id = ? AND enabled = 1');
-        $st->execute([$planId]);
-        $p = $st->fetch();
+        $p = null;
+        foreach ($this->getPlans() as $cand) if ((int)$cand['id'] === (int)$planId) { $p = $cand; break; }
         if (!$p) { $this->text($chatId, '❌ این پلن دیگر موجود نیست.', $this->mainKeyboard()); return; }
 
         try {
@@ -1188,8 +1338,11 @@ class BaleBotService
             . "• حالت گیمینگ 🎮\n"
             . "• نسخه پرتابل بدون نصب";
 
+        $dl = trim((string)getSetting('app_download_url', ''));
+        if ($dl === '' || !preg_match('#^https?://#i', $dl)) $dl = $this->siteUrl();
+
         $this->inline($chatId, $text, [
-            [['text' => "⬇️ دانلود نسخه {$ver}", 'url' => $this->siteUrl()]],
+            [['text' => "⬇️ دانلود نسخه {$ver}", 'url' => $dl]],
             [['text' => '🌐 وب‌سایت', 'url' => $this->siteUrl()], ['text' => '🔑 سریال من', 'callback_data' => 'serial']],
             [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
         ]);
@@ -1197,12 +1350,19 @@ class BaleBotService
 
     private function cmdSupport($chatId)
     {
-        $tg = trim((string)getSetting('support_telegram', ''));
+        $site = $this->landingSupport();
+        $rawLink = trim((string)getSetting('support_telegram', ''));
+        // لینک پشتیبانی: اگر لینک بله ثبت شده باشد همان، وگرنه ربات خودمان در بله
+        $link = ($rawLink !== '' && preg_match('#^https?://#i', $rawLink)) ? $rawLink : $this->baleLink();
         $em = trim((string)getSetting('support_email', ''));
-        $hours = $this->tx('bot_support_hours', '۹ صبح تا ۱۲ شب');
-        $body = $this->tx('bot_support_text',
-            "برای دریافت پاسخ سریع، مشکل خود را همراه با <b>سریال</b> و <b>نسخهٔ برنامه</b> بنویسید.\n"
-            . "اگر اتصال برقرار نمی‌شود، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و همین‌جا بفرستید.");
+
+        $hours = $this->tx('bot_support_hours', $site['hours'] !== '' ? $site['hours'] : '۹ صبح تا ۱۲ شب');
+
+        $fallback = "برای دریافت پاسخ سریع، مشکل خود را همراه با <b>سریال</b> و <b>نسخهٔ برنامه</b> بنویسید.\n"
+            . "اگر اتصال برقرار نمی‌شود، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و همین‌جا بفرستید.";
+        if ($site['lines']) $fallback = implode("\n", $site['lines']);
+
+        $body = $this->tx('bot_support_text', $fallback);
         $note = $this->tx('bot_support_note', 'پاسخ‌گویی در ساعات کاری انجام می‌شود؛ خارج از آن، پیام شما در صف می‌ماند.');
 
         $text = "💬 <b>پشتیبانی NetGozar</b>\n"
@@ -1213,10 +1373,8 @@ class BaleBotService
             . "<i>" . $note . "</i>";
 
         $rows = array();
-        $btns = array();
-        if ($tg !== '') $btns[] = array('text' => '💬 تلگرام', 'url' => $tg);
-        if ($em !== '') $btns[] = array('text' => '📧 ایمیل', 'url' => 'mailto:' . $em);
-        if ($btns) $rows[] = $btns;
+        $rows[] = array(array('text' => '💬 پشتیبانی در بله', 'url' => $link));
+        if ($em !== '') $rows[] = array(array('text' => '📧 ایمیل', 'url' => 'mailto:' . $em));
         $rows[] = array(array('text' => '✍️ نوشتن پیام به پشتیبانی', 'callback_data' => 'supmsg'));
         $rows[] = array(
             array('text' => '📋 سفارش‌های من', 'callback_data' => 'orders'),
@@ -1225,6 +1383,64 @@ class BaleBotService
         $rows[] = array(array('text' => '❓ راهنما', 'callback_data' => 'help'), array('text' => '🏠 منو', 'callback_data' => 'menu'));
 
         $this->inline($chatId, $text, $rows);
+    }
+
+    /* ==================== مدیریت دکمه‌های ربات از داخل بله ==================== */
+    private function cmdAddButton($chatId, $userId, $text)
+    {
+        if (!$this->isAdminId($userId)) { $this->text($chatId, '⛔ این دستور فقط برای مدیر است.', $this->mainKeyboard()); return; }
+        $arg = trim(mb_substr($text, 7));
+        if ($arg === '') {
+            $this->text($chatId, "➕ <b>افزودن دکمه</b>\n\n"
+                . "قالب: <code>/addbtn برچسب | لینک</code>\n"
+                . "یا متن پاسخ: <code>/addbtn برچسب | متن</code>\n\n"
+                . "مثال:\n<code>/addbtn 🌐 سایت ما | https://netgozar.top</code>\n"
+                . "<code>/addbtn 📜 قوانین | استفاده فقط برای کاربران دارای سریال مجاز است.</code>\n\n"
+                . "حذف: <code>/delbtn برچسب</code>", $this->mainKeyboard());
+            return;
+        }
+        $parts = preg_split('/\s*\|\s*/u', $arg, 2);
+        $label = trim($parts[0]);
+        $val = isset($parts[1]) ? trim($parts[1]) : '';
+        if ($label === '' || $val === '') { $this->text($chatId, '❌ قالب درست نیست. از <code>|</code> بین برچسب و مقدار استفاده کنید.', $this->mainKeyboard()); return; }
+
+        $list = $this->customButtons();
+        $isUrl = (bool)preg_match('#^https?://#i', $val);
+        $item = array('t' => mb_substr($label, 0, 40), 'u' => $isUrl ? $val : '', 'r' => $isUrl ? '' : $val);
+
+        $replaced = false;
+        foreach ($list as $i => $b) if ($b['t'] === $item['t']) { $list[$i] = $item; $replaced = true; break; }
+        if (!$replaced) $list[] = $item;
+        if (count($list) > 8) { $this->text($chatId, '⚠️ حداکثر ۸ دکمهٔ دلخواه می‌توانید داشته باشید.', $this->mainKeyboard()); return; }
+
+        $this->saveCustomButtons($list);
+        $this->text($chatId, ($replaced ? '♻️ دکمه به‌روز شد: ' : '✅ دکمه اضافه شد: ') . '<b>' . htmlspecialchars($item['t']) . '</b>', $this->mainKeyboard());
+    }
+
+    private function cmdDelButton($chatId, $userId, $text)
+    {
+        if (!$this->isAdminId($userId)) { $this->text($chatId, '⛔ این دستور فقط برای مدیر است.', $this->mainKeyboard()); return; }
+        $label = trim(mb_substr($text, 7));
+        if ($label === '') { $this->text($chatId, 'قالب: <code>/delbtn برچسب</code>', $this->mainKeyboard()); return; }
+        $list = $this->customButtons();
+        $out = array(); $removed = false;
+        foreach ($list as $b) { if ($b['t'] === $label) { $removed = true; continue; } $out[] = $b; }
+        if (!$removed) { $this->text($chatId, '❌ دکمه‌ای با این برچسب نیست. فهرست: /btns', $this->mainKeyboard()); return; }
+        $this->saveCustomButtons($out);
+        $this->text($chatId, '🗑 دکمه حذف شد: <b>' . htmlspecialchars($label) . '</b>', $this->mainKeyboard());
+    }
+
+    private function cmdListButtons($chatId, $userId)
+    {
+        if (!$this->isAdminId($userId)) { $this->text($chatId, '⛔ این دستور فقط برای مدیر است.', $this->mainKeyboard()); return; }
+        $list = $this->customButtons();
+        if (!$list) { $this->text($chatId, "دکمهٔ دلخواهی ثبت نشده.\nبا <code>/addbtn برچسب | لینک</code> اضافه کنید.", $this->mainKeyboard()); return; }
+        $t = "🧩 <b>دکمه‌های دلخواه</b>\n━━━━━━━━━━━━━━━━━━\n\n";
+        foreach ($list as $b) {
+            $t .= '• <b>' . htmlspecialchars($b['t']) . '</b> — ' . ($b['u'] !== '' ? htmlspecialchars($b['u']) : 'متن پاسخ') . "\n";
+        }
+        $t .= "\nحذف: <code>/delbtn برچسب</code>";
+        $this->text($chatId, $t, $this->mainKeyboard());
     }
 
     private function cmdHelp($chatId)

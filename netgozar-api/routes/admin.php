@@ -328,7 +328,7 @@ function ngAllowed(): array {
         'bot_welcome_note','bot_support_text','bot_support_hours','bot_support_note','bot_help_text',
         'bot_btn_serial','bot_btn_status','bot_btn_shop','bot_btn_orders','bot_btn_download',
         'bot_btn_support','bot_btn_help','bot_show_download','bot_show_support','bot_orders_limit',
-        'bot_receipt_prompt','bot_buy_note');
+        'bot_receipt_prompt','bot_buy_note','bot_custom_buttons');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';
