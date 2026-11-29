@@ -10,7 +10,7 @@ const SV = function (i, v) { const e = $(i); if (e) e.value = (v == null ? '' : 
 const CH = function (i) { const e = $(i); return e ? !!e.checked : false; };
 const SC = function (i, v) { const e = $(i); if (e) e.checked = !!v; };
 function L(x) { try { return window.NGI18N ? NGI18N.tp(x) : String(x == null ? '' : x); } catch (e) { return String(x == null ? '' : x); } }
-const T = function (i, v) { const e = $(i); if (e) e.textContent = (v == null ? '—' : L(v)); };
+const T = function (i, v) { const e = $(i); if (!e) return; if (window.NGI18N) NGI18N.setText(e, v == null ? '—' : v); else e.textContent = (v == null ? '—' : String(v)); };
 const SH = function (i, v) { const e = $(i); if (e) e.hidden = !v; };
 const E = function (s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -266,7 +266,7 @@ function renderConn() {
   const o = $('orbit');
   if (o) { o.classList.toggle('online', c && !bu); o.classList.toggle('connecting', bu); o.classList.toggle('idle', !c && !bu); }
   const s = $('heroState');
-  if (s) { s.textContent = L(bu ? 'در حال اتصال…' : (c ? (st.unhealthy ? 'متصل (ناپایدار)' : 'محافظت فعال') : 'قطع')); s.className = 'hero-state' + (bu ? ' busy' : (c ? (st.unhealthy ? ' warn' : ' on') : '')); }
+  if (s) { if (window.NGI18N) NGI18N.setText(s, bu ? 'در حال اتصال…' : (c ? (st.unhealthy ? 'متصل (ناپایدار)' : 'محافظت فعال') : 'قطع')); else s.textContent = (bu ? 'در حال اتصال…' : (c ? 'محافظت فعال' : 'قطع')); s.className = 'hero-state' + (bu ? ' busy' : (c ? (st.unhealthy ? ' warn' : ' on') : '')); }
   // نشان‌دادن دلیل قطع/ناپایداری برای عیب‌یابی سریع
   const hint = $('smartHint');
   const smartOn = ((S.cfg && S.cfg.routingMode) || 'smart') === 'smart';
@@ -357,7 +357,7 @@ function renderQuota() {
   const srcEl = $('quotaSource');
   if (srcEl) {
     const src = l.offline || l.source === 'cache' ? 'آخرین مقدار ثبت‌شده — آفلاین' : (l.source === 'server' ? 'به‌روز از سرور' : '—');
-    srcEl.textContent = l.active ? src : '';
+    if (window.NGI18N) NGI18N.setText(srcEl, l.active ? src : '—'); else srcEl.textContent = l.active ? src : '';
   }
   T('statQuota', t > 0 ? fb(Math.max(0, t - u)) : '∞');
   // مصرف امروز این دستگاه از فایل محلی (همیشه در دسترس، حتی آفلاین)
