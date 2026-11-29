@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-urtnvzDF2fJfOro+ZoxR5VVZCcXGSt0AXRH/yRybNnQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NetGozar — مدیریت برنامه و دستگاه‌ها</title>
+<style>
+:root{--bg:#04080f;--bg2:#071120;--sf:#0b1728;--sf2:#102338;--ln:rgba(120,180,225,.14);--ln2:rgba(120,180,225,.28);
+--tx:#eaf4ff;--mu:#93aec8;--fa:#5f7c98;--te:#2dd4bf;--cy:#22d3ee;--bl:#4d8dff;--vi:#a879ff;--mg:#ff4fa3;--am:#ffb020;--ac:#a3e635;
+--ok:#31d68a;--wn:#ffb020;--dg:#ff5470;--r:14px;--ez:cubic-bezier(.22,.9,.24,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;font-size:14px;line-height:1.75;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(800px 460px at 12% -8%,rgba(34,211,238,.13),transparent 62%),radial-gradient(700px 420px at 88% 108%,rgba(168,121,255,.12),transparent 60%)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+code,pre,.mono{font-family:Consolas,"Courier New",monospace}
+[hidden]{display:none!important}
+*{scrollbar-width:thin;scrollbar-color:rgba(45,212,191,.6) rgba(120,180,225,.06)}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:rgba(120,180,225,.05);border-radius:99px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--te),var(--bl));border-radius:99px;border:3px solid transparent;background-clip:padding-box}
+.wrap{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:20px}
+.login{max-width:400px;margin:8vh auto;background:linear-gradient(165deg,var(--sf2),var(--bg2));border:1px solid var(--ln2);border-radius:22px;padding:32px;box-shadow:0 34px 90px rgba(0,0,0,.6)}
+.login h1{text-align:center;font-size:20px;margin-bottom:6px}
+.login p{text-align:center;color:var(--mu);font-size:12px;margin-bottom:22px}
+.logo{width:64px;height:64px;margin:0 auto 16px;border-radius:20px;display:grid;place-items:center;font-size:23px;font-weight:900;color:#041820;background:linear-gradient(140deg,var(--te),var(--cy) 55%,var(--bl))}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+header.top h1{font-size:21px;font-weight:900}
+header.top .sub{font-size:11px;color:var(--te);letter-spacing:1.4px;font-family:Consolas,monospace}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:5px;background:rgba(4,8,15,.6);border:1px solid var(--ln2);border-radius:14px;margin-bottom:18px}
+.tabs button{padding:9px 18px;border-radius:10px;font-size:13px;font-weight:800;color:var(--mu);transition:.16s}
+.tabs button:hover{color:var(--tx);background:rgba(120,180,225,.08)}
+.tabs button.on{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy))}
+.card{background:linear-gradient(168deg,var(--sf),rgba(11,23,40,.72));border:1px solid var(--ln);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.card h3{font-size:14.5px;font-weight:800;margin-bottom:14px;display:flex;align-items:center;gap:9px}
+.card h3::before{content:"";width:4px;height:17px;border-radius:4px;background:linear-gradient(180deg,var(--te),var(--cy))}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.kpi{position:relative;overflow:hidden;padding:16px;border-radius:var(--r);background:linear-gradient(160deg,var(--sf2),var(--sf));border:1px solid var(--ln)}
+.kpi::after{content:"";position:absolute;top:-30px;inset-inline-end:-24px;width:100px;height:100px;border-radius:50%;background:var(--gw,rgba(34,211,238,.16));filter:blur(26px)}
+.kpi b{display:block;font-size:27px;font-weight:900;font-family:Consolas,monospace;background:linear-gradient(90deg,var(--k1,var(--cy)),var(--k2,var(--te)));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi span{display:block;font-size:11.5px;color:var(--mu);margin-top:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.f{display:flex;flex-direction:column;gap:6px;flex:1 1 200px;min-width:0}
+.f>span{font-size:11.5px;font-weight:700;color:var(--mu)}
+input,select,textarea{width:100%;padding:10px 13px;border-radius:11px;font-size:13px;background:rgba(4,8,15,.58);border:1px solid var(--ln2);outline:none;transition:.16s}
+input:focus,select,textarea:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.13)}
+select option{background:var(--bg2)}
+textarea{resize:vertical;min-height:90px;font-family:Consolas,monospace;font-size:12px;line-height:1.8}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:800;transition:.16s;white-space:nowrap}
+.btn.p{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy) 60%,var(--bl));box-shadow:0 10px 26px rgba(34,211,238,.24)}
+.btn.p:hover{transform:translateY(-2px)}
+.btn.g{color:var(--tx);border:1px solid var(--ln2);background:rgba(120,180,225,.06)}
+.btn.g:hover{border-color:var(--cy);background:rgba(34,211,238,.12)}
+.btn.d{color:var(--dg);border:1px solid rgba(255,84,112,.36);background:rgba(255,84,112,.09)}
+.btn.sm{padding:6px 12px;font-size:11.5px;border-radius:9px}
+.tw{overflow-x:auto;border:1px solid var(--ln);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:1000px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--ln);vertical-align:middle}
+th{color:var(--fa);font-size:11px;font-weight:800;background:rgba(120,180,225,.04);white-space:nowrap;position:sticky;top:0}
+tbody tr:hover td{background:rgba(34,211,238,.05)}
+tbody tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800;background:rgba(120,180,225,.12);color:var(--mu);border:1px solid var(--ln);white-space:nowrap}
+.tag.ok{background:rgba(49,214,138,.14);color:var(--ok);border-color:rgba(49,214,138,.3)}
+.tag.wn{background:rgba(255,176,32,.14);color:var(--wn);border-color:rgba(255,176,32,.3)}
+.tag.dg{background:rgba(255,84,112,.14);color:var(--dg);border-color:rgba(255,84,112,.3)}
+.tag.in{background:rgba(77,141,255,.14);color:var(--bl);border-color:rgba(77,141,255,.3)}
+.bars{display:grid;gap:8px}
+.bar-row{display:flex;align-items:center;gap:10px;font-size:12px}
+.bar-row .bl{flex:0 0 130px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .bt{flex:1;height:9px;border-radius:99px;background:rgba(120,180,225,.1);overflow:hidden;min-width:60px}
+.bar-row .bt i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--b1,var(--te)),var(--b2,var(--cy)))}
+.bar-row .bv{flex:0 0 52px;text-align:end;font-family:Consolas,monospace;font-weight:800}
+.chart{display:flex;align-items:flex-end;gap:3px;height:120px;padding:10px;border-radius:12px;background:rgba(4,8,15,.5);border:1px solid var(--ln);overflow-x:auto}
+.chart i{flex:1;min-width:8px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,var(--cy),rgba(45,212,191,.25));position:relative}
+.chart i:hover::after{content:attr(data-l);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--sf2);border:1px solid var(--ln2);padding:3px 8px;border-radius:7px;font-size:10px;white-space:nowrap;font-family:Consolas,monospace}
+.empty{padding:26px;text-align:center;color:var(--fa);font-size:12.5px;border:1px dashed var(--ln2);border-radius:12px}
+.drawer{position:fixed;inset:0;z-index:70;background:rgba(2,6,12,.76);backdrop-filter:blur(8px);display:none;overflow-y:auto;padding:18px}
+.drawer.on{display:block}
+.dbox{max-width:920px;margin:0 auto;background:linear-gradient(168deg,var(--sf2),var(--bg2));border:1px solid var(--ln2);border-radius:22px;padding:22px;box-shadow:0 36px 96px rgba(0,0,0,.62)}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:13px;margin-bottom:15px;border-bottom:1px solid var(--ln)}
+.dhead h3{font-size:16px;color:var(--cy)}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+.sp{padding:12px;border-radius:12px;background:rgba(4,8,15,.55);border:1px solid var(--ln);min-width:0}
+.sp span{display:block;font-size:10.5px;color:var(--mu);font-weight:700;margin-bottom:4px}
+.sp b{display:block;font-family:Consolas,monospace;font-size:12px;overflow-wrap:anywhere;direction:ltr;text-align:start}
+.toasts{position:fixed;bottom:18px;inset-inline-start:18px;z-index:90;display:flex;flex-direction:column;gap:9px;max-width:380px}
+.toast{padding:12px 16px;border-radius:12px;font-size:12.5px;font-weight:600;background:var(--sf2);border:1px solid var(--ln2);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.toast.ok{border-color:rgba(49,214,138,.5);color:var(--ok)}
+.toast.er{border-color:rgba(255,84,112,.5);color:var(--dg)}
+.toast.in{border-color:rgba(34,211,238,.5);color:var(--cy)}
+.hint{font-size:11.5px;color:var(--fa);line-height:1.9;margin-bottom:12px}
+.plan-edit{display:grid;gap:10px}
+.pe{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr 1fr auto;gap:8px;align-items:center;padding:10px;border-radius:11px;background:rgba(4,8,15,.5);border:1px solid var(--ln)}
+@media(max-width:820px){.pe{grid-template-columns:1fr 1fr}.spec{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="loginView" class="login">
+  <div class="logo">NG</div>
+  <h1>مدیریت برنامه NetGozar</h1>
+  <p>آمار نصب‌ها، دستگاه‌ها و محتوای اپلیکیشن</p>
+  <div class="row"><label class="f"><span>نام کاربری</span><input type="text" id="lu" placeholder="admin"></label></div>
+  <div class="row"><label class="f"><span>رمز عبور</span><input type="password" id="lp"></label></div>
+  <button class="btn p" style="width:100%;justify-content:center;margin-top:12px" id="btnLogin">ورود</button>
+  <div id="lerr" style="color:var(--dg);font-size:12px;text-align:center;margin-top:12px;min-height:20px"></div>
+</div>
+
+<div id="appView" hidden>
+<header class="top">
+  <div><div class="sub">NETGOZAR CONTROL</div><h1>مدیریت برنامه و دستگاه‌ها</h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn g sm" id="btnRefresh">🔄 بروزرسانی</button>
+    <a class="btn g sm" href="index.html">🖥 پنل اصلی</a>
+    <button class="btn d sm" id="btnLogout">🚪 خروج</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="on" data-tab="overview">📊 آمار کلی</button>
+  <button data-tab="devices">💻 دستگاه‌ها</button>
+  <button data-tab="brand">🏷 برند و پشتیبانی</button>
+  <button data-tab="about">ℹ️ درباره ما</button>
+  <button data-tab="shop">🛒 فروشگاه و خرید</button>
+</div>
+
+<section id="tab-overview">
+  <div class="grid" id="kpis"></div>
+  <div class="card"><h3>نصب‌های جدید (۳۰ روز)</h3><div class="chart" id="dailyChart"></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">
+    <div class="card"><h3>نسخه‌های برنامه</h3><div class="bars" id="verBars"></div></div>
+    <div class="card"><h3>سیستم‌عامل</h3><div class="bars" id="osBars"></div></div>
+    <div class="card"><h3>زبان / منطقه</h3><div class="bars" id="locBars"></div></div>
+    <div class="card"><h3>پرکاربردترین سرورها</h3><div class="bars" id="srvBars"></div></div>
+  </div>
+</section>
+
+<section id="tab-devices" hidden>
+  <div class="card">
+    <div class="row">
+      <label class="f" style="flex:2 1 260px"><span>جستجو</span><input type="search" id="dq" placeholder="شناسه، نام دستگاه، کاربر، سریال، IP، CPU…"></label>
+      <label class="f"><span>فیلتر</span><select id="dfilter">
+        <option value="">همه</option><option value="online">آنلاین (۱۰ دقیقه)</option>
+        <option value="today">نصب امروز</option><option value="active">فعال ۷ روز</option>
+        <option value="portable">پرتابل</option><option value="serial">دارای سریال</option><option value="blocked">مسدود</option>
+      </select></label>
+      <label class="f"><span>نسخه</span><select id="dver"><option value="">همه</option></select></label>
+      <button class="btn g" id="btnExport">📤 خروجی JSON</button>
+    </div>
+    <div class="hint" id="dcount">—</div>
+    <div class="tw" id="dtable"></div>
+    <div class="row" style="margin-top:12px;justify-content:center">
+      <button class="btn g sm" id="btnPrev">◀ قبلی</button>
+      <span class="mono" id="dpage">1</span>
+      <button class="btn g sm" id="btnNext">بعدی ▶</button>
+    </div>
+  </div>
+</section>
+
+<section id="tab-brand" hidden>
+  <div class="card">
+    <h3>برند و راه‌های ارتباطی</h3>
+    <div class="hint">این مقادیر مستقیماً در اپلیکیشن نمایش داده می‌شوند و کاربر امکان تغییر آن‌ها را ندارد.</div>
+    <div class="row">
+      <label class="f"><span>نام برند</span><input type="text" id="bName" placeholder="NetGozar"></label>
+      <label class="f"><span>شعار / توضیح کوتاه</span><input type="text" id="bTag"></label>
+    </div>
+    <div class="row">
+      <label class="f"><span>وب‌سایت</span><input type="url" id="bSite" dir="ltr" placeholder="https://netgozar.top"></label>
+      <label class="f"><span>یوزرنیم ربات بله</span><input type="text" id="bBot" dir="ltr" placeholder="netgozar_bot"></label>
+    </div>
+    <div class="row">
+      <label class="f"><span>لینک کامل ربات (اختیاری)</span><input type="url" id="bBotLink" dir="ltr" placeholder="https://ble.ir/netgozar_bot"></label>
+      <label class="f"><span>تلگرام پشتیبانی</span><input type="url" id="bTg" dir="ltr"></label>
+    </div>
+    <div class="row">
+      <label class="f"><span>ایمیل پشتیبانی</span><input type="text" id="bMail" dir="ltr"></label>
+      <label class="f"><span>شناسه اشتراک ابری</span><input type="text" id="bCloud" dir="ltr" placeholder="cloud-netgozar"></label>
+    </div>
+    <div class="row">
+      <label class="f"><span>ساعات پاسخگویی</span><input type="text" id="sHours" placeholder="۹ صبح تا ۱۲ شب"></label>
+      <label class="f" style="flex:2 1 320px"><span>یادداشت پشتیبانی</span><input type="text" id="sNote"></label>
+    </div>
+    <button class="btn p" id="btnSaveBrand">💾 ذخیره برند و پشتیبانی</button>
+  </div>
+</section>
+
+<section id="tab-about" hidden>
+  <div class="card">
+    <h3>صفحه «درباره ما» در اپلیکیشن</h3>
+    <div class="row">
+      <label class="f"><span>عنوان</span><input type="text" id="aTitle"></label>
+      <label class="f"><span>زیرعنوان</span><input type="text" id="aSub"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>متن معرفی (هر خط یک پاراگراف)</span><textarea id="aBody" rows="6"></textarea></label>
+    <label class="f" style="margin-bottom:12px"><span>قابلیت‌ها (هر خط یک مورد)</span><textarea id="aFeats" rows="6"></textarea></label>
+    <label class="f" style="margin-bottom:12px"><span>تغییرات نسخه‌ها — JSON</span><textarea id="aChange" rows="7" dir="ltr" placeholder='[{"version":"1.4.0","date":"1405/08/24","items":["بهبود حالت بازی","رفع باگ اشتراک"]}]'></textarea></label>
+    <label class="f" style="margin-bottom:12px"><span>لینک‌ها — JSON</span><textarea id="aLinks" rows="5" dir="ltr" placeholder='[{"icon":"🌐","label":"وب‌سایت","url":"https://netgozar.top"}]'></textarea></label>
+    <button class="btn p" id="btnSaveAbout">💾 ذخیره درباره ما</button>
+  </div>
+</section>
+
+<section id="tab-shop" hidden>
+  <div class="card">
+    <h3>اطلاعات پرداخت</h3>
+    <div class="row">
+      <label class="f"><span>شماره کارت</span><input type="text" id="pCard" dir="ltr"></label>
+      <label class="f"><span>نام صاحب حساب</span><input type="text" id="pHolder"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>توضیح پرداخت</span><input type="text" id="pNote"></label>
+    <button class="btn p" id="btnSavePay">💾 ذخیره پرداخت</button>
+  </div>
+  <div class="card">
+    <h3>مراحل خرید (نمایش در اپلیکیشن)</h3>
+    <div id="stepEdit" class="plan-edit"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn g sm" id="btnAddStep">➕ افزودن مرحله</button>
+      <button class="btn p" id="btnSaveSteps">💾 ذخیره مراحل</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>پلن‌های نمایشی</h3>
+    <div class="hint">اگر خالی بگذارید، پلن‌ها به‌صورت خودکار از جدول پلن‌های پنل اصلی خوانده می‌شوند.</div>
+    <div id="planEdit" class="plan-edit"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn g sm" id="btnAddPlan">➕ افزودن پلن</button>
+      <button class="btn g sm" id="btnClearPlans">🗑 خالی کردن (استفاده از پنل اصلی)</button>
+      <button class="btn p" id="btnSavePlans">💾 ذخیره پلن‌ها</button>
+    </div>
+  </div>
+</section>
+
+</div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="dbox">
+    <div class="dhead"><h3 id="dTitle">مشخصات دستگاه</h3><button class="btn d sm" id="btnCloseDrawer">✕ بستن</button></div>
+    <div id="dBody"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+var API='/api';
+var token=localStorage.getItem('ng_admin_token')||'';
+var S={stats:null,devices:[],total:0,page:1,per:50,cfg:null,tab:'overview',steps:[],plans:[]};
+var $=function(i){return document.getElementById(i)};
+var V=function(i){var e=$(i);return e?e.value:''};
+var SV=function(i,v){var e=$(i);if(e)e.value=v==null?'':v};
+var E=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')};
+function toast(m,t){var b=$('toasts'),e=document.createElement('div');e.className='toast '+(t||'in');e.textContent=m;b.appendChild(e);setTimeout(function(){e.remove()},4000)}
+function fb(b){b=Number(b)||0;if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';if(b<1073741824)return(b/1048576).toFixed(1)+' MB';if(b<1099511627776)return(b/1073741824).toFixed(2)+' GB';return(b/1099511627776).toFixed(2)+' TB'}
+function fdur(s){s=Number(s)||0;var d=Math.floor(s/86400),h=Math.floor(s%86400/3600);return d?d+' روز '+h+' ساعت':h+' ساعت'}
+function fdt(d){if(!d)return '—';try{return new Date(String(d).replace(' ','T')).toLocaleString('fa-IR')}catch(e){return d}}
+function ago(d){if(!d)return '—';var t=new Date(String(d).replace(' ','T')).getTime();var s=Math.floor((Date.now()-t)/1000);if(s<60)return 'لحظاتی پیش';if(s<3600)return Math.floor(s/60)+' دقیقه پیش';if(s<86400)return Math.floor(s/3600)+' ساعت پیش';return Math.floor(s/86400)+' روز پیش'}
+function flag(c){c=String(c||'').toUpperCase();if(!/^[A-Z]{2}$/.test(c))return '🌐';try{return String.fromCodePoint.apply(null,c.split('').map(function(x){return 127462+x.charCodeAt(0)-65}))}catch(e){return '🌐'}}
+
+function req(path,action,body,method){
+  method=method||'POST';
+  var url=API+path+'?action='+encodeURIComponent(action);
+  var o={method:method,headers:{'Content-Type':'application/json'}};
+  if(token)o.headers['Authorization']='Bearer '+token;
+  if(method==='GET'&&body){var p=[];for(var k in body){if(body[k]!==''&&body[k]!=null)p.push(encodeURIComponent(k)+'='+encodeURIComponent(body[k]))}if(p.length)url+='&'+p.join('&')}
+  else if(body&&method!=='GET')o.body=JSON.stringify(body);
+  return fetch(url,o).then(function(r){return r.text().then(function(t){
+    var d;try{d=JSON.parse(t)}catch(e){throw new Error('پاسخ نامعتبر: '+t.slice(0,140))}
+    if(r.status===401){logout();throw new Error('نشست منقضی شد')}
+    if(!r.ok||d.error)throw new Error(d.error||('خطای '+r.status));
+    return d;
+  })});
+}
+function G(fn,ok){return Promise.resolve().then(fn).then(function(r){if(ok)toast(ok,'ok');return r}).catch(function(e){toast(e.message,'er');return null})}
+
+function doLogin(){
+  var u=V('lu').trim(),p=V('lp');
+  if(!u||!p){$('lerr').textContent='نام کاربری و رمز لازم است';return}
+  $('btnLogin').disabled=true;
+  fetch(API+'/routes/admin.php?action=login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})})
+  .then(function(r){return r.json()}).then(function(d){
+    if(d.error||!d.token)throw new Error(d.error||'ورود ناموفق');
+    token=d.token;localStorage.setItem('ng_admin_token',token);boot();
+  }).catch(function(e){$('lerr').textContent=e.message}).then(function(){$('btnLogin').disabled=false});
+}
+function logout(){token='';localStorage.removeItem('ng_admin_token');$('appView').hidden=true;$('loginView').hidden=false}
+function boot(){$('loginView').hidden=true;$('appView').hidden=false;loadStats();loadDevices();loadCfg()}
+
+function setTab(t){
+  S.tab=t;
+  ['overview','devices','brand','about','shop'].forEach(function(x){$('tab-'+x).hidden=(x!==t)});
+  document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
+}
+
+function loadStats(){
+  return req('/routes/devices.php','stats',null,'GET').then(function(s){
+    S.stats=s;renderStats();
+    var sel=$('dver'),cur=sel.value;
+    sel.innerHTML='<option value="">همه</option>'+(s.versions||[]).map(function(v){return '<option value="'+E(v.v)+'">'+E(v.v||'نامشخص')+'</option>'}).join('');
+    sel.value=cur;
+  }).catch(function(e){toast(e.message,'er')});
+}
+function renderStats(){
+  var s=S.stats||{};
+  var K=[
+    ['کل نصب‌ها',s.total||0,'#22d3ee','#2dd4bf','rgba(34,211,238,.18)'],
+    ['نصب امروز',s.today||0,'#a3e635','#31d68a','rgba(163,230,53,.18)'],
+    ['فعال امروز',s.activeToday||0,'#4d8dff','#22d3ee','rgba(77,141,255,.18)'],
+    ['فعال ۷ روز',s.active7d||0,'#a879ff','#4d8dff','rgba(168,121,255,.18)'],
+    ['فعال ۳۰ روز',s.active30d||0,'#ff4fa3','#a879ff','rgba(255,79,163,.18)'],
+    ['آنلاین الآن',s.online||0,'#31d68a','#a3e635','rgba(49,214,138,.2)'],
+    ['دارای سریال',s.withSerial||0,'#ffb020','#ff4fa3','rgba(255,176,32,.18)'],
+    ['نسخه پرتابل',s.portable||0,'#2dd4bf','#4d8dff','rgba(45,212,191,.18)'],
+    ['حالت بازی روشن',s.gameMode||0,'#a3e635','#ffb020','rgba(163,230,53,.16)'],
+    ['کل جلسات اتصال',s.sessions||0,'#22d3ee','#a879ff','rgba(34,211,238,.16)'],
+    ['ترافیک کل',fb((s.totalUp||0)+(s.totalDown||0)),'#ff4fa3','#ffb020','rgba(255,79,163,.16)'],
+    ['زمان اتصال کل',fdur(s.totalSeconds||0),'#4d8dff','#2dd4bf','rgba(77,141,255,.16)']
+  ];
+  $('kpis').innerHTML=K.map(function(k){
+    return '<div class="kpi" style="--k1:'+k[2]+';--k2:'+k[3]+';--gw:'+k[4]+'"><b>'+E(k[1])+'</b><span>'+k[0]+'</span></div>';
+  }).join('');
+  var daily=s.daily||[];
+  var mx=Math.max.apply(null,[1].concat(daily.map(function(d){return Number(d.c)})));
+  $('dailyChart').innerHTML=daily.length?daily.map(function(d){
+    return '<i style="height:'+Math.max(4,Number(d.c)/mx*100)+'%" data-l="'+E(d.d)+': '+d.c+'"></i>';
+  }).join(''):'<div class="empty" style="width:100%">داده‌ای نیست</div>';
+  var hues=[['#2dd4bf','#22d3ee'],['#4d8dff','#a879ff'],['#a3e635','#2dd4bf'],['#ffb020','#ff4fa3'],['#ff4fa3','#a879ff'],['#22d3ee','#4d8dff']];
+  function bars(el,rows){
+    rows=rows||[];
+    if(!rows.length){$(el).innerHTML='<div class="empty">داده‌ای نیست</div>';return}
+    var m=Math.max.apply(null,[1].concat(rows.map(function(r){return Number(r.c)})));
+    $(el).innerHTML=rows.map(function(r,i){
+      var h=hues[i%hues.length];
+      return '<div class="bar-row"><span class="bl" title="'+E(r.v)+'">'+E(r.v||'نامشخص')+'</span>'+
+        '<span class="bt" style="--b1:'+h[0]+';--b2:'+h[1]+'"><i style="width:'+(Number(r.c)/m*100)+'%"></i></span>'+
+        '<span class="bv">'+r.c+'</span></div>';
+    }).join('');
+  }
+  bars('verBars',s.versions);bars('osBars',s.osList);bars('locBars',s.locales);bars('srvBars',s.topServers);
+}
+
+function loadDevices(){
+  var q={page:S.page,per_page:S.per,search:V('dq').trim(),filter:V('dfilter'),version:V('dver')};
+  return req('/routes/devices.php','list',q,'GET').then(function(r){
+    S.devices=r.devices||[];S.total=r.total||0;renderDevices();
+  }).catch(function(e){toast(e.message,'er')});
+}
+function renderDevices(){
+  $('dcount').textContent='مجموع: '+S.total+' دستگاه · صفحه '+S.page+' از '+Math.max(1,Math.ceil(S.total/S.per));
+  $('dpage').textContent=S.page;
+  if(!S.devices.length){$('dtable').innerHTML='<div class="empty">دستگاهی یافت نشد</div>';return}
+  var h='<table><thead><tr><th>وضعیت</th><th>شناسه نصب</th><th>دستگاه / کاربر</th><th>نسخه</th><th>سیستم</th><th>CPU / RAM</th><th>سریال</th><th>مصرف</th><th>آخرین دیده</th><th>عملیات</th></tr></thead><tbody>';
+  S.devices.forEach(function(d){
+    var online=Number(d.connected)===1&&(Date.now()-new Date(String(d.last_seen).replace(' ','T')).getTime()<600000);
+    h+='<tr>'+
+      '<td>'+(Number(d.blocked)?'<span class="tag dg">مسدود</span>':online?'<span class="tag ok">آنلاین</span>':'<span class="tag">آفلاین</span>')+(Number(d.portable)?' <span class="tag in">پرتابل</span>':'')+'</td>'+
+      '<td class="mono" style="font-size:10.5px">'+E(String(d.install_id).slice(0,18))+'…</td>'+
+      '<td><b>'+E(d.hostname||'—')+'</b><br><span style="color:var(--fa);font-size:10.5px">'+E(d.os_user||'—')+' · '+E(d.last_ip||'')+'</span></td>'+
+      '<td><span class="tag in">'+E(d.app_version||'—')+'</span></td>'+
+      '<td style="font-size:11px">'+E(d.os_name||'')+'<br><span style="color:var(--fa)">'+E(d.os_release||'')+' · '+E(d.os_arch||'')+'</span></td>'+
+      '<td style="font-size:10.5px;max-width:190px">'+E(String(d.cpu_model||'—').slice(0,42))+'<br><span style="color:var(--fa)">'+E(d.cpu_cores)+' هسته · '+fb(d.ram_total)+'</span></td>'+
+      '<td class="mono" style="font-size:10.5px">'+E(d.serial_key||'—')+'</td>'+
+      '<td style="font-size:11px">'+fb(Number(d.total_up)+Number(d.total_down))+'<br><span style="color:var(--fa)">'+E(d.connect_count)+' اتصال</span></td>'+
+      '<td style="font-size:11px">'+ago(d.last_seen)+'<br><span style="color:var(--fa);font-size:10px">'+fdt(d.first_seen)+'</span></td>'+
+      '<td style="white-space:nowrap"><button class="btn g sm" data-view="'+E(d.install_id)+'">👁 جزئیات</button> <button class="btn d sm" data-del="'+E(d.install_id)+'">🗑</button></td></tr>';
+  });
+  h+='</tbody></table>';
+  $('dtable').innerHTML=h;
+  $('dtable').querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){openDevice(b.dataset.view)})});
+  $('dtable').querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(){
+    if(!confirm('این دستگاه و تاریخچه‌اش حذف شود؟'))return;
+    req('/routes/devices.php','delete',{install_id:b.dataset.del}).then(function(){toast('حذف شد','ok');loadDevices();loadStats()}).catch(function(e){toast(e.message,'er')});
+  })});
+}
+function openDevice(id){
+  req('/routes/devices.php','detail',{install_id:id},'GET').then(function(d){
+    $('dTitle').textContent='دستگاه: '+(d.hostname||d.install_id);
+    var rows=[
+      ['شناسه نصب',d.install_id],['اثر انگشت دستگاه',d.machine_hash],['نام دستگاه',d.hostname],['کاربر ویندوز',d.os_user],
+      ['نسخه برنامه',d.app_version],['Electron',d.electron],['Chromium',d.chrome],['Node.js',d.node_ver],
+      ['سیستم‌عامل',(d.os_name||'')+' '+(d.os_release||'')],['معماری',d.os_arch],
+      ['پردازنده',d.cpu_model],['تعداد هسته',d.cpu_cores],['RAM',fb(d.ram_total)],
+      ['گرافیک',(d.gpu_renderer||'')+' '+(d.gpu_vendor||'')],
+      ['صفحه نمایش',(d.screen_w||0)+'×'+(d.screen_h||0)+' @'+(d.screen_scale||1)+'x'],
+      ['زبان',d.locale],['منطقه زمانی',d.timezone],
+      ['نوع اجرا',Number(d.portable)?'پرتابل':'نصبی'],['هسته Xray',d.core_version],
+      ['سریال',d.serial_key||'وارد نشده'],['تعداد سرور',d.server_count],['تعداد اشتراک',d.sub_count],
+      ['حالت بازی',Number(d.game_mode)?'روشن':'خاموش'],['مسیریابی',d.routing_mode],['Kill Switch',Number(d.kill_switch)?'روشن':'خاموش'],
+      ['آخرین IP',d.last_ip],['کشور',flag(d.last_country)+' '+(d.last_country||'—')],
+      ['تعداد اجرا',d.launch_count],['تعداد اتصال',d.connect_count],['تعداد جلسه',d.session_count],
+      ['آپلود کل',fb(d.total_up)],['دانلود کل',fb(d.total_down)],['زمان اتصال کل',fdur(d.total_seconds)],
+      ['اولین دیده',fdt(d.first_seen)],['آخرین دیده',fdt(d.last_seen)]
+    ];
+    var h='<div class="spec">'+rows.map(function(r){return '<div class="sp"><span>'+E(r[0])+'</span><b>'+E(r[1]==null?'—':r[1])+'</b></div>'}).join('')+'</div>';
+    h+='<div class="card" style="margin-top:16px"><h3>یادداشت مدیر</h3><textarea id="dNote" rows="3">'+E(d.note||'')+'</textarea>'+
+      '<div class="row" style="margin-top:10px"><button class="btn p sm" id="btnSaveNote">💾 ذخیره یادداشت</button>'+
+      '<button class="btn '+(Number(d.blocked)?'g':'d')+' sm" id="btnBlock">'+(Number(d.blocked)?'✅ رفع مسدودی':'🚫 مسدود کردن')+'</button></div></div>';
+    var ss=d.sessions||[];
+    h+='<div class="card"><h3>جلسات اتصال ('+ss.length+')</h3>';
+    if(!ss.length)h+='<div class="empty">جلسه‌ای ثبت نشده</div>';
+    else{
+      h+='<div class="tw"><table style="min-width:600px"><thead><tr><th>زمان</th><th>سرور</th><th>مدت</th><th>آپلود</th><th>دانلود</th><th>قطع</th></tr></thead><tbody>';
+      ss.forEach(function(x){
+        h+='<tr><td style="font-size:11px">'+fdt(x.created_at)+'</td><td>'+E(x.server_name||'—')+'</td><td class="mono">'+fdur(x.duration)+'</td>'+
+          '<td class="mono">'+fb(x.up_bytes)+'</td><td class="mono">'+fb(x.down_bytes)+'</td>'+
+          '<td>'+(Number(x.unexpected)?'<span class="tag dg">ناگهانی</span>':'<span class="tag ok">عادی</span>')+'</td></tr>';
+      });
+      h+='</tbody></table></div>';
+    }
+    h+='</div>';
+    $('dBody').innerHTML=h;
+    $('drawer').classList.add('on');
+    $('btnSaveNote').addEventListener('click',function(){
+      req('/routes/devices.php','note',{install_id:id,note:$('dNote').value}).then(function(){toast('ذخیره شد','ok')}).catch(function(e){toast(e.message,'er')});
+    });
+    $('btnBlock').addEventListener('click',function(){
+      req('/routes/devices.php','block',{install_id:id,blocked:!Number(d.blocked)}).then(function(){toast('انجام شد','ok');$('drawer').classList.remove('on');loadDevices()}).catch(function(e){toast(e.message,'er')});
+    });
+  }).catch(function(e){toast(e.message,'er')});
+}
+
+function loadCfg(){
+  return fetch(API+'/routes/app-config.php',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+    S.cfg=d;fillForms();
+  }).catch(function(e){toast('دریافت تنظیمات ناموفق: '+e.message,'er')});
+}
+function fillForms(){
+  var d=S.cfg||{},b=d.brand||{},su=d.support||{},a=d.about||{},p=d.payment||{};
+  SV('bName',b.name);SV('bTag',b.tagline);SV('bSite',b.website);SV('bBot',b.bot);
+  SV('bBotLink',b.botLink);SV('bTg',b.telegram);SV('bMail',b.email);SV('bCloud',b.cloudId);
+  SV('sHours',su.hours);SV('sNote',su.note);
+  SV('aTitle',a.title);SV('aSub',a.subtitle);SV('aBody',a.body);
+  SV('aFeats',Array.isArray(a.features)?a.features.join('\n'):'');
+  SV('aChange',JSON.stringify(a.changelog||[],null,2));
+  SV('aLinks',JSON.stringify(a.links||[],null,2));
+  SV('pCard',p.card);SV('pHolder',p.holder);SV('pNote',p.note);
+  S.steps=Array.isArray(d.buySteps)?JSON.parse(JSON.stringify(d.buySteps)):[];
+  S.plans=Array.isArray(d.plans)?JSON.parse(JSON.stringify(d.plans)):[];
+  renderSteps();renderPlans();
+}
+function renderSteps(){
+  var b=$('stepEdit');
+  if(!S.steps.length){b.innerHTML='<div class="empty">مرحله‌ای نیست</div>';return}
+  b.innerHTML=S.steps.map(function(s,i){
+    return '<div class="pe" style="grid-template-columns:1fr 2fr auto">'+
+      '<input type="text" data-st="t" data-i="'+i+'" value="'+E(s.title)+'" placeholder="عنوان">'+
+      '<input type="text" data-st="x" data-i="'+i+'" value="'+E(s.text)+'" placeholder="توضیح">'+
+      '<button class="btn d sm" data-sd="'+i+'">🗑</button></div>';
+  }).join('');
+  b.querySelectorAll('[data-st]').forEach(function(inp){
+    inp.addEventListener('input',function(){
+      var i=parseInt(inp.dataset.i);
+      if(inp.dataset.st==='t')S.steps[i].title=inp.value;else S.steps[i].text=inp.value;
+    });
+  });
+  b.querySelectorAll('[data-sd]').forEach(function(btn){
+    btn.addEventListener('click',function(){S.steps.splice(parseInt(btn.dataset.sd),1);renderSteps()});
+  });
+}
+function renderPlans(){
+  var b=$('planEdit');
+  if(!S.plans.length){b.innerHTML='<div class="empty">خالی — پلن‌ها از پنل اصلی خوانده می‌شوند</div>';return}
+  b.innerHTML=S.plans.map(function(p,i){
+    return '<div class="pe">'+
+      '<input type="text" data-pl="name" data-i="'+i+'" value="'+E(p.name)+'" placeholder="نام">'+
+      '<input type="number" data-pl="traffic_gb" data-i="'+i+'" value="'+E(p.traffic_gb)+'" placeholder="GB" dir="ltr">'+
+      '<input type="number" data-pl="days" data-i="'+i+'" value="'+E(p.days)+'" placeholder="روز" dir="ltr">'+
+      '<input type="number" data-pl="price_toman" data-i="'+i+'" value="'+E(p.price_toman)+'" placeholder="تومان" dir="ltr">'+
+      '<input type="text" data-pl="badge" data-i="'+i+'" value="'+E(p.badge||'')+'" placeholder="نشان">'+
+      '<button class="btn d sm" data-pd="'+i+'">🗑</button></div>';
+  }).join('');
+  b.querySelectorAll('[data-pl]').forEach(function(inp){
+    inp.addEventListener('input',function(){
+      var i=parseInt(inp.dataset.i),k=inp.dataset.pl;
+      S.plans[i][k]=(k==='name'||k==='badge')?inp.value:Number(inp.value);
+    });
+  });
+  b.querySelectorAll('[data-pd]').forEach(function(btn){
+    btn.addEventListener('click',function(){S.plans.splice(parseInt(btn.dataset.pd),1);renderPlans()});
+  });
+}
+function saveCfg(payload,msg){
+  return req('/routes/app-config.php','save',payload).then(function(){toast(msg||'ذخیره شد ✅','ok');return loadCfg()}).catch(function(e){toast(e.message,'er')});
+}
+function jparse(s,fb){try{var d=JSON.parse(s||'null');return d==null?fb:d}catch(e){throw new Error('JSON نامعتبر')}}
+
+document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
+$('btnLogin').addEventListener('click',doLogin);
+$('lp').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
+$('btnLogout').addEventListener('click',logout);
+$('btnRefresh').addEventListener('click',function(){loadStats();loadDevices();loadCfg();toast('بروزرسانی شد','in')});
+$('btnCloseDrawer').addEventListener('click',function(){$('drawer').classList.remove('on')});
+$('drawer').addEventListener('click',function(e){if(e.target===$('drawer'))$('drawer').classList.remove('on')});
+$('dq').addEventListener('input',function(){clearTimeout(window._dt);window._dt=setTimeout(function(){S.page=1;loadDevices()},400)});
+$('dfilter').addEventListener('change',function(){S.page=1;loadDevices()});
+$('dver').addEventListener('change',function(){S.page=1;loadDevices()});
+$('btnPrev').addEventListener('click',function(){if(S.page>1){S.page--;loadDevices()}});
+$('btnNext').addEventListener('click',function(){if(S.page<Math.ceil(S.total/S.per)){S.page++;loadDevices()}});
+$('btnExport').addEventListener('click',function(){
+  req('/routes/devices.php','export',null,'GET').then(function(d){
+    var blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='netgozar-devices.json';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},2000);toast('خروجی گرفته شد','ok');
+  }).catch(function(e){toast(e.message,'er')});
+});
+$('btnSaveBrand').addEventListener('click',function(){
+  saveCfg({brand:{name:V('bName'),tagline:V('bTag'),website:V('bSite'),bot:V('bBot'),botLink:V('bBotLink'),telegram:V('bTg'),email:V('bMail'),cloudId:V('bCloud')||'cloud-netgozar'},
+    support:{hours:V('sHours'),note:V('sNote')}},'برند ذخیره شد ✅');
+});
+$('btnSaveAbout').addEventListener('click',function(){
+  try{
+    saveCfg({about:{title:V('aTitle'),subtitle:V('aSub'),body:V('aBody'),
+      features:V('aFeats').split('\n').map(function(x){return x.trim()}).filter(Boolean),
+      changelog:jparse(V('aChange'),[]),links:jparse(V('aLinks'),[])}},'درباره ما ذخیره شد ✅');
+  }catch(e){toast(e.message,'er')}
+});
+$('btnSavePay').addEventListener('click',function(){saveCfg({payment:{card:V('pCard'),holder:V('pHolder'),note:V('pNote')}},'پرداخت ذخیره شد ✅')});
+$('btnAddStep').addEventListener('click',function(){S.steps.push({title:'',text:''});renderSteps()});
+$('btnSaveSteps').addEventListener('click',function(){saveCfg({buySteps:S.steps},'مراحل ذخیره شد ✅')});
+$('btnAddPlan').addEventListener('click',function(){S.plans.push({name:'',traffic_gb:10,days:30,price_toman:50000,badge:'',features:[]});renderPlans()});
+$('btnClearPlans').addEventListener('click',function(){if(!confirm('پلن‌های نمایشی خالی شود؟'))return;S.plans=[];renderPlans();saveCfg({plans:[]},'خالی شد — از پنل اصلی خوانده می‌شود')});
+$('btnSavePlans').addEventListener('click',function(){saveCfg({plans:S.plans},'پلن‌ها ذخیره شد ✅')});
+
+if(token){req('/routes/devices.php','stats',null,'GET').then(function(s){S.stats=s;boot()}).catch(function(){logout()})}
+</script>
+</body>
+</html>
