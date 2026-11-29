@@ -29,6 +29,7 @@
       }
       this._prefixes = null;
       this._phrases = null;
+      this._pre = null;
       this.apply(lang || 'fa');
     },
 
@@ -91,6 +92,20 @@
       if (combo) {
         const w = { 'از': 'of', 'تا': 'to', 'به': 'to' }[combo[1]];
         return w + ' ' + this._tr(combo[2]);
+      }
+
+      // ۴.۵) پیشوندهای پویا مثل «در حال اتصال به X…» یا «خطا در ذخیره: …»
+      if (!this._pre) {
+        this._pre = Object.keys(this.dict)
+          .filter(k => /[\s:(]$/.test(k))
+          .sort((a, b) => b.length - a.length);
+      }
+      for (let i = 0; i < this._pre.length; i++) {
+        const k = this._pre[i];
+        if (str.startsWith(k)) {
+          const rest = str.slice(k.length);
+          return this.dict[k] + (FA_RE.test(rest) ? this._tr(rest) : rest);
+        }
       }
 
       // ۵) جایگزینی عبارت‌های شناخته‌شده در متن‌های چندبخشی (بلندترین اول)

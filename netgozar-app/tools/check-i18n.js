@@ -52,6 +52,26 @@ for (const rel of JS_FILES) {
 }
 for (const k of jsKeys) keys.add(k);
 
+/* ---- متن‌های فرایند اصلی (منوی تری، راست‌کلیک، اعلان‌ها) ---- */
+let mainDict = '';
+try { mainDict = fs.readFileSync(path.join(ROOT, 'core', 'i18n-main.js'), 'utf8'); } catch (e) {}
+const mainKeys = new Set();
+try {
+  const mainSrc = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  let m2;
+  const reMt = /mt\((['"])((?:\\.|(?!\1)[^\\\n])*)\1\)/g;
+  while ((m2 = reMt.exec(mainSrc))) mainKeys.add(m2[2]);
+} catch (e) {}
+for (const f of ['xray.js', 'license.js', 'logger.js']) {
+  try {
+    const src = fs.readFileSync(path.join(ROOT, 'core', f), 'utf8');
+    const reN = /notify\(\s*[^,]+,\s*(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g;
+    let m3;
+    while ((m3 = reN.exec(src))) { const t = m3[2]; if (t.trim() && FA.test(t)) mainKeys.add(t); }
+  } catch (e) {}
+}
+const mainMissing = [...mainKeys].filter(k => mainDict.indexOf("'" + k + "'") < 0 && mainDict.indexOf('"' + k + '"') < 0);
+
 const missing = [...keys].filter(k => !(k in dict));
 const extra = Object.keys(dict).filter(k => !keys.has(k));
 
@@ -61,5 +81,9 @@ if (missing.length) {
 }
 // کلیدهای اضافی متن‌های پویا (toast و رندر جاوااسکریپت) هستند — فقط گزارش می‌شوند
 if (extra.length) console.log('کلیدهای پویا: ' + extra.length);
-if (missing.length) process.exit(1);
-console.log('i18n OK — ' + keys.size + ' رشته (HTML + JS) پوشش داده شد.');
+if (mainMissing.length) {
+  console.error('ترجمه‌نشده در فرایند اصلی (' + mainMissing.length + '):');
+  mainMissing.forEach(k => console.error('  - ' + k));
+}
+if (missing.length || mainMissing.length) process.exit(1);
+console.log('i18n OK — ' + (keys.size + mainMissing.length + mainKeys.size) + ' رشته (HTML + JS + فرایند اصلی) پوشش داده شد.');

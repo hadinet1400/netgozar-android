@@ -273,10 +273,12 @@ function renderConn() {
   T('smartLabel', smartOn ? 'هوشمند' : 'سراسری');
   const bs = $('btnSmart'); if (bs) { bs.classList.toggle('on', smartOn); bs.title = smartOn ? 'حالت هوشمند روشن — برای تغییر کلیک کن' : 'حالت سراسری روشن — برای تغییر کلیک کن'; }
   if (hint) {
-    if (st.unhealthy) hint.textContent = L('تونل پاسخ نمی‌دهد — اگر ادامه داشت سرور دیگری انتخاب کن.');
-    else if (!c && st.reason) hint.textContent = L('آخرین خطا:') + ' ' + st.reason;
-    else if (!c && st.lastError) hint.textContent = L('آخرین خطا:') + ' ' + st.lastError;
-    else hint.textContent = L(smartOn ? 'حالت هوشمند: فقط سایت‌های تحریمی از تونل رد می‌شوند.' : 'حالت سراسری: همهٔ ترافیک از تونل رد می‌شود.');
+    let hv;
+    if (st.unhealthy) hv = 'تونل پاسخ نمی‌دهد — اگر ادامه داشت سرور دیگری انتخاب کن.';
+    else if (!c && st.reason) hv = 'آخرین خطا: ' + st.reason;
+    else if (!c && st.lastError) hv = 'آخرین خطا: ' + st.lastError;
+    else hv = smartOn ? 'حالت هوشمند: فقط سایت‌های تحریمی از تونل رد می‌شوند.' : 'حالت سراسری: همهٔ ترافیک از تونل رد می‌شود.';
+    if (window.NGI18N) NGI18N.setText(hint, hv); else hint.textContent = hv;
   }
   T('orbitLabel', bu ? 'صبر کنید' : (c ? 'قطع اتصال' : 'اتصال'));
   const cfg = S.cfg || {};
@@ -379,7 +381,8 @@ function renderQuota() {
     if (l.exhausted) { m = 'حجم تمام شده. برای ادامه خرید کنید.'; bad = true; }
     else if (t > 0 && p >= 90) m = 'بیش از ۹۰٪ حجم مصرف شده!';
     else if (l.daysLeft != null && l.daysLeft <= 3) m = 'فقط ' + l.daysLeft + ' روز باقی مانده!';
-    w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
+    if (window.NGI18N) NGI18N.setText(w, m || '—'); else w.textContent = m;
+    w.hidden = !m; w.classList.toggle('bad', bad);
   }
   const ch = $('chipLicense');
   if (ch) {
@@ -389,6 +392,16 @@ function renderQuota() {
   }
   sweepUI();
 }
+/* پیام‌های سیستمی مرورگر (confirm/alert) هم باید با زبان برنامه باشند */
+(function () {
+  try {
+    const nativeConfirm = window.confirm.bind(window);
+    const nativeAlert = window.alert.bind(window);
+    window.confirm = function (msg) { return nativeConfirm(L(msg)); };
+    window.alert = function (msg) { return nativeAlert(L(msg)); };
+  } catch (e) {}
+})();
+
 function sweepUI() { try { if (window.NGI18N && NGI18N.lang === 'en') NGI18N.sweep(document.body); } catch (e) {} }
 function renderSpeed(r) {
   T('spDelay', r.delay != null ? r.delay + ' ms' : '—');

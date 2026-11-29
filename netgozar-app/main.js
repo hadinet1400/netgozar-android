@@ -77,7 +77,11 @@ function handle(ch, fn) {
   try {
     ipcMain.handle(ch, async (_e, ...a) => {
       try { return await fn(...a); }
-      catch (err) { return { ok: false, error: log('warn', ch + ': ' + ((err && err.message) || err)) || 'عملیات ناموفق بود' }; }
+      catch (err) {
+        const raw = (err && err.message) || String(err);
+        try { log('warn', ch + ': ' + raw); } catch (e) {}
+        return { ok: false, error: mt(raw) || mt('عملیات ناموفق بود') };
+      }
     });
   } catch (e) { loadErrors.push({ module: 'ipc:' + ch, error: e.message }); }
 }
@@ -91,6 +95,8 @@ function handleVal(ch, fn, errVal) {
 }
 function load(rel) { try { return require(rel); } catch (e) { loadErrors.push({ module: rel, error: String((e && e.message) || e) }); return null; } }
 const core = load('./core') || {};
+let mt = (x) => x;
+try { const im = require('./core/i18n-main'); mt = im.t; } catch (e) {}
 const M = {};
 ['logger', 'store', 'icons', 'firewall', 'dns', 'network', 'rules', 'serial', 'gaming', 'xray',
  'subscriptions', 'doctor', 'update', 'license', 'cloudsub', 'brand', 'extras', 'telemetry',
@@ -857,10 +863,10 @@ function startStats() {
 /* ================= ثبت کانال‌ها ================= */
 function registerAll() {
   handleVal('config:get', () => cfg(), {});
-  handleVal('config:save', c => { saveCfgUser(c); emit('config:changed', cfg()); return cfg(); }, {});
+  handleVal('config:save', c => { saveCfgUser(c); emit('config:changed', cfg()); afterCfgChange(); return cfg(); }, {});
   handleVal('config:exportXray', () => callMod('xray', ['exportConfig', 'buildConfig', 'export'], [], ''), '');
   handleVal('settings:get', () => cfg(), {});
-  handleVal('settings:set', p => { saveCfgUser(p); emit('config:changed', cfg()); return cfg(); }, {});
+  handleVal('settings:set', p => { saveCfgUser(p); emit('config:changed', cfg()); afterCfgChange(); return cfg(); }, {});
   handle('settings:export', () => callMod('store', ['export', 'exportBackup'], [], { ok: false }));
   handle('settings:import', d => callMod('store', ['import', 'importBackup'], [d], { ok: false }));
 
@@ -1033,7 +1039,7 @@ function registerAll() {
   handleVal('core:manifest', () => (M.corefetch && M.corefetch.remoteManifest ? M.corefetch.remoteManifest() : null), null);
   handleVal('core:pick', async () => {
     try {
-      const r = await dialog.showOpenDialog(win, { title: 'انتخاب هسته', filters: [{ name: 'Executable', extensions: ['exe'] }], properties: ['openFile'] });
+      const r = await dialog.showOpenDialog(win, { title: mt('انتخاب هسته'), filters: [{ name: 'Executable', extensions: ['exe'] }], properties: ['openFile'] });
       if (r && !r.canceled && r.filePaths[0]) { await M.icons.setCorePath(r.filePaths[0], true); coreInfo(); return r.filePaths[0]; }
     } catch (e) {}
     return '';
@@ -1090,7 +1096,7 @@ function registerAll() {
   handle('app:openDataDir', () => { try { shell.openPath(app.getPath('userData')); } catch (e) {} return true; });
   handleVal('app:pickExe', async () => {
     try {
-      const r = await dialog.showOpenDialog(win, { title: 'انتخاب برنامه', filters: [{ name: 'Executable', extensions: ['exe'] }], properties: ['openFile'] });
+      const r = await dialog.showOpenDialog(win, { title: mt('انتخاب برنامه'), filters: [{ name: 'Executable', extensions: ['exe'] }], properties: ['openFile'] });
       if (r && !r.canceled && r.filePaths[0]) return r.filePaths[0];
     } catch (e) {}
     return '';
@@ -1234,22 +1240,22 @@ function wireEvents() {
 function buildAppMenu() {
   try {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'ویرایش', submenu: [
-        { role: 'undo', label: 'بازگردانی' }, { role: 'redo', label: 'انجام دوباره' },
+      { label: mt('ویرایش'), submenu: [
+        { role: 'undo', label: mt('بازگردانی') }, { role: 'redo', label: mt('انجام دوباره') },
         { type: 'separator' },
-        { role: 'cut', label: 'بریدن' }, { role: 'copy', label: 'کپی' },
-        { role: 'paste', label: 'چسباندن' }, { role: 'pasteAndMatchStyle', label: 'چسباندن بدون قالب' },
-        { role: 'delete', label: 'حذف' }, { type: 'separator' },
-        { role: 'selectAll', label: 'انتخاب همه' }
+        { role: 'cut', label: mt('بریدن') }, { role: 'copy', label: mt('کپی') },
+        { role: 'paste', label: mt('چسباندن') }, { role: 'pasteAndMatchStyle', label: mt('چسباندن بدون قالب') },
+        { role: 'delete', label: mt('حذف') }, { type: 'separator' },
+        { role: 'selectAll', label: mt('انتخاب همه') }
       ] },
-      { label: 'نمایش', submenu: [
-        { role: 'reload', label: 'بارگذاری مجدد' },
+      { label: mt('نمایش'), submenu: [
+        { role: 'reload', label: mt('بارگذاری مجدد') },
         { type: 'separator' },
-        { role: 'resetZoom', label: 'اندازهٔ واقعی' },
-        { role: 'zoomIn', label: 'بزرگ‌نمایی' },
-        { role: 'zoomOut', label: 'کوچک‌نمایی' },
+        { role: 'resetZoom', label: mt('اندازهٔ واقعی') },
+        { role: 'zoomIn', label: mt('بزرگ‌نمایی') },
+        { role: 'zoomOut', label: mt('کوچک‌نمایی') },
         { type: 'separator' },
-        { role: 'togglefullscreen', label: 'تمام‌صفحه' }
+        { role: 'togglefullscreen', label: mt('تمام‌صفحه') }
       ] }
     ]));
   } catch (e) {}
@@ -1259,25 +1265,25 @@ function buildContextMenu() {
   win.webContents.on('context-menu', (_e, params) => {
     const menu = new Menu();
     if (params.isEditable) {
-      menu.append(new MenuItem({ role: 'undo', label: 'بازگردانی' }));
-      menu.append(new MenuItem({ role: 'redo', label: 'انجام دوباره' }));
+      menu.append(new MenuItem({ role: 'undo', label: mt('بازگردانی') }));
+      menu.append(new MenuItem({ role: 'redo', label: mt('انجام دوباره') }));
       menu.append(new MenuItem({ type: 'separator' }));
-      menu.append(new MenuItem({ role: 'cut', label: 'بریدن', enabled: params.editFlags.canCut }));
-      menu.append(new MenuItem({ role: 'copy', label: 'کپی', enabled: params.editFlags.canCopy }));
-      menu.append(new MenuItem({ role: 'paste', label: 'چسباندن', enabled: params.editFlags.canPaste }));
-      menu.append(new MenuItem({ role: 'delete', label: 'حذف' }));
+      menu.append(new MenuItem({ role: 'cut', label: mt('بریدن'), enabled: params.editFlags.canCut }));
+      menu.append(new MenuItem({ role: 'copy', label: mt('کپی'), enabled: params.editFlags.canCopy }));
+      menu.append(new MenuItem({ role: 'paste', label: mt('چسباندن'), enabled: params.editFlags.canPaste }));
+      menu.append(new MenuItem({ role: 'delete', label: mt('حذف') }));
       menu.append(new MenuItem({ type: 'separator' }));
-      menu.append(new MenuItem({ role: 'selectAll', label: 'انتخاب همه' }));
+      menu.append(new MenuItem({ role: 'selectAll', label: mt('انتخاب همه') }));
     } else if (params.selectionText && params.selectionText.trim()) {
-      menu.append(new MenuItem({ role: 'copy', label: 'کپی متن' }));
+      menu.append(new MenuItem({ role: 'copy', label: mt('کپی متن') }));
       menu.append(new MenuItem({ type: 'separator' }));
-      menu.append(new MenuItem({ label: 'جستجو در سرورها', click: () => emit('ui:search', String(params.selectionText).trim()) }));
+      menu.append(new MenuItem({ label: mt('جستجو در سرورها'), click: () => emit('ui:search', String(params.selectionText).trim()) }));
     } else if (params.linkURL) {
-      menu.append(new MenuItem({ label: 'باز کردن لینک', click: () => openExt(params.linkURL) }));
-      menu.append(new MenuItem({ label: 'کپی آدرس لینک', click: () => { try { require('electron').clipboard.writeText(params.linkURL); } catch (e) {} } }));
+      menu.append(new MenuItem({ label: mt('باز کردن لینک'), click: () => openExt(params.linkURL) }));
+      menu.append(new MenuItem({ label: mt('کپی آدرس لینک'), click: () => { try { require('electron').clipboard.writeText(params.linkURL); } catch (e) {} } }));
     } else {
-      menu.append(new MenuItem({ role: 'reload', label: 'بارگذاری مجدد' }));
-      menu.append(new MenuItem({ role: 'selectAll', label: 'انتخاب همه' }));
+      menu.append(new MenuItem({ role: 'reload', label: mt('بارگذاری مجدد') }));
+      menu.append(new MenuItem({ role: 'selectAll', label: mt('انتخاب همه') }));
     }
     if (menu.items.length) menu.popup({ window: win, x: params.x, y: params.y });
   });
@@ -1352,12 +1358,19 @@ function fmtBytes(b) {
 /** آخرین وضعیت شناخته‌شده برای منوی تری */
 let trayState = { connected: false, server: null, unhealthy: false, up: 0, down: 0 };
 
+/** بعد از تغییر تنظیمات: منوی تری و عنوان‌ها با زبان تازه بازسازی شوند */
+function afterCfgChange() {
+  try { buildAppMenu(); } catch (e) {}
+  try { refreshTray(); } catch (e) {}
+  try { if (win && !win.isDestroyed()) win.setTitle('NetGozar'); } catch (e) {}
+}
+
 function trayStatusLine() {
   const st = trayState;
-  if (st.connecting) return 'در حال اتصال…';
-  if (!st.connected) return 'قطع — برای اتصال کلیک کن';
-  const name = st.server && (st.server.name || st.server.address) ? String(st.server.name || st.server.address).slice(0, 40) : 'سرور';
-  return (st.unhealthy ? 'متصل (ناپایدار) · ' : 'متصل · ') + name;
+  if (st.connecting) return mt('در حال اتصال…');
+  if (!st.connected) return mt('قطع — برای اتصال کلیک کن');
+  const name = st.server && (st.server.name || st.server.address) ? String(st.server.name || st.server.address).slice(0, 40) : mt('سرور');
+  return (st.unhealthy ? mt('متصل (ناپایدار) · ') : mt('متصل · ')) + name;
 }
 
 /** منوی تری: وضعیت زنده، اتصال/قطع، سریع‌ترین، تست سرعت، حالت هوشمند، مصرف و گزینه‌های بیشتر */
@@ -1389,20 +1402,20 @@ function refreshTray(st) {
   const items = [
     { label: trayStatusLine(), enabled: false },
     { type: 'separator' },
-    on ? { label: 'قطع اتصال', click: () => trayDisconnect() }
-       : { label: 'اتصال', click: () => trayConnect() },
-    { label: 'اتصال به سریع‌ترین سرور', enabled: !on, click: () => trayBest() },
-    { label: 'تست سرعت', enabled: on, click: () => traySpeed() },
+    on ? { label: mt('قطع اتصال'), click: () => trayDisconnect() }
+       : { label: mt('اتصال'), click: () => trayConnect() },
+    { label: mt('اتصال به سریع‌ترین سرور'), enabled: !on, click: () => trayBest() },
+    { label: mt('تست سرعت'), enabled: on, click: () => traySpeed() },
     { type: 'separator' },
-    { label: 'حالت هوشمند', type: 'checkbox', checked: smart, click: () => trayToggleRouting() },
-    { label: 'Kill Switch', type: 'checkbox', checked: !!cfg().killSwitch, click: () => trayToggleKillSwitch() },
-    { label: 'پروکسی سیستم', type: 'checkbox', checked: cfg().systemProxy !== false, click: () => trayToggleSysProxy() },
+    { label: mt('حالت هوشمند'), type: 'checkbox', checked: smart, click: () => trayToggleRouting() },
+    { label: mt('Kill Switch'), type: 'checkbox', checked: !!cfg().killSwitch, click: () => trayToggleKillSwitch() },
+    { label: mt('پروکسی سیستم'), type: 'checkbox', checked: cfg().systemProxy !== false, click: () => trayToggleSysProxy() },
     { type: 'separator' },
-    { label: 'مصرف امروز: ' + (usage ? fmtBytes((usage.up || 0) + (usage.down || 0)) : '—'), enabled: false },
-    { label: 'نمایش برنامه', click: showWindow },
-    { label: 'بررسی بروزرسانی', click: () => trayUpdateCheck() },
+    { label: mt('مصرف امروز: ') + (usage ? fmtBytes((usage.up || 0) + (usage.down || 0)) : '—'), enabled: false },
+    { label: mt('نمایش برنامه'), click: showWindow },
+    { label: mt('بررسی بروزرسانی'), click: () => trayUpdateCheck() },
     { type: 'separator' },
-    { label: 'خروج', click: reallyQuit }
+    { label: mt('خروج'), click: reallyQuit }
   ];
   try {
     tray.setContextMenu(Menu.buildFromTemplate(items));
