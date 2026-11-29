@@ -1276,6 +1276,7 @@ function trackOrder(){
       '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px"><b>سفارش #'+money(o.id)+'</b><span>'+E(o.status_fa)+'</span></div>'+
       '<div style="font-size:12px;color:var(--mu)">حجم: '+money(o.gb)+' گیگ • مبلغ: '+money(o.amount)+' تومان</div>'+
       (o.code?'<div style="margin-top:8px;font-size:12px;color:var(--mu)">کد پیگیری: <code style="letter-spacing:1.5px">'+E(o.code)+'</code></div>':'')+
+      (o.has_receipt?'<div style="margin-top:6px;font-size:12px;color:var(--ok)">📸 رسید شما ثبت شده است</div>':'<div style="margin-top:6px;font-size:12px;color:var(--mu)">📸 هنوز رسیدی برای این سفارش ثبت نشده</div>')+
       (o.note?'<div style="margin-top:6px;font-size:12px">یادداشت: '+E(o.note)+'</div>':'')+
       (o.status==="pending"?'<div class="brow" style="margin-top:10px"><button class="btn sm p" type="button" data-sendreceipt="'+E(o.code)+'">'+I("up","ic16")+' ارسال رسید برای این سفارش</button></div>':'')+
     '</div>';

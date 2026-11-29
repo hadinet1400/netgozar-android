@@ -323,7 +323,12 @@ function ngAllowed(): array {
         'min_custom_gb','auto_approve_under','app_brand','app_about','app_support','app_payment',
         'app_buy_steps','app_plans_override','app_sanction_sites','telemetry_enabled',
         'app_download_sha256','bot_webhook_secret','bot_debug_log',
-        'trial_traffic_gb','trial_days','trial_auto_assign','allow_public_fallback','panel_sync_key');
+        'trial_traffic_gb','trial_days','trial_auto_assign','allow_public_fallback','panel_sync_key',
+        // متن و دکمه‌های ربات — از پنل قابل ویرایش
+        'bot_welcome_note','bot_support_text','bot_support_hours','bot_support_note','bot_help_text',
+        'bot_btn_serial','bot_btn_status','bot_btn_shop','bot_btn_orders','bot_btn_download',
+        'bot_btn_support','bot_btn_help','bot_show_download','bot_show_support','bot_orders_limit',
+        'bot_receipt_prompt','bot_buy_note');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';

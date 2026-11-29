@@ -15,6 +15,19 @@ class BaleBotService
     }
 
     /* ==================== HELPERS ==================== */
+    /** متن قابل ویرایش از پنل؛ اگر خالی بود، پیش‌فرض */
+    private function tx($key, $default)
+    {
+        $v = getSetting($key, '');
+        return trim((string)$v) !== '' ? (string)$v : $default;
+    }
+
+    /** آیا دکمهٔ این بخش فعال است */
+    private function showSection($key)
+    {
+        return getSetting($key, '1') === '1';
+    }
+
     private function siteUrl()      { return rtrim(getSetting('site_url', 'https://netgozar.top'), '/'); }
     private function cardNumber()   { return getSetting('card_number', '---- ---- ---- ----'); }
     private function cardHolder()   { return getSetting('card_holder', 'نام صاحب حساب'); }
@@ -99,40 +112,58 @@ class BaleBotService
     }
 
     /* ==================== MAIN MENU KEYBOARD ==================== */
+    /** برچسب دکمه‌های منو؛ از پنل قابل تغییر */
+    private function btnLabels()
+    {
+        return array(
+            'serial'   => $this->tx('bot_btn_serial',   '🔑 سریال من'),
+            'status'   => $this->tx('bot_btn_status',   '📊 وضعیت'),
+            'shop'     => $this->tx('bot_btn_shop',     '🛒 فروشگاه'),
+            'orders'   => $this->tx('bot_btn_orders',   '📋 سفارش‌ها'),
+            'download' => $this->tx('bot_btn_download', '⬇️ دانلود'),
+            'support'  => $this->tx('bot_btn_support',  '💬 پشتیبانی'),
+            'help'     => $this->tx('bot_btn_help',     '❓ راهنما'),
+        );
+    }
+
     private function mainKeyboard()
     {
-        return [
-            [['text' => '🔑 سریال من'], ['text' => '📊 وضعیت']],
-            [['text' => '🛒 فروشگاه'], ['text' => '📋 سفارش‌ها']],
-            [['text' => '⬇️ دانلود'], ['text' => '💬 پشتیبانی']],
-            [['text' => '❓ راهنما']]
-        ];
+        $b = $this->btnLabels();
+        $rows = array(
+            array(array('text' => $b['serial']), array('text' => $b['status'])),
+            array(array('text' => $b['shop']),   array('text' => $b['orders'])),
+        );
+        $last = array();
+        if ($this->showSection('bot_show_download')) $last[] = array('text' => $b['download']);
+        if ($this->showSection('bot_show_support'))  $last[] = array('text' => $b['support']);
+        if ($last) $rows[] = $last;
+        $rows[] = array(array('text' => $b['help']));
+        return $rows;
     }
 
-    private function sendPhoto($chatId, $fileId, $caption = '', $buttons = null)
+    /**
+     * نگاشت برچسب سفارشی به عملیات؛ اگر مدیر متن دکمه را عوض کند
+     * همچنان همان عملیات اجرا می‌شود (با برچسب پیش‌فرض هم سازگار است).
+     */
+    private function labelAction($text)
     {
-        $data = ['chat_id' => $chatId, 'photo' => $fileId];
-        if ($caption !== '') { $data['caption'] = $caption; $data['parse_mode'] = 'HTML'; }
-        if ($buttons) $data['reply_markup'] = json_encode(['inline_keyboard' => $buttons], JSON_UNESCAPED_UNICODE);
-        return $this->call('sendPhoto', $data);
-    }
-
-    private function editText($chatId, $messageId, $text, $buttons = null)
-    {
-        if (!$chatId || !$messageId) return null;
-        $data = ['chat_id' => $chatId, 'message_id' => $messageId, 'text' => $text, 'parse_mode' => 'HTML'];
-        if ($buttons) $data['reply_markup'] = json_encode(['inline_keyboard' => $buttons], JSON_UNESCAPED_UNICODE);
-        return $this->call('editMessageText', $data);
-    }
-
-    private function isAdminId($id)
-    {
-        $ids = trim((string)getSetting('admin_bale_ids', ''));
-        if ($ids === '') return false;
-        foreach (preg_split('/[,\s]+/', $ids) as $a) {
-            if ($a !== '' && trim((string)$a) === trim((string)$id)) return true;
+        $map = array(
+            'serial'   => array('🔑 سریال من', '/serial'),
+            'status'   => array('📊 وضعیت', '/status'),
+            'shop'     => array('🛒 فروشگاه', '/shop'),
+            'orders'   => array('📋 سفارش‌ها', '/orders'),
+            'download' => array('⬇️ دانلود', '/download'),
+            'support'  => array('💬 پشتیبانی', '/support'),
+            'help'     => array('❓ راهنما', '/help'),
+        );
+        $labels = $this->btnLabels();
+        foreach ($map as $action => $defaults) {
+            $strs = array_merge($defaults, array($labels[$action]));
+            foreach ($strs as $lbl) {
+                if ($lbl !== '' && $text === $lbl) return $action;
+            }
         }
-        return false;
+        return '';
     }
 
     /* ==================== UPDATE HANDLER ==================== */
@@ -161,11 +192,38 @@ class BaleBotService
                 return;
             }
 
+            // پاسخ مدیر به پیام پشتیبانی (ریپلای)
+            if ($text !== '' && !empty($msg['reply_to_message'])) {
+                if ($this->maybeAdminReply($chatId, $fromId, $msg)) return;
+            }
+
+            // حالت «در انتظار پیام پشتیبانی»
+            if ($text !== '' && $text[0] !== '/' && $this->labelAction($text) === '') {
+                if ($this->takeWaitingSupport($fromId)) {
+                    $this->forwardSupport($chatId, $fromId, $text);
+                    return;
+                }
+            }
+
             // حالت انتظار عدد برای خرید دلخواه
             if ($text !== '' && strlen($text) <= 8 && preg_match('/^\d+(\.\d+)?$/', $text)) {
                 if ($this->isWaitingCustom($fromId)) {
                     $this->onCustomAmount($chatId, $fromId, (float)$text);
                     return;
+                }
+            }
+
+            // اگر مدیر متن دکمه‌ها را از پنل عوض کرده باشد، همین‌جا به عملیات نگاشت می‌شود
+            $mapped = $this->labelAction($text);
+            if ($mapped !== '') {
+                switch ($mapped) {
+                    case 'serial':   $this->cmdSerial($chatId, $fromId); return;
+                    case 'status':   $this->cmdStatus($chatId, $fromId); return;
+                    case 'shop':     $this->cmdShop($chatId, $fromId); return;
+                    case 'orders':   $this->cmdOrders($chatId, $fromId); return;
+                    case 'download': $this->cmdDownload($chatId); return;
+                    case 'support':  $this->cmdSupport($chatId); return;
+                    case 'help':     $this->cmdHelp($chatId); return;
                 }
             }
 
@@ -229,6 +287,17 @@ class BaleBotService
         try {
             if (strpos($data, 'ordok_') === 0 || strpos($data, 'ordno_') === 0) {
                 $this->onAdminOrderAction($chatId, $fromId, $data, isset($cq['message']['message_id']) ? $cq['message']['message_id'] : 0, $cbId);
+                return;
+            }
+            if ($data === 'supmsg') {
+                $this->setWaitingSupport($fromId);
+                $this->inline($chatId, "✍️ <b>پیام خود را بنویسید</b>\n\nمشکل یا سؤال‌تان را در یک پیام بفرستید؛ همراه سریال و نسخهٔ برنامه پاسخ دقیق‌تری می‌گیرید.", array(
+                    array(array('text' => '❌ انصراف', 'callback_data' => 'support'))
+                ));
+                return;
+            }
+            if (strpos($data, 'rcpt_') === 0) {
+                $this->askReceiptFor($chatId, $fromId, (int)substr($data, 5));
                 return;
             }
             if (strpos($data, 'buy_') === 0) {
@@ -376,6 +445,98 @@ class BaleBotService
         return true;
     }
 
+    /* ==================== پشتیبانی: پیام کاربر و پاسخ مدیر ==================== */
+    private function supWaitFile($baleId) { return __DIR__ . '/../logs/supwait-' . preg_replace('/\D/', '', (string)$baleId) . '.txt'; }
+    private function setWaitingSupport($baleId)
+    {
+        $d = __DIR__ . '/../logs';
+        if (!is_dir($d)) @mkdir($d, 0755, true);
+        @file_put_contents($this->supWaitFile($baleId), time());
+    }
+    private function takeWaitingSupport($baleId)
+    {
+        $f = $this->supWaitFile($baleId);
+        if (!is_file($f)) return false;
+        $t = (int)@file_get_contents($f);
+        @unlink($f);
+        return (time() - $t) <= 1800;
+    }
+
+    private function supportMapFile() { return __DIR__ . '/../logs/support-map.json'; }
+    private function rememberSupportMsg($chatId, $msgId, $userId)
+    {
+        $map = array();
+        $f = $this->supportMapFile();
+        if (is_file($f)) { $j = json_decode((string)@file_get_contents($f), true); if (is_array($j)) $map = $j; }
+        $map[(string)$chatId . ':' . (string)$msgId] = (string)$userId;
+        if (count($map) > 500) $map = array_slice($map, -500, 500, true);
+        @file_put_contents($f, json_encode($map), LOCK_EX);
+    }
+    private function lookupSupportMsg($chatId, $msgId)
+    {
+        $f = $this->supportMapFile();
+        if (!is_file($f)) return '';
+        $j = json_decode((string)@file_get_contents($f), true);
+        $k = (string)$chatId . ':' . (string)$msgId;
+        return is_array($j) && isset($j[$k]) ? (string)$j[$k] : '';
+    }
+
+    private function isAdminId($baleId)
+    {
+        foreach (preg_split('/[,\s]+/', trim((string)getSetting('admin_bale_ids', ''))) as $a) {
+            if ($a !== '' && (string)$a === (string)$baleId) return true;
+        }
+        return false;
+    }
+
+    /** پیام کاربر را برای مدیران می‌فرستد و نقشهٔ ریپلای را ذخیره می‌کند */
+    private function forwardSupport($chatId, $userId, $text)
+    {
+        $u = $this->findUser($userId);
+        $name = $u ? (string)$u['username'] : '';
+        $serial = $u ? (string)$u['serial_key'] : '—';
+        $body = "📨 <b>پیام پشتیبانی</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "👤 " . htmlspecialchars($name !== '' ? $name : 'کاربر') . "\n"
+            . "🔑 <code>{$serial}</code>\n"
+            . "🆔 <code>" . htmlspecialchars((string)$userId) . "</code>\n\n"
+            . htmlspecialchars(mb_substr($text, 0, 3000)) . "\n\n"
+            . "<i>برای پاسخ، روی همین پیام ریپلای کنید.</i>";
+
+        $admins = preg_split('/[,\s]+/', trim((string)getSetting('admin_bale_ids', '')));
+        $sent = 0;
+        foreach ($admins as $a) {
+            if ($a === '') continue;
+            $r = $this->call('sendMessage', array('chat_id' => $a, 'text' => $body, 'parse_mode' => 'HTML'));
+            if (!empty($r['ok']) && isset($r['result']['message_id'])) {
+                $this->rememberSupportMsg((string)$a, (int)$r['result']['message_id'], (string)$userId);
+                $sent++;
+            }
+        }
+        if ($sent === 0) $this->logErr('forwardSupport: هیچ ادمینی پیام نگرفت');
+
+        $this->text($chatId, "✅ <b>پیام شما به پشتیبانی ارسال شد.</b>\n\nپاسخ در همین چت ارسال می‌شود.", $this->mainKeyboard());
+    }
+
+    /** اگر مدیر روی پیام پشتیبانی ریپلای کند، پاسخ به کاربر می‌رسد */
+    private function maybeAdminReply($chatId, $fromId, array $msg)
+    {
+        if (!$this->isAdminId($fromId)) return false;
+        $replyId = isset($msg['reply_to_message']['message_id']) ? (int)$msg['reply_to_message']['message_id'] : 0;
+        if ($replyId <= 0) return false;
+        $target = $this->lookupSupportMsg((string)$chatId, $replyId);
+        if ($target === '') return false;
+
+        $txt = isset($msg['text']) ? trim((string)$msg['text']) : '';
+        if ($txt === '') { $this->text($chatId, '⚠️ فقط متن را ریپلای کنید.', $this->mainKeyboard()); return true; }
+
+        $this->text($target, "💬 <b>پاسخ پشتیبانی</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . htmlspecialchars(mb_substr($txt, 0, 3000)), $this->mainKeyboard());
+        $this->text($chatId, '✅ پاسخ برای کاربر ارسال شد.');
+        return true;
+    }
+
     /* ==================== COMMANDS ==================== */
     private function cmdStart($chatId, $userId, $name)
     {
@@ -413,8 +574,12 @@ class BaleBotService
             . "━━━━━━━━━━━━━━━━━━\n"
             . "🔑 سریال: <code>{$u['serial_key']}</code>\n"
             . "💾 باقی‌مانده: <b>" . $this->fmtB($left) . "</b>\n"
-            . "━━━━━━━━━━━━━━━━━━\n\n"
-            . "یکی از گزینه‌های زیر را انتخاب کنید 👇";
+            . "━━━━━━━━━━━━━━━━━━\n";
+
+        $welcome = $this->tx('bot_welcome_note', '');
+        if ($welcome !== '') $text .= "\n" . $welcome . "\n";
+
+        $text .= "\nیکی از گزینه‌های زیر را انتخاب کنید 👇";
 
         $this->text($chatId, $text, $this->mainKeyboard());
     }
@@ -463,6 +628,18 @@ class BaleBotService
             . $this->bar($pct) . " {$pct}%\n\n"
             . "📅 انقضا: {$exp}" . ($days !== null ? " ({$days} روز)" : '')
             . $warn;
+
+        // آخرین سفارش و کد پیگیری‌اش، همان‌جا در وضعیت
+        try {
+            $lo = getDb()->prepare('SELECT * FROM ng_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1');
+            $lo->execute([(int)$u['id']]);
+            $last = $lo->fetch();
+            if ($last) {
+                $lbl = $last['status'] === 'pending' ? '⏳ در انتظار' : ($last['status'] === 'approved' ? '✅ تأیید شده' : '❌ رد شده');
+                $text .= "\n\n🏷 <b>آخرین سفارش</b> #{$last['id']} • {$lbl}\n"
+                    . "کد پیگیری: <code>" . $this->orderCode($last) . "</code>";
+            }
+        } catch (Throwable $e) {}
 
         $this->inline($chatId, $text, [
             [['text' => '🛒 خرید حجم', 'callback_data' => 'shop'], ['text' => '🔄 تمدید', 'callback_data' => 'renewmenu']],
@@ -601,8 +778,8 @@ class BaleBotService
             . "👤 به نام: <b>" . htmlspecialchars($this->cardHolder()) . "</b>\n"
             . "━━━━━━━━━━━━━━━━━━\n\n"
             . "1️⃣ مبلغ بالا را کارت‌به‌کارت کنید\n"
-            . "2️⃣ <b>عکس رسید</b> را همینجا بفرستید 📸\n\n"
-            . "⏳ پس از تأیید، حجم خودکار اضافه می‌شود.";
+            . "2️⃣ " . $this->tx('bot_receipt_prompt', '<b>عکس رسید</b> را همینجا بفرستید 📸') . "\n\n"
+            . $this->tx('bot_buy_note', '⏳ پس از تأیید، حجم خودکار اضافه می‌شود.');
 
         $this->inline($chatId, $text, [
             [['text' => '📋 پیگیری سفارش', 'callback_data' => 'orders']],
@@ -615,9 +792,17 @@ class BaleBotService
         $u = $this->findUser($userId);
         if (!$u) { $this->text($chatId, '❌ اول /start را بزنید.', $this->mainKeyboard()); return; }
 
-        $st = getDb()->prepare("SELECT * FROM ng_orders WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1");
-        $st->execute([$u['id']]);
-        $order = $st->fetch();
+        // اگر از دکمهٔ «ارسال رسید #n» آمده، همان سفارش هدف است
+        $pickedId = $this->takeWaitingReceipt($userId);
+        if ($pickedId > 0) {
+            $st = getDb()->prepare("SELECT * FROM ng_orders WHERE id = ? AND user_id = ? AND status = 'pending' LIMIT 1");
+            $st->execute([$pickedId, $u['id']]);
+            $order = $st->fetch();
+        } else {
+            $st = getDb()->prepare("SELECT * FROM ng_orders WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1");
+            $st->execute([$u['id']]);
+            $order = $st->fetch();
+        }
 
         if (!$order) {
             $this->inline($chatId, "❌ <b>سفارش فعالی ندارید.</b>\n\nابتدا از فروشگاه یک پلن انتخاب کنید، بعد رسید را بفرستید.", [
@@ -727,6 +912,55 @@ class BaleBotService
         ]);
 
         $this->notifyAdmins($order, $u);
+    }
+
+    /** از کاربر می‌خواهد برای سفارش مشخصی عکس رسید بفرستد */
+    private function askReceiptFor($chatId, $userId, $orderId)
+    {
+        $u = $this->findUser($userId);
+        if (!$u) { $this->text($chatId, '❌ اول /start را بزنید.', $this->mainKeyboard()); return; }
+
+        $st = getDb()->prepare('SELECT * FROM ng_orders WHERE id = ? AND user_id = ? LIMIT 1');
+        $st->execute(array($orderId, $u['id']));
+        $o = $st->fetch();
+        if (!$o) { $this->text($chatId, '❌ این سفارش پیدا نشد.', $this->mainKeyboard()); return; }
+        if ($o['status'] !== 'pending') {
+            $this->text($chatId, '✅ این سفارش قبلاً بررسی شده است.', $this->mainKeyboard());
+            return;
+        }
+
+        // سفارش انتخابی را موقتاً به عنوان «در انتظار رسید» علامت می‌زنیم
+        $this->setWaitingReceipt($userId, (int)$o['id']);
+
+        $gb = rtrim(rtrim(number_format((float)$o['traffic_gb'], 2), '0'), '.');
+        $text = "📎 <b>ارسال رسید برای سفارش #{$o['id']}</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "📦 {$gb} گیگ • 💰 " . $this->fmtToman((int)$o['amount_toman']) . "\n"
+            . "💳 کارت: <code>" . $this->cardNumber() . "</code>\n"
+            . "👤 به نام: <b>" . htmlspecialchars($this->cardHolder()) . "</b>\n\n"
+            . "حالا " . $this->tx('bot_receipt_prompt', '<b>عکس رسید</b> را همین‌جا بفرستید 📸');
+        $this->inline($chatId, $text, array(
+            array(array('text' => '❌ انصراف', 'callback_data' => 'orders'))
+        ));
+    }
+
+    private function receiptWaitFile($baleId)
+    {
+        return __DIR__ . '/../logs/rcpt-' . preg_replace('/\D/', '', (string)$baleId) . '.txt';
+    }
+    private function setWaitingReceipt($baleId, $orderId)
+    {
+        $d = __DIR__ . '/../logs';
+        if (!is_dir($d)) @mkdir($d, 0755, true);
+        @file_put_contents($this->receiptWaitFile($baleId), (int)$orderId);
+    }
+    private function takeWaitingReceipt($baleId)
+    {
+        $f = $this->receiptWaitFile($baleId);
+        if (!is_file($f)) return 0;
+        $id = (int)trim((string)@file_get_contents($f));
+        @unlink($f);
+        return $id;
     }
 
     private function notifyAdmins($order, $u)
@@ -879,12 +1113,22 @@ class BaleBotService
         ]);
     }
 
+    /** ستون site_code ممکن است در دیتابیس قدیمی نباشد */
+    private function orderCode(array $o)
+    {
+        $c = trim((string)($o['site_code'] ?? ''));
+        if ($c !== '') return $c;
+        // همان روش قطعی سایت: ۸ کاراکتر از شناسهٔ سفارش
+        return strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$o['id']), 0, 8));
+    }
+
     private function cmdOrders($chatId, $userId)
     {
         $u = $this->findUser($userId);
         if (!$u) { $this->text($chatId, '❌ اول /start را بزنید.', $this->mainKeyboard()); return; }
 
-        $st = getDb()->prepare('SELECT * FROM ng_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 8');
+        $limit = max(3, min(15, (int)getSetting('bot_orders_limit', '8')));
+        $st = getDb()->prepare('SELECT * FROM ng_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ' . $limit);
         $st->execute([$u['id']]);
         $orders = $st->fetchAll();
 
@@ -896,19 +1140,36 @@ class BaleBotService
         }
 
         $text = "📋 <b>سفارش‌های شما</b>\n━━━━━━━━━━━━━━━━━━\n\n";
+        $buttons = array();
         foreach ($orders as $o) {
-            $icon = $o['status'] === 'pending' ? '⏳' : ($o['status'] === 'approved' ? '✅' : '❌');
-            $lbl  = $o['status'] === 'pending' ? 'در انتظار' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده');
-            $hasR = !empty($o['receipt_image']) ? ' 📸' : '';
-            $text .= "{$icon} <b>#{$o['id']}</b>{$hasR} — {$o['traffic_gb']} گیگ\n"
-                . "   💰 " . $this->fmtToman($o['amount_toman']) . " • {$lbl}\n"
-                . "   🕐 " . date('m/d H:i', strtotime($o['created_at'])) . "\n\n";
+            $status = (string)$o['status'];
+            $icon = $status === 'pending' ? '⏳' : ($status === 'approved' ? '✅' : '❌');
+            $lbl  = $status === 'pending' ? 'در انتظار' : ($status === 'approved' ? 'تأیید شده' : 'رد شده');
+            $code = $this->orderCode($o);
+            $gb = rtrim(rtrim(number_format((float)$o['traffic_gb'], 2), '0'), '.');
+            $hasR = (!empty($o['receipt_image']) || !empty($o['receipt_path'])) ? ' 📸' : '';
+
+            $text .= "{$icon} <b>سفارش #{$o['id']}</b>{$hasR}\n"
+                . "   📦 {$gb} گیگ • 💰 " . $this->fmtToman((int)$o['amount_toman']) . "\n"
+                . "   🏷 کد پیگیری: <code>{$code}</code>\n"
+                . "   🔘 {$lbl} • 🕐 " . date('m/d H:i', strtotime($o['created_at'])) . "\n\n";
+
+            if ($status === 'pending') {
+                $buttons[] = array(array('text' => '📎 ارسال رسید #' . $o['id'], 'callback_data' => 'rcpt_' . $o['id']));
+            }
         }
 
-        $this->inline($chatId, $text, [
-            [['text' => '🛒 فروشگاه', 'callback_data' => 'shop'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'orders']],
-            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
-        ]);
+        $buttons[] = array(
+            array('text' => '🛒 فروشگاه', 'callback_data' => 'shop'),
+            array('text' => '🔄 بروزرسانی', 'callback_data' => 'orders'),
+        );
+        $buttons[] = array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu'));
+
+        $text .= "━━━━━━━━━━━━━━━━━━\n"
+            . "📌 کد پیگیری را برای پیگیری در سایت نگه دارید:\n"
+            . $this->siteUrl();
+
+        $this->inline($chatId, $text, $buttons);
     }
 
     private function cmdDownload($chatId)
@@ -936,51 +1197,72 @@ class BaleBotService
 
     private function cmdSupport($chatId)
     {
-        $tg = getSetting('support_telegram', 'https://t.me/movieq');
-        $em = getSetting('support_email', 'support@netgozar.top');
+        $tg = trim((string)getSetting('support_telegram', ''));
+        $em = trim((string)getSetting('support_email', ''));
+        $hours = $this->tx('bot_support_hours', '۹ صبح تا ۱۲ شب');
+        $body = $this->tx('bot_support_text',
+            "برای دریافت پاسخ سریع، مشکل خود را همراه با <b>سریال</b> و <b>نسخهٔ برنامه</b> بنویسید.\n"
+            . "اگر اتصال برقرار نمی‌شود، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و همین‌جا بفرستید.");
+        $note = $this->tx('bot_support_note', 'پاسخ‌گویی در ساعات کاری انجام می‌شود؛ خارج از آن، پیام شما در صف می‌ماند.');
+
         $text = "💬 <b>پشتیبانی NetGozar</b>\n"
             . "━━━━━━━━━━━━━━━━━━\n\n"
-            . "🕐 پاسخگویی: ۹ صبح تا ۱۲ شب\n"
-            . "📧 <code>{$em}</code>\n\n"
-            . "💡 <i>قبل از تماس، بخش راهنما را ببینید.\n"
-            . "در صورت مشکل، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و بفرستید.</i>";
+            . "🕐 ساعات پاسخ‌گویی: <b>{$hours}</b>\n"
+            . ($em !== '' ? "📧 <code>{$em}</code>\n" : '')
+            . "\n" . $body . "\n\n"
+            . "<i>" . $note . "</i>";
 
-        $btns = [];
-        if ($tg) $btns[] = ['text' => '💬 تلگرام', 'url' => $tg];
-        if ($em) $btns[] = ['text' => '📧 ایمیل', 'url' => 'mailto:' . $em];
-        $rows = [];
+        $rows = array();
+        $btns = array();
+        if ($tg !== '') $btns[] = array('text' => '💬 تلگرام', 'url' => $tg);
+        if ($em !== '') $btns[] = array('text' => '📧 ایمیل', 'url' => 'mailto:' . $em);
         if ($btns) $rows[] = $btns;
-        $rows[] = [['text' => '❓ راهنما', 'callback_data' => 'help'], ['text' => '🏠 منو', 'callback_data' => 'menu']];
+        $rows[] = array(array('text' => '✍️ نوشتن پیام به پشتیبانی', 'callback_data' => 'supmsg'));
+        $rows[] = array(
+            array('text' => '📋 سفارش‌های من', 'callback_data' => 'orders'),
+            array('text' => '🔑 سریال من', 'callback_data' => 'serial'),
+        );
+        $rows[] = array(array('text' => '❓ راهنما', 'callback_data' => 'help'), array('text' => '🏠 منو', 'callback_data' => 'menu'));
 
         $this->inline($chatId, $text, $rows);
     }
 
     private function cmdHelp($chatId)
     {
-        $text = "❓ <b>راهنمای NetGozar</b>\n"
-            . "━━━━━━━━━━━━━━━━━━\n\n"
-            . "<b>🚀 شروع سریع</b>\n"
-            . "1️⃣ نرم‌افزار را دانلود و نصب کنید\n"
-            . "2️⃣ سریال خود را از «🔑 سریال من» کپی کنید\n"
-            . "3️⃣ در نرم‌افزار وارد کنید\n"
-            . "4️⃣ متصل شوید ✅\n\n"
-            . "<b>📋 دستورات</b>\n"
-            . "/start — منوی اصلی\n"
-            . "/serial — سریال من\n"
-            . "/status — وضعیت و حجم\n"
-            . "/shop — فروشگاه\n"
-            . "/orders — سفارش‌ها\n"
-            . "/download — دانلود\n"
-            . "/support — پشتیبانی\n\n"
-            . "<b>💳 خرید حجم</b>\n"
-            . "از فروشگاه پلن انتخاب کنید ← کارت‌به‌کارت ← عکس رسید را بفرستید ← تأیید خودکار\n\n"
-            . "🌐 " . $this->siteUrl();
+        $custom = $this->tx('bot_help_text', '');
+        if ($custom !== '') {
+            $text = "❓ <b>راهنمای NetGozar</b>\n"
+                . "━━━━━━━━━━━━━━━━━━\n\n"
+                . $custom . "\n\n"
+                . "🌐 " . $this->siteUrl();
+        } else {
+            $b = $this->btnLabels();
+            $text = "❓ <b>راهنمای NetGozar</b>\n"
+                . "━━━━━━━━━━━━━━━━━━\n\n"
+                . "<b>🚀 شروع در ۴ قدم</b>\n"
+                . "1️⃣ نرم‌افزار را از سایت دانلود و نصب کنید\n"
+                . "2️⃣ سریال خود را از دکمهٔ «" . $b['serial'] . "» کپی کنید\n"
+                . "3️⃣ سریال را در نرم‌افزار وارد کنید\n"
+                . "4️⃣ دکمهٔ اتصال را بزنید ✅\n\n"
+                . "<b>💳 خرید حجم یا تمدید</b>\n"
+                . "«" . $b['shop'] . "» ← انتخاب پلن ← کارت‌به‌کارت ← ارسال عکس رسید در همین ربات\n"
+                . "کد پیگیری سفارش در «" . $b['orders'] . "» دیده می‌شود.\n\n"
+                . "<b>📊 وضعیت و مصرف</b>\n"
+                . "«" . $b['status'] . "» حجم باقی‌مانده و روزهای مانده را نشان می‌دهد.\n\n"
+                . "<b>⌨️ دستورات</b>\n"
+                . "/start منوی اصلی • /serial سریال • /status وضعیت\n"
+                . "/shop فروشگاه • /orders سفارش‌ها • /download دانلود\n"
+                . "/support پشتیبانی • /cancel لغو\n\n"
+                . "🌐 " . $this->siteUrl();
+        }
 
-        $this->inline($chatId, $text, [
-            [['text' => '🔑 سریال من', 'callback_data' => 'serial'], ['text' => '🛒 فروشگاه', 'callback_data' => 'shop']],
-            [['text' => '⬇️ دانلود', 'callback_data' => 'download'], ['text' => '💬 پشتیبانی', 'callback_data' => 'support']],
-            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
-        ]);
+        $b = $this->btnLabels();
+        $rows = array(
+            array(array('text' => $b['serial'], 'callback_data' => 'serial'), array('text' => $b['shop'], 'callback_data' => 'shop')),
+            array(array('text' => $b['status'], 'callback_data' => 'status'), array('text' => '💬 پشتیبانی', 'callback_data' => 'support')),
+            array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu')),
+        );
+        $this->inline($chatId, $text, $rows);
     }
 
     /* ==================== ADMIN NOTIFY ==================== */

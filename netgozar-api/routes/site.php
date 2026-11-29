@@ -294,7 +294,18 @@ function ngCacheFlushPublic()
 /* خروجی یکسان وضعیت سفارش */
 function siteOrderPayload($o)
 {
+    // آیا رسید (از ربات یا سایت) برای این سفارش ثبت شده است؟
+    $hasReceipt = false;
+    if (!empty($o['receipt_image']) || !empty($o['receipt_path'])) {
+        $hasReceipt = true;
+    } else {
+        try {
+            require_once __DIR__ . '/../services/ReceiptService.php';
+            $hasReceipt = ReceiptService::localFile($o) !== '';
+        } catch (Throwable $e) {}
+    }
     return array(
+        'has_receipt' => $hasReceipt,
         'id' => (int)$o['id'],
         'status' => (string)$o['status'],
         'status_fa' => $o['status'] === 'pending' ? 'در انتظار بررسی' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده'),
@@ -309,6 +320,7 @@ function siteOrderPayload($o)
 
 function siteOrderStatus()
 {
+    siteEnsureSchema();   // ستون‌های receipt_path/phone/site_code را قبل از کوئری تضمین می‌کند
     $codeRaw  = trim((string)(isset($_GET['code']) ? $_GET['code'] : ''));
     $phoneIn  = sitePhone(isset($_GET['phone']) ? $_GET['phone'] : '');
     $serialIn = strtoupper(trim((string)(isset($_GET['serial']) ? $_GET['serial'] : '')));
@@ -324,7 +336,7 @@ function siteOrderStatus()
             siteOut(array('ok' => false, 'error' => 'سریال معتبر نیست.'), 400);
         }
         $dbs = getDb();
-        $q = $dbs->prepare("SELECT o.id, o.status, o.traffic_gb, o.days, o.amount_toman, o.created_at, o.admin_note
+        $q = $dbs->prepare("SELECT o.id, o.status, o.traffic_gb, o.days, o.amount_toman, o.created_at, o.admin_note, o.receipt_image, o.receipt_path
                             FROM ng_orders o JOIN ng_users u ON u.id = o.user_id
                             WHERE u.serial_key = ? ORDER BY o.id DESC LIMIT 1");
         $q->execute(array($serialIn));
@@ -338,14 +350,14 @@ function siteOrderStatus()
         $dbp = getDb();
         $found = null;
         try {
-            $q = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note
+            $q = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note, receipt_image, receipt_path
                                 FROM ng_orders WHERE phone = ? ORDER BY id DESC LIMIT 1");
             $q->execute(array($phoneIn));
             $found = $q->fetch() ?: null;
         } catch (Throwable $e) {
             try {
                 $dbp->exec("ALTER TABLE ng_orders ADD COLUMN `phone` VARCHAR(20) NULL");
-                $q = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note
+                $q = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note, receipt_image, receipt_path
                                     FROM ng_orders WHERE phone = ? ORDER BY id DESC LIMIT 1");
                 $q->execute(array($phoneIn));
                 $found = $q->fetch() ?: null;
@@ -358,7 +370,7 @@ function siteOrderStatus()
                 $u->execute(array($phoneIn));
                 $uid = (int)$u->fetchColumn();
                 if ($uid > 0) {
-                    $q2 = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note
+                    $q2 = $dbp->prepare("SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note, receipt_image, receipt_path
                                          FROM ng_orders WHERE user_id = ? ORDER BY id DESC LIMIT 1");
                     $q2->execute(array($uid));
                     $found = $q2->fetch() ?: null;
@@ -381,12 +393,12 @@ function siteOrderStatus()
     }
     $orderIdIn = (int)(isset($_GET['order_id']) ? $_GET['order_id'] : 0);
     if ($orderIdIn > 0 && hash_equals(siteCodeFor($orderIdIn), $code)) {
-        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE id = ? LIMIT 1');
+        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note, receipt_image, receipt_path FROM ng_orders WHERE id = ? LIMIT 1');
         $st->execute(array($orderIdIn));
         $order = $st->fetch() ?: null;
     }
     if (!$order && ReceiptColumnExists($db, 'site_code')) {
-        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE site_code = ? LIMIT 1');
+        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note, receipt_image, receipt_path FROM ng_orders WHERE site_code = ? LIMIT 1');
         $st->execute(array($code));
         $order = $st->fetch() ?: null;
     }
