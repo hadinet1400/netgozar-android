@@ -626,17 +626,30 @@ class BaleBotService
             return;
         }
 
-        // رسید ممکن است به‌صورت عکس یا فایل ارسال شود
-        $fileId = '';
-        if (isset($msg['photo']) && is_array($msg['photo'])) {
-            $last = end($msg['photo']);
-            if (is_array($last) && !empty($last['file_id'])) $fileId = (string)$last['file_id'];
+        // شناسه‌های نامزد: همهٔ سایزهای عکس (بزرگ به کوچک) و اگر فایل بود، فایل
+        $candidates = array();
+        if (isset($msg['photo'])) {
+            $photo = $msg['photo'];
+            if (is_array($photo)) {
+                $sizes = array();
+                foreach ($photo as $k => $ph) {
+                    if (is_array($ph) && !empty($ph['file_id'])) {
+                        $sizes[] = array('id' => (string)$ph['file_id'], 'size' => (int)($ph['file_size'] ?? 0), 'k' => $k);
+                    }
+                }
+                // اگر آرایه کلید متنی داشت (یک شیء تکی)، همان یک مورد کافی است
+                usort($sizes, function ($a, $b) { return $b['size'] <=> $a['size']; });
+                foreach ($sizes as $sz) if (!in_array($sz['id'], $candidates, true)) $candidates[] = $sz['id'];
+            } elseif (is_string($photo) && $photo !== '') {
+                $candidates[] = $photo;
+            }
         }
-        if ($fileId === '' && isset($msg['document']) && is_array($msg['document'])) {
+        if (isset($msg['document']) && is_array($msg['document'])) {
             $doc = $msg['document'];
             $mime = isset($doc['mime_type']) ? (string)$doc['mime_type'] : '';
-            if ($mime === '' || stripos($mime, 'image') !== false) {
-                if (!empty($doc['file_id'])) $fileId = (string)$doc['file_id'];
+            if (($mime === '' || stripos($mime, 'image') !== false) && !empty($doc['file_id'])) {
+                $dId = (string)$doc['file_id'];
+                if (!in_array($dId, $candidates, true)) $candidates[] = $dId;
             }
         }
         $caption = isset($msg['caption']) ? trim(strip_tags((string)$msg['caption'])) : '';
@@ -644,30 +657,40 @@ class BaleBotService
         require_once __DIR__ . '/ReceiptService.php';
         ReceiptService::schema();
 
-        // شناسهٔ فایل بله دقیقاً همان‌طور که آمده ذخیره می‌شود.
-        // قبلاً بریده می‌شد (substr 200) و همین باعث خطای «invalid file id» در getFile می‌شد.
+        // هر نامزد تا اولین موفقیت امتحان می‌شود؛ شناسهٔ موفق ذخیره می‌شود.
         $savedName = '';
         $saveErr = '';
-        if ($fileId !== '') {
-            $res = ReceiptService::download($fileId);
+        $fileId = '';
+        $triedNotes = array();
+
+        foreach ($candidates as $candId) {
+            $res = ReceiptService::download($candId);
             if ($res['ok']) {
-                $name = 'r' . (int)$order['id'] . '-' . substr(hash('sha256', $fileId . microtime()), 0, 12) . '.' . $res['ext'];
+                $name = 'r' . (int)$order['id'] . '-' . substr(hash('sha256', $candId . microtime()), 0, 12) . '.' . $res['ext'];
                 $target = ReceiptService::dir() . '/' . $name;
                 if (@file_put_contents($target, $res['bin'], LOCK_EX) !== false) {
                     @chmod($target, 0644);
                     $savedName = $name;
-                } else {
-                    $saveErr = 'ذخیره روی دیسک ناموفق بود (دسترسی پوشهٔ storage/receipts)';
+                    $fileId = $candId;
+                    break;
                 }
+                $saveErr = 'ذخیره روی دیسک ناموفق بود (دسترسی پوشهٔ storage/receipts)';
             } else {
                 $saveErr = $res['error'];
+                $triedNotes[] = substr($candId, 0, 6) . '…' . strlen($candId) . ':' . mb_substr($saveErr, 0, 40);
             }
-        } else {
-            $saveErr = 'شناسهٔ فایل در پیام نبود';
         }
+
+        if ($fileId === '' && $candidates) $fileId = $candidates[0];   // برای تلاش دوباره نگه می‌داریم
+        if (!$candidates) $saveErr = 'شناسهٔ فایل در پیام نبود';
+        if ($triedNotes) $saveErr .= ' [' . implode(' | ', $triedNotes) . ']';
 
         if ($savedName === '') {
             $this->logErr('receipt save order=' . $order['id'] . ' idLen=' . strlen($fileId) . ' err=' . $saveErr);
+            // ثبت جزئیات برای عیب‌یابی: طول شناسه، سر و ته آن و پاسخ بله
+            $this->logReceiptDebug((int)$order['id'], $fileId, $saveErr);
+        } else {
+            $this->logReceiptDebug((int)$order['id'], $fileId, 'OK name=' . $savedName);
         }
 
         $set = array('receipt_image = ?');
@@ -750,6 +773,23 @@ class BaleBotService
                 $this->inline($aid, $caption, $buttons);
             }
         }
+    }
+
+    private function logReceiptDebug($orderId, $fileId, $note)
+    {
+        try {
+            $dir = __DIR__ . '/../logs';
+            if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            $id = (string)$fileId;
+            $shape = strlen($id) . ' chars';
+            if (preg_match('/^AgACAg/', $id)) $shape .= ' (photo)';
+            if (strpbrk($id, " \t\n|") !== false) $shape .= ' HAS_WHITESPACE_OR_PIPE';
+            $head = substr($id, 0, 10);
+            $tail = substr($id, -6);
+            @file_put_contents($dir . '/receipt.log',
+                date('Y-m-d H:i:s') . " order={$orderId} {$shape} head={$head}… tail=…{$tail} | {$note}\n",
+                FILE_APPEND);
+        } catch (Throwable $e) {}
     }
 
     private function notifyAdminsUnavailable($order, $u, $reason)

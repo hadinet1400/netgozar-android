@@ -933,6 +933,30 @@ try {
                 ngJson(array('error'=>$e->getMessage()),400);
             }
         }
+        case 'upload-receipt': {
+            $i=ngBody(); $id=ngInt($i['id'] ?? 0); $data=(string)($i['data'] ?? '');
+            if(!$id) ngJson(array('error'=>'شناسه سفارش لازم است.'),400);
+            if($data==='') ngJson(array('error'=>'فایلی انتخاب نشده است.'),400);
+            if(strpos($data,'base64,')!==false) $data=substr($data,strpos($data,'base64,')+7);
+            $bin=base64_decode($data,true);
+            if($bin===false||strlen($bin)<100) ngJson(array('error'=>'فایل تصویر معتبر نیست.'),400);
+            if(strlen($bin)>8*1024*1024) ngJson(array('error'=>'حجم تصویر بیش از ۸ مگابایت است.'),413);
+            $ext='jpg';
+            if(substr($bin,0,8)==="\x89PNG\r\n\x1a\n") $ext='png';
+            elseif(substr($bin,0,4)==='RIFF'&&substr($bin,8,4)==='WEBP') $ext='webp';
+            elseif(substr($bin,0,3)==="\xFF\xD8\xFF") $ext='jpg';
+            else ngJson(array('error'=>'فقط تصویر JPG، PNG یا WEBP پذیرفته می‌شود.'),400);
+            require_once __DIR__.'/../services/ReceiptService.php';
+            ReceiptService::schema();
+            $name='u'.$id.'-'.substr(hash('sha256',$bin.microtime()),0,12).'.'.$ext;
+            $path=ReceiptService::dir().'/'.$name;
+            if(@file_put_contents($path,$bin,LOCK_EX)===false) ngJson(array('error'=>'ذخیره روی دیسک ناموفق بود؛ دسترسی پوشهٔ storage/receipts را بررسی کنید.'),500);
+            @chmod($path,0644);
+            ReceiptService::storePath($id,$name);
+            ngLog(null,'receipt_uploaded','#'.$id);
+            ngCacheFlush();
+            ngJson(array('success'=>true,'file'=>$name));
+        }
         case 'request-receipt': {
             $i=ngBody(); $id=ngInt($i['id'] ?? 0);
             if(!$id) ngJson(array('error'=>'شناسه سفارش لازم است.'),400);
