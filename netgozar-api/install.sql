@@ -41,13 +41,15 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   `total_traffic` BIGINT       NOT NULL DEFAULT 0,
   `balance_bytes` BIGINT       NOT NULL DEFAULT 0,
   `machine_id`    VARCHAR(64)  NULL,
+  `phone`         VARCHAR(20)  NULL,
   `expire_at`     DATETIME     NULL,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_ng_serial` (`serial_key`),
   KEY `idx_status`  (`status`),
   KEY `idx_created` (`created_at`),
-  KEY `idx_bale`    (`bale_user_id`)
+  KEY `idx_bale`    (`bale_user_id`),
+  KEY `idx_phone`   (`phone`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -145,6 +147,7 @@ CREATE TABLE IF NOT EXISTS `ng_orders` (
   `receipt_path`  VARCHAR(255)  NULL,
   `receipt_note`  VARCHAR(255)  NULL,
   `site_code`     VARCHAR(16)   NULL,
+  `phone`         VARCHAR(20)   NULL,
   `admin_note`    TEXT          NULL,
   `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME      NULL,
@@ -424,6 +427,30 @@ SET @sql := IF(
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='receipt_path'),
   'DO 0',
   'ALTER TABLE `ng_orders` ADD COLUMN `receipt_path` VARCHAR(255) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.phone
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='phone'),
+  'DO 0',
+  'ALTER TABLE `ng_orders` ADD COLUMN `phone` VARCHAR(20) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_users.phone
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_users' AND column_name='phone'),
+  'DO 0',
+  'ALTER TABLE `ng_users` ADD COLUMN `phone` VARCHAR(20) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_users.idx_phone
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=@db AND table_name='ng_users' AND index_name='idx_phone'),
+  'DO 0',
+  'ALTER TABLE `ng_users` ADD INDEX `idx_phone` (`phone`)'
 );
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
