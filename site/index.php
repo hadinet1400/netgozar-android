@@ -355,6 +355,9 @@ body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
   .gs-out code{font-size:15px;letter-spacing:1.4px;flex:1 1 100%}
   .gs-out .btn{flex:1 1 auto}
 }
+/* ============ ACTIVE PLAN HINT ============ */
+.okhint{display:flex;align-items:center;gap:7px;padding:9px 11px;border-radius:11px;border:1px solid rgba(49,214,138,.34);background:rgba(49,214,138,.08);color:var(--ok);font-size:11.5px;line-height:1.7}
+.okhint .ic{width:15px;height:15px;flex:0 0 auto}
 /* ============ PHONE INPUT ============ */
 .gs-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:0 0 auto}
 .gs-form input{flex:1 1 150px;min-height:44px;padding:10px 13px;border-radius:11px;border:1px solid var(--ln2);background:rgba(4,8,15,.6);color:var(--tx);font-family:Consolas,monospace;font-size:15px;outline:none;transition:border-color var(--fast);text-align:center}
@@ -710,7 +713,7 @@ section{padding:44px 0}
           <div><b>پیگیری سفارش</b><span>کد پیگیری‌ای که بعد از ثبت گرفتی را وارد کن.</span></div>
         </div>
         <div class="track-b">
-          <input id="trackInput" placeholder="کد پیگیری یا شماره موبایل" dir="ltr" autocomplete="off">
+          <input id="trackInput" placeholder="کد پیگیری، شماره موبایل یا سریال" dir="ltr" autocomplete="off">
           <button class="btn" type="button" id="trackBtn">بررسی وضعیت</button>
         </div>
         <div id="trackOut"></div>
@@ -1127,8 +1130,15 @@ function paintBuy(){
     '<label class="drop" id="buyDrop"><input type="file" id="buyFile" accept="image/*" hidden>'+
       I("up","ic24")+'<span id="buyFileName">انتخاب عکس رسید</span></label>';
 
+  // اگر کاربر سرویس فعال دارد، سفارش بعدی به حجم و زمان همان سرویس اضافه می‌شود
+  var activeNote = '';
+  try{
+    var st=JSON.parse(localStorage.getItem("ng_active_plan")||"null");
+    if(st&&st.serial===serial) activeNote='<div class="hint okhint" style="margin-top:8px">'+I("check","ic16")+' این سریال سرویس فعال دارد؛ حجم و زمان خرید جدید به همان سرویس اضافه می‌شود.</div>';
+  }catch(e){}
+
   $("buyBody").innerHTML =
-    sum + serialBox + payBox + receiptBox +
+    sum + serialBox + activeNote + payBox + receiptBox +
     '<div class="brow"><button class="btn p full lg" type="button" id="buySubmit">پرداخت کردم، رسید را ثبت کن</button></div>'+
     '<div id="buyMsg" class="note" style="margin-top:10px;display:none"></div>'+
     '<div class="hint" style="text-align:center">با ثبت، کد پیگیری می‌گیری و سفارش برای بررسی می‌رود.</div>';
@@ -1181,7 +1191,7 @@ function submitBuy(){
   if(!file){buyMsg("عکس رسید را انتخاب کن.","wn");return}
   if(file.size>8*1024*1024){buyMsg("حجم عکس بیش از ۸ مگابایت است.","wn");return}
 
-  BUY.busy=true;
+  BUY.busy=true;BUY.pending=null;
   var btn=$("buySubmit");if(btn){btn.disabled=true;btn.textContent="در حال ثبت…"}
   hideBuyMsg();
 
@@ -1194,7 +1204,9 @@ function submitBuy(){
   if(BUY.mode==="plan")body.plan_id=BUY.planId;else body.gb=BUY.gb;
 
   apiCall("order",{body:body}).then(function(r){
-    try{localStorage.setItem("ng_serial",serial)}catch(e){}
+    BUY.pending=r;
+    try{if(r.has_plan)localStorage.setItem("ng_active_plan",JSON.stringify({serial:serial,at:Date.now()}));}catch(e){}
+    try{localStorage.setItem("ng_serial",serial);localStorage.setItem("ng_last_order",String(r.order_id||""));localStorage.setItem("ng_last_code",String(r.code||""))}catch(e){}
     var rd=new FileReader();
     return new Promise(function(res){
       rd.onload=function(){res(rd.result)};
@@ -1202,7 +1214,7 @@ function submitBuy(){
       rd.readAsDataURL(file);
     }).then(function(dataUrl){
       if(!dataUrl)throw new Error("خواندن عکس ناموفق بود");
-      return apiCall("receipt",{body:{code:r.code,order_id:r.order_id,phone:phone,data:dataUrl}}).then(function(){return r});
+      return apiCall("receipt",{body:{code:r.code,order_id:r.order_id,serial:serial,phone:phone,data:dataUrl}}).then(function(){return r});
     });
   }).then(function(r){
     BUY.result=r;
@@ -1210,7 +1222,10 @@ function submitBuy(){
     paintBuyDone(r);
     toast("رسید ثبت شد","ok");
   }).catch(function(e){
-    buyMsg(e.message,"dg");
+    var msg=e.message||"ثبت ناموفق بود";
+    if(BUY.pending){msg+=" — سفارش شما ساخته شد؛ کد پیگیری: "+BUY.pending.code+" (با همین کد یا سریالت دوباره رسید را بفرست)";}
+    buyMsg(msg,"wn");
+    toast("رسید ثبت نشد","wn");
   }).then(function(){
     BUY.busy=false;
     var b=$("buySubmit");if(b){b.disabled=false;b.textContent="پرداخت کردم، رسید را ثبت کن"}
@@ -1246,8 +1261,9 @@ function trackOrder(){
   if(!raw){toast("کد پیگیری یا شماره موبایل را وارد کن","wn");return}
   var code=raw.toUpperCase(), qs="";
   if(/^09\d{9}$/.test(raw.replace(/\D/g,""))) { qs="phone="+encodeURIComponent(raw.replace(/\D/g,"")); }
+  else if(/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(code)) { qs="serial="+encodeURIComponent(code); }
   else if(/^[A-Z0-9]{6,16}$/.test(code)) { qs="code="+encodeURIComponent(code); }
-  else { toast("کد پیگیری (۸ کاراکتر) یا شماره موبایل را درست وارد کن","wn");return }
+  else { toast("کد پیگیری، شماره موبایل یا سریال را درست وارد کن","wn");return }
   if(qs.indexOf("code=")===0){
     try{var oid=localStorage.getItem("ng_last_order")||"";if(oid)qs+="&order_id="+encodeURIComponent(oid)}catch(e){}
   }
@@ -1259,9 +1275,52 @@ function trackOrder(){
     out.innerHTML='<div class="note '+cls+'">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px"><b>سفارش #'+money(o.id)+'</b><span>'+E(o.status_fa)+'</span></div>'+
       '<div style="font-size:12px;color:var(--mu)">حجم: '+money(o.gb)+' گیگ • مبلغ: '+money(o.amount)+' تومان</div>'+
+      (o.code?'<div style="margin-top:8px;font-size:12px;color:var(--mu)">کد پیگیری: <code style="letter-spacing:1.5px">'+E(o.code)+'</code></div>':'')+
       (o.note?'<div style="margin-top:6px;font-size:12px">یادداشت: '+E(o.note)+'</div>':'')+
+      (o.status==="pending"?'<div class="brow" style="margin-top:10px"><button class="btn sm p" type="button" data-sendreceipt="'+E(o.code)+'">'+I("up","ic16")+' ارسال رسید برای این سفارش</button></div>':'')+
     '</div>';
   }).catch(function(e){out.innerHTML='<div class="note dg">'+E(e.message)+'</div>'});
+}
+
+/* ارسال رسید برای سفارشی که از قبل ساخته شده (کد گم شده یا آپلود ناموفق) */
+function openReceiptFor(code){
+  if(!code)return;
+  $("buyTitle").textContent="ارسال رسید";
+  $("buyBody").innerHTML=
+    '<div class="codebox"><span>کد پیگیری</span><div class="coderow"><code>'+E(code)+'</code></div></div>'+
+    '<div class="bstp" style="margin-top:14px"><span class="bn">۱</span><b>شماره موبایل</b></div>'+
+    '<div class="srow"><input id="rcPhone" type="tel" dir="ltr" inputmode="tel" placeholder="۰۹۱۲۳۴۵۶۷۸۹" value="'+E(savedPhone())+'"></div>'+
+    '<div class="bstp"><span class="bn">۲</span><b>رسید</b></div>'+
+    '<label class="drop" id="rcDrop"><input type="file" id="rcFile2" accept="image/*" hidden>'+I("up","ic24")+'<span id="rcName">انتخاب عکس رسید</span></label>'+
+    '<div class="brow"><button class="btn p full lg" type="button" id="rcSend">ثبت رسید</button></div>'+
+    '<div id="rcMsg" class="note" style="margin-top:10px;display:none"></div>';
+  $("buy").classList.add("on");document.body.style.overflow="hidden";
+  var f=$("rcFile2");
+  if(f)f.addEventListener("change",function(){
+    var n=$("rcName");if(n)n.textContent=(f.files&&f.files[0])?f.files[0].name:"انتخاب عکس رسید";
+    var d=$("rcDrop");if(d)d.classList.toggle("has",!!(f.files&&f.files[0]));
+  });
+  var dr=$("rcDrop");
+  if(dr)dr.addEventListener("click",function(){if(f)f.click()});
+  var btn=$("rcSend");
+  if(btn)btn.addEventListener("click",function(){
+    var file=f&&f.files&&f.files[0];
+    var m=$("rcMsg");
+    function err(t){if(m){m.style.display="block";m.className="note dg";m.textContent=t}toast(t,"dg")}
+    if(!file){err("عکس رسید را انتخاب کن.");return}
+    if(file.size>8*1024*1024){err("حجم عکس بیش از ۸ مگابایت است.");return}
+    var ph=normPhone($("rcPhone")&&$("rcPhone").value);
+    btn.disabled=true;btn.textContent="در حال ارسال…";
+    var rd=new FileReader();
+    rd.onload=function(){
+      apiCall("receipt",{body:{code:code,phone:ph,data:rd.result}}).then(function(){
+        if(m){m.style.display="block";m.className="note ok";m.textContent="رسید ثبت شد. پس از بررسی، حجم اضافه می‌شود."}
+        toast("رسید ثبت شد","ok");
+      }).catch(function(e){err(e.message)}).then(function(){btn.disabled=false;btn.textContent="ثبت رسید"});
+    };
+    rd.onerror=function(){err("خواندن عکس ناموفق بود");btn.disabled=false;btn.textContent="ثبت رسید"};
+    rd.readAsDataURL(file);
+  });
 }
 
 function closeAll(){qa(".dw.on,.mnav.on").forEach(function(e){e.classList.remove("on")});document.body.style.overflow="";$("burger").setAttribute("aria-expanded","false")}
@@ -1352,6 +1411,8 @@ $("sanQ").addEventListener("input",function(){S.sq=this.value.trim().toLowerCase
     var t=e.target;
     if(t&&t.id==="buySubmit"){e.preventDefault();submitBuy();return}
     if(t&&t.id==="buyNewSerial"){e.preventDefault();requestSerial();return}
+    var sr2=t&&t.closest?t.closest("[data-sendreceipt]"):null;
+    if(sr2){e.preventDefault();openReceiptFor(sr2.getAttribute("data-sendreceipt"));return}
     var bs=t&&t.closest?t.closest("[data-buyserial]"):null;
     if(bs){e.preventDefault();var sr=bs.getAttribute("data-buyserial");
       try{localStorage.setItem("ng_serial",sr)}catch(x){}
