@@ -158,7 +158,7 @@ function startReporter(getStats) {
   const c = store.load();
   const interval = Math.max(60, Number(c.usageReportInterval || 120)) * 1000;
   lastSent = { up: 0, down: 0 };
-  reportTimer = setInterval(async () => {
+  const tick = async () => {
     try {
       const serial = currentSerial();
       if (!SERIAL_RE.test(serial)) return;
@@ -174,6 +174,7 @@ function startReporter(getStats) {
       lastSent = { up: lastSent.up + dUp, down: lastSent.down + dDown };
       const j = r.data || {};
       cachedStatus = null;
+      statusAt = 0;
       logger.send('license:usage', {
         used: Number(j.used || 0), total: Number(j.total || 0),
         remain: Number(j.remain || 0), exhausted: !!j.exhausted,
@@ -185,7 +186,10 @@ function startReporter(getStats) {
         if (onExhaustedCb) { try { await onExhaustedCb(); } catch {} }
       }
     } catch {}
-  }, interval);
+  };
+  reportTimer = setInterval(tick, interval);
+  // یک گزارش زودهنگام تا مصرف در رابط کاربری سریع دیده شود
+  setTimeout(() => { tick().catch(() => {}); }, 8000);
 }
 function stopReporter() { if (reportTimer) { clearInterval(reportTimer); reportTimer = null; } lastSent = { up: 0, down: 0 }; }
 function resetReporterBaseline() { lastSent = { up: 0, down: 0 }; }

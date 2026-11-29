@@ -15,6 +15,29 @@ const license = require('./license');
 let xray = null, connectedServer = null, startedAt = null;
 let connecting = false, statTimer = null, wdTimer = null, wdFails = 0;
 let liveStats = { up: 0, down: 0, upRate: 0, downRate: 0 };
+let lastError = '';
+let unhealthy = false;
+const bus = new Map();
+function on(ev, fn) { if (typeof fn !== 'function') return () => {}; if (!bus.has(ev)) bus.set(ev, new Set()); bus.get(ev).add(fn); return () => { try { bus.get(ev).delete(fn); } catch (e) {} }; }
+function fire(ev, data) { const s = bus.get(ev); if (!s) return; s.forEach(fn => { try { fn(data); } catch (e) {} }); }
+function status() {
+  const c = store.load();
+  return {
+    connected: !!xray, server: connectedServer, startedAt, connecting,
+    unhealthy: !!unhealthy, lastError: lastError || '',
+    up: liveStats.up || 0, down: liveStats.down || 0,
+    upRate: liveStats.upRate || 0, downRate: liveStats.downRate || 0,
+    killSwitchActive: fw.isKsActive(), apiPort: c.apiPort,
+    xrayPath: icons.coreExe(), xrayExists: icons.realExe(icons.coreExe()),
+    gameMode: !!c.gameMode?.enabled, routingMode: c.routingMode || 'smart'
+  };
+}
+function pushStatus(extra) {
+  const st = Object.assign(status(), extra || {});
+  fire('status', st);
+  try { if (logger.pushStatus) logger.pushStatus(st); } catch (e) {}
+  return st;
+}
 let usage = {};
 let speedAllRunning = false, speedAllCancel = false;
 
@@ -123,8 +146,10 @@ function buildConfig(s, c, opts = {}) {
   if (!opts.test) {
     cfg.stats = {};
     cfg.api = { tag: 'api', services: ['StatsService'] };
+    // بدون این قانون، درخواست آمار به outbound پروکسی می‌رود و آمار همیشه صفر می‌ماند
+    cfg.routing.rules.unshift({ type: 'field', inboundTag: ['api'], outboundTag: 'api' });
     cfg.policy = { levels: { 0: { statsUserUplink: true, statsUserDownlink: true } }, system: { statsInboundUplink: true, statsInboundDownlink: true } };
-    cfg.inbounds.push({ tag: 'api', listen: '127.0.0.1', port: opts.apiPort, protocol: 'dokodemo-door', settings: { address: '127.0.0.1' } });
+    cfg.inbounds.push({ tag: 'api', listen: '127.0.0.1', port: opts.apiPort, protocol: 'dokodemo-door', settings: { address: '127.0.0.1' }, sniffing: { enabled: false } });
   } else {
     cfg.inbounds = [{ tag: 'http-in', listen: '127.0.0.1', port: opts.httpPort, protocol: 'http' }];
     cfg.routing.rules = [{ type: 'field', network: 'tcp,udp', outboundTag: 'proxy' }];
@@ -167,7 +192,15 @@ async function tunnelSession(httpPort) {
 async function verifyTunnel(httpPort) {
   const sess = await tunnelSession(httpPort);
   const fetchFn = typeof sess.fetch === 'function' ? sess.fetch.bind(sess) : enet.fetch;
-  for (const url of ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204']) {
+  // چند مقصد مختلف: اگر یکی توسط شبکه بسته باشد، بقیه جواب می‌دهند
+  const probes = [
+    'https://www.gstatic.com/generate_204',
+    'https://cp.cloudflare.com/generate_204',
+    'https://www.google.com/generate_204',
+    'https://connectivitycheck.gstatic.com/generate_204',
+    'https://1.1.1.1/cdn-cgi/trace'
+  ];
+  for (const url of probes) {
     try {
       const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 9000);
       const r = await fetchFn(url, { signal: ac.signal, cache: 'no-store', headers: { 'User-Agent': 'NetGozar' } });
@@ -215,6 +248,7 @@ async function startXray(s, sendFn) {
   }
 
   connecting = true;
+  unhealthy = false; lastError = '';
   try {
     let exe = icons.coreExe();
     let v = await icons.verifyCore(exe);
@@ -229,6 +263,8 @@ async function startXray(s, sendFn) {
     if (!(await network.portFree(c.socksPort))) throw new Error(`پورت ${c.socksPort} اشغال است.`);
     if (!(await network.portFree(c.httpPort))) throw new Error(`پورت ${c.httpPort} اشغال است.`);
     const apiPort = (await network.portFree(c.apiPort)) ? +c.apiPort : await network.freePort();
+    // پورتی که واقعاً استفاده شد ذخیره می‌شود؛ وگرنه خواندن آمار روی پورت اشتباه می‌رود و مصرف صفر می‌ماند
+    if (+c.apiPort !== +apiPort) { const cc0 = store.load(); cc0.apiPort = +apiPort; store.save(cc0); }
     const RUNTIME = path.join(store.UD(), 'xray-runtime.json');
     fs.writeFileSync(RUNTIME, JSON.stringify(buildConfig(s, c, { apiPort }), null, 2));
 
@@ -245,8 +281,18 @@ async function startXray(s, sendFn) {
     proc.stderr.on('data', d => { errBuf += d; String(d).trim().split('\n').filter(Boolean).forEach(l => logger.log('warn', l)); });
     proc.on('exit', code => onXrayExit(proc, code, send));
 
-    await waitPort(c.socksPort, proc, 12000, () => errBuf);
-    if (!(await verifyTunnel(c.httpPort))) { await stopXray(send, true); throw new Error('سرور جواب نداد — تونل برقرار نشد.'); }
+    await waitPort(c.socksPort, proc, 15000, () => errBuf);
+    // تونل ممکن است چند ثانیه اول آماده نباشد؛ سه بار با فاصله تلاش می‌کنیم
+    let tunnelOk = false;
+    for (let i = 0; i < 3 && !tunnelOk; i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500));
+      tunnelOk = await verifyTunnel(c.httpPort);
+    }
+    if (!tunnelOk && proc.exitCode != null) {
+      throw new Error('هسته بسته شد: ' + (String(errBuf).trim().split('\n').slice(-3).join(' | ') || 'کانفیگ نامعتبر'));
+    }
+    if (!tunnelOk) { await stopXray(send, true); throw new Error('سرور جواب نداد — تونل برقرار نشد.'); }
+    unhealthy = false; lastError = '';
 
     await fw.ksApply().catch(e => logger.log('warn', e.message));
     if (c.systemProxy) await fw.systemProxy(true, c.httpPort);
@@ -259,6 +305,7 @@ async function startXray(s, sendFn) {
     logger.log('success', 'اتصال برقرار شد: ' + s.name);
     logger.notify('NetGozar', 'متصل شدی به ' + s.name);
     send('connection:changed', { connected: true, server: s, startedAt });
+    pushStatus();
     return true;
   } finally { connecting = false; }
 }
@@ -274,10 +321,12 @@ async function stopXray(sendFn, silent = false) {
   killProc(p);
   await fw.systemProxy(false).catch(() => {});
   await fw.ksApply().catch(() => {});
+  unhealthy = false;
   if (!silent) {
     logger.log('info', 'اتصال قطع شد.');
     send('connection:changed', { connected: false, server: null, startedAt: null });
   }
+  pushStatus();
 }
 
 function onXrayExit(proc, code, send) {
@@ -285,12 +334,25 @@ function onXrayExit(proc, code, send) {
   const lost = connectedServer;
   xray = null; connectedServer = null; startedAt = null;
   stopStats(); stopWatchdog(); license.stopReporter(); persistUsage();
+  unhealthy = false;
+  lastError = 'هسته با کد ' + code + ' بسته شد';
   fw.systemProxy(false).catch(() => {});
   if (store.load().killSwitch) fw.ksEnable().catch(() => {});
   logger.log('error', `اتصال ناگهانی قطع شد (کد ${code}).`);
   logger.notify('NetGozar', 'اتصال قطع شد' + (lost ? ' — ' + lost.name : ''));
-  send('connection:changed', { connected: false, server: null, startedAt: null, unexpected: true, lostServer: lost });
-  if (store.load().autoSwitch) setTimeout(() => connectBest([lost?.id].filter(Boolean), send).catch(() => {}), 1500);
+  send('connection:changed', { connected: false, server: null, startedAt: null, unexpected: true, lostServer: lost, reason: lastError });
+  pushStatus({ reason: lastError });
+  // تلاش دوباره: اول همان سرور، بعد بهترین سرور
+  const c = store.load();
+  if (c.autoSwitch !== false && lost) {
+    setTimeout(async () => {
+      try { await startXray(lost, send); }
+      catch (e) {
+        logger.log('warn', 'اتصال مجدد به همان سرور ناموفق: ' + e.message);
+        try { await connectBest([lost.id], send); } catch (e2) { logger.log('error', 'اتصال مجدد ناموفق: ' + e2.message); }
+      }
+    }, 1800);
+  }
 }
 
 /* ---------------- Watchdog ---------------- */
@@ -299,25 +361,37 @@ function startWatchdog(sendFn) {
   stopWatchdog();
   const c = store.load();
   if (!c.watchdog?.enabled) return;
+  const period = Math.max(15, +c.watchdog.intervalSec || 30) * 1000;
+  const grace = Date.now() + 20000;   // ۲۰ ثانیه اول بعد از اتصال بررسی نمی‌کنیم
   wdTimer = setInterval(async () => {
     if (!xray || connecting || speedAllRunning) return;
+    if (Date.now() < grace) return;
+    // اگر خود فرآیند بسته شده، تصمیم با onXrayExit است
+    if (xray.exitCode != null) return;
     const c2 = store.load();
-    if (await verifyTunnel(c2.httpPort)) { wdFails = 0; return; }
+    if (await verifyTunnel(c2.httpPort)) {
+      if (unhealthy) { unhealthy = false; logger.log('success', 'تونل دوباره سالم شد.'); pushStatus(); }
+      wdFails = 0; return;
+    }
     wdFails++;
-    logger.log('warn', `نگهبان: تونل پاسخ نداد (${wdFails}/2)`);
-    if (wdFails >= 2) {
+    logger.log('warn', `نگهبان: تونل پاسخ نداد (${wdFails}/3)`);
+    if (wdFails >= 3) {
       wdFails = 0;
       const lost = connectedServer;
+      unhealthy = true;
+      // اتصال را قطع نمی‌کنیم؛ فقط اعلام وضعیت و اگر تعویض خودکار روشن است یک بار تلاش می‌کنیم
+      send('connection:changed', { connected: true, server: connectedServer, startedAt, unhealthy: true });
+      pushStatus();
       if (c2.autoSwitch) {
-        logger.notify('NetGozar', 'تونل قطع بود — تعویض سرور');
-        await stopXray(send, true);
-        connectBest([lost?.id].filter(Boolean), send).catch(e => logger.log('error', e.message));
+        logger.notify('NetGozar', 'تونل پاسخ نداد — تلاش برای سرور دیگر');
+        try {
+          await connectBest([lost?.id].filter(Boolean), send);
+        } catch (e) { logger.log('error', 'تعویض سرور ناموفق: ' + e.message); }
       } else {
-        logger.notify('NetGozar', 'تونل پاسخ نمی‌دهد');
-        send('connection:changed', { connected: true, server: connectedServer, startedAt, unhealthy: true });
+        logger.notify('NetGozar', 'تونل پاسخ نمی‌دهد — سرور دیگری امتحان کن');
       }
     }
-  }, Math.max(15, +c.watchdog.intervalSec || 30) * 1000);
+  }, period);
 }
 function stopWatchdog() { if (wdTimer) { clearInterval(wdTimer); wdTimer = null; } }
 
@@ -331,21 +405,29 @@ async function measure(sess, o = {}) {
     try { return await fetchFn(url, { ...opt, signal: ac.signal, cache: 'no-store', headers: { 'User-Agent': 'NetGozar', ...(opt.headers || {}) } }); }
     finally { clearTimeout(t); }
   };
-  for (const p of ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204']) {
+  for (const p of ['https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204', 'https://www.google.com/generate_204']) {
     try { const t0 = Date.now(); const res = await grab(p, {}, 8000); if (res.ok || res.status === 204) { r.delay = Date.now() - t0; break; } } catch {}
   }
   if (r.delay == null) throw new Error('تونل پاسخ نداد.');
-  try {
-    const t0 = Date.now();
-    const res = await grab(`https://speed.cloudflare.com/__down?bytes=${bytes}`);
-    const buf = Buffer.from(await res.arrayBuffer());
-    const sec = (Date.now() - t0) / 1000;
-    if (sec > 0 && buf.length) r.download = Math.round(buf.length * 8 / sec / 1e5) / 10;
-  } catch (e) { logger.log('warn', 'تست دانلود: ' + e.message); }
+  const downUrls = [
+    `https://speed.cloudflare.com/__down?bytes=${bytes}`,
+    `https://speedtest.fra1.digitaloceanspaces.com/100mb.test`,
+    `https://proof.ovh.net/files/1Mb.dat`
+  ];
+  for (const u of downUrls) {
+    try {
+      const t0 = Date.now();
+      const res = await grab(u, {}, 15000);
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      const sec = (Date.now() - t0) / 1000;
+      if (sec > 0.2 && buf.length > 10000) { r.download = Math.round(buf.length * 8 / sec / 1e5) / 10; break; }
+    } catch (e) { logger.log('warn', 'تست دانلود (' + new URL(u).host + '): ' + e.message); }
+  }
   if (upload) {
     try {
       const size = 1048576, t0 = Date.now();
-      const res = await grab('https://speed.cloudflare.com/__up', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(size, 'a') });
+      const res = await grab('https://speed.cloudflare.com/__up', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(size, 'a') }, 20000);
       await res.arrayBuffer();
       const sec = (Date.now() - t0) / 1000;
       if (sec > 0) r.upload = Math.round(size * 8 / sec / 1e5) / 10;
@@ -372,7 +454,7 @@ async function speedTestServer(s, opts = {}) {
   try {
     fs.writeFileSync(file, JSON.stringify({
       log: { loglevel: 'error' },
-      dns: { servers: ['1.1.1.1'], queryStrategy: 'UseIPv4' },
+      dns: { servers: ['1.1.1.1', '8.8.8.8'], queryStrategy: 'UseIPv4' },
       inbounds: [{ tag: 'http-in', listen: '127.0.0.1', port: hp, protocol: 'http' }],
       outbounds: [outbound(s), { tag: 'direct', protocol: 'freedom' }],
       routing: { domainStrategy: 'IPIfNonMatch', rules: [{ type: 'field', network: 'tcp,udp', outboundTag: 'proxy' }] }
@@ -451,14 +533,10 @@ async function connectBest(exclude = [], sendFn) {
 }
 
 /* ---------------- Getters ---------------- */
-function getStatus() {
-  const c = store.load();
-  return {
-    connected: !!xray, server: connectedServer, startedAt, connecting,
-    killSwitchActive: fw.isKsActive(), apiPort: c.apiPort,
-    xrayPath: icons.coreExe(), xrayExists: icons.realExe(icons.coreExe()),
-    gameMode: !!c.gameMode?.enabled
-  };
+function getStatus() { return status(); }
+/** آمار زنده به شکل مورد انتظار main.js (up/down) */
+function getStats() {
+  return { up: liveStats.up || 0, down: liveStats.down || 0, upRate: liveStats.upRate || 0, downRate: liveStats.downRate || 0 };
 }
 function getLiveStats() { return { ...liveStats, total: usage[connectedServer?.id] || { up: 0, down: 0 } }; }
 function getUsage() { return usage; }
@@ -468,6 +546,7 @@ function getConnectedServer() { return connectedServer; }
 module.exports = {
   startXray, stopXray, buildConfig, outbound,
   speedTestThroughTunnel, speedTestServer, speedTestAll, cancelSpeedAll,
-  connectBest, getStatus, getLiveStats, getUsage, isConnected, getConnectedServer,
-  verifyTunnel, startWatchdog, stopWatchdog, persistUsage
+  connectBest, getStatus, status, getStats, getLiveStats, getUsage, isConnected, getConnectedServer,
+  verifyTunnel, startWatchdog, stopWatchdog, persistUsage,
+  on, pushStatus, setUnhealthy: (v) => { unhealthy = !!v; return pushStatus(); }
 };

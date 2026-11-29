@@ -266,15 +266,26 @@ function renderConn() {
   const o = $('orbit');
   if (o) { o.classList.toggle('online', c && !bu); o.classList.toggle('connecting', bu); o.classList.toggle('idle', !c && !bu); }
   const s = $('heroState');
-  if (s) { s.textContent = bu ? 'در حال اتصال…' : (c ? (st.unhealthy ? 'متصل (ناپایدار)' : 'محافظت فعال') : 'قطع'); s.className = 'hero-state' + (bu ? ' busy' : (c ? ' on' : '')); }
-  T('orbitLabel', bu ? 'صبر کنید' : (c ? 'قطع' : 'اتصال'));
+  if (s) { s.textContent = L(bu ? 'در حال اتصال…' : (c ? (st.unhealthy ? 'متصل (ناپایدار)' : 'محافظت فعال') : 'قطع')); s.className = 'hero-state' + (bu ? ' busy' : (c ? (st.unhealthy ? ' warn' : ' on') : '')); }
+  // نشان‌دادن دلیل قطع/ناپایداری برای عیب‌یابی سریع
+  const hint = $('smartHint');
+  const smartOn = ((S.cfg && S.cfg.routingMode) || 'smart') === 'smart';
+  T('smartLabel', smartOn ? 'هوشمند' : 'سراسری');
+  const bs = $('btnSmart'); if (bs) { bs.classList.toggle('on', smartOn); bs.title = smartOn ? 'حالت هوشمند روشن — برای تغییر کلیک کن' : 'حالت سراسری روشن — برای تغییر کلیک کن'; }
+  if (hint) {
+    if (st.unhealthy) hint.textContent = L('تونل پاسخ نمی‌دهد — اگر ادامه داشت سرور دیگری انتخاب کن.');
+    else if (!c && st.reason) hint.textContent = L('آخرین خطا:') + ' ' + st.reason;
+    else if (!c && st.lastError) hint.textContent = L('آخرین خطا:') + ' ' + st.lastError;
+    else hint.textContent = L(smartOn ? 'حالت هوشمند: فقط سایت‌های تحریمی از تونل رد می‌شوند.' : 'حالت سراسری: همهٔ ترافیک از تونل رد می‌شود.');
+  }
+  T('orbitLabel', bu ? 'صبر کنید' : (c ? 'قطع اتصال' : 'اتصال'));
   const cfg = S.cfg || {};
   const sv = st.server || (cfg.servers || []).find(function (x) { return x.id === cfg.activeServerId; });
   T('heroServer', sv ? ((sv.country ? flag(sv.country) + ' ' : '') + (sv.name || sv.address)) : 'سروری انتخاب نشده');
-  const b = $('btnConnect'); if (b) b.innerHTML = ic('power') + (c ? ' قطع اتصال' : ' اتصال');
+  const b = $('btnConnect'); if (b) b.innerHTML = ic('power') + ' ' + E(L(c ? 'قطع اتصال' : 'اتصال'));
   const pw = $('btnPower'); if (pw) pw.disabled = bu;
   const ss = $('sideStatus');
-  if (ss) ss.innerHTML = '<span class="dot ' + (bu ? 'busy' : c ? 'on' : 'off') + '"></span><span>' + (bu ? 'اتصال…' : c ? 'متصل' : 'قطع') + '</span>';
+  if (ss) ss.innerHTML = '<span class="dot ' + (bu ? 'busy' : c ? 'on' : 'off') + '"></span><span>' + E(L(bu ? 'اتصال…' : c ? 'متصل' : 'قطع')) + '</span>';
   T('navServerCount', (cfg.servers || []).length);
   SH('navGameDot', !!(cfg.gameMode && cfg.gameMode.enabled));
   const nb = $('navSanCount'); if (nb) { nb.textContent = String(S.san.length); nb.hidden = !S.san.length; }
@@ -282,8 +293,8 @@ function renderConn() {
   if (sb) {
     sb.classList.toggle('on', c);
     sb.innerHTML = c
-      ? ic('shield', 'ic18') + '<span class="sb-text">ترافیک شما رمزنگاری و محافظت می‌شود — IP واقعی شما پنهان است.</span>'
-      : ic('unlock', 'ic18') + '<span class="sb-text">ترافیک شما رمزنگاری نشده است — برای محافظت، متصل شوید.</span>';
+      ? ic('shield', 'ic18') + '<span class="sb-text">' + E(L('ترافیک شما رمزنگاری و محافظت می‌شود — IP واقعی شما پنهان است.')) + '</span>'
+      : ic('unlock', 'ic18') + '<span class="sb-text">' + E(L('ترافیک شما رمزنگاری نشده است — برای محافظت، متصل شوید.')) + '</span>';
   }
   const tc = $('ipTunnelCard');
   if (tc) { tc.classList.toggle('live', c); tc.classList.toggle('locked', !c); }
@@ -293,6 +304,7 @@ function renderConn() {
   if (S.ut) clearInterval(S.ut);
   const tick = function () { T('heroUptime', S.st.connected && S.st.startedAt ? fdur(Date.now() - S.st.startedAt) : '—'); };
   tick(); S.ut = setInterval(tick, 1000);
+  sweepUI();
 }
 async function toggle() {
   if (S.busy) return;
@@ -348,6 +360,15 @@ function renderQuota() {
     srcEl.textContent = l.active ? src : '';
   }
   T('statQuota', t > 0 ? fb(Math.max(0, t - u)) : '∞');
+  // مصرف امروز این دستگاه از فایل محلی (همیشه در دسترس، حتی آفلاین)
+  try {
+    NG.usageToday().then(function (s) {
+      if (!s) return;
+      const tot = (Number(s.up) || 0) + (Number(s.down) || 0);
+      T('quotaToday', fb(tot));
+      T('statSession', fb(tot));
+    }).catch(function () {});
+  } catch (e) {}
   T('dashSrvCount', ((S.cfg && S.cfg.servers) || []).length);
   T('dashDays', l.daysLeft != null ? l.daysLeft : '∞');
   const gm = (S.cfg && S.cfg.gameMode) || {}, gi = gameInfo(gm.game);
@@ -366,7 +387,9 @@ function renderQuota() {
     ch.innerHTML = ic('key', 'ic14') + ' <span>' + E(lb) + '</span>';
     ch.className = 'chip ' + (!l.active ? 'warn' : (l.exhausted ? 'bad' : p >= 90 ? 'warn' : 'good'));
   }
+  sweepUI();
 }
+function sweepUI() { try { if (window.NGI18N && NGI18N.lang === 'en') NGI18N.sweep(document.body); } catch (e) {} }
 function renderSpeed(r) {
   T('spDelay', r.delay != null ? r.delay + ' ms' : '—');
   T('spDown', r.download != null ? r.download + ' Mbps' : '—');
@@ -457,6 +480,7 @@ function renderServers() {
   }
   box.innerHTML = rows.join('') + (errs ? '<div class="empty-mini">' + errs + ' ردیف ناقص بود.</div>' : '');
   box.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { srvAct(b.dataset.a, b.dataset.id); }); });
+  sweepUI();
 }
 function findSrv(id) { return ((S.cfg && S.cfg.servers) || []).find(function (x) { return String(x.id) === String(id); }); }
 async function srvAct(a, id) {
@@ -563,6 +587,7 @@ function renderSubs() {
       }
     });
   });
+  sweepUI();
 }
 function fmtSerial(raw) {
   let v = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -607,6 +632,7 @@ function renderDnsPage() {
     s.innerHTML = '<option value="">همه کارت‌های فعال</option>' + (l || []).map(function (a) { return '<option value="' + E(a.Name) + '"' + (a.Name === cur ? ' selected' : '') + '>' + E(a.Name) + '</option>'; }).join('');
   }).catch(function () {});
   renderDnsGroups();
+  sweepUI();
 }
 function dnsRow(p, r, rank, ranked) {
   const lat = r && r.latency, cl = lc(lat), best = ranked && rank === 1 && lat != null;
@@ -778,6 +804,7 @@ function renderRouting() {
   SV('secureDnsCustom', (c.secureDns && c.secureDns.custom) || '');
   SC('blockQuic', c.secureDns && c.secureDns.blockQuic);
   renderSanction();
+  sweepUI();
 }
 async function collectRouting() {
   const ln = function (i) { return V(i).split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
@@ -817,6 +844,7 @@ function renderGaming() {
     });
   }
   renderGameServers(); renderCustomGames();
+  sweepUI();
 }
 function renderGameServers() {
   const box = $('gameServerList'); if (!box) return;
@@ -934,6 +962,7 @@ function renderLic() {
     w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
   }
   renderPurchase(); renderQuota();
+  sweepUI();
 }
 function renderPurchase() {
   const r = S.remote || {};
@@ -947,6 +976,7 @@ function renderPurchase() {
   const pay = r.payment || {}, box = $('payBox');
   if (box) { const has = !!(pay.card || pay.holder); box.hidden = !has; if (has) { T('payCard', pay.card || '—'); T('payHolder', pay.holder || '—'); T('payNote', pay.note || 'پس از کارت‌به‌کارت، عکس رسید را در ربات ارسال کنید.'); } }
   renderPlans();
+  sweepUI();
 }
 function renderPlans() {
   const box = $('planGrid'); if (!box) return;
@@ -1010,6 +1040,7 @@ function renderLogs() {
   if (q) l = l.filter(function (x) { return String(x.message).toLowerCase().indexOf(q) >= 0; });
   if (!l.length) { box.innerHTML = '<div class="empty-mini">گزارشی نیست.</div>'; return; }
   box.innerHTML = l.slice(-400).reverse().map(function (x) { return '<div class="log ' + E(x.level) + '"><time>' + ftime(x.time) + '</time><p>' + E(x.message) + '</p></div>'; }).join('');
+  sweepUI();
 }
 
 /* ---------- settings ---------- */
@@ -1039,6 +1070,7 @@ function renderSettings() {
   SV('xrayPathView', c.corePath || '');
   renderReadonly(); renderKsApps(); coreInfo(); renderAdmin();
   NG.updateState().then(renderUpd).catch(function () {});
+  sweepUI();
 }
 function renderAdmin() {
   const badge = $('adminBadge'), card = $('adminCard'), note = $('adminNote'), ok = S.admin !== false;
@@ -1116,6 +1148,7 @@ function renderSupport() {
     if (!S.remote || !S.remote.remote) parts.push('اطلاعات از سایت دریافت نشد — دکمه «دریافت از سایت» را بزنید.');
     n.textContent = parts.join('\n') || 'برای پشتیبانی از یکی از راه‌های بالا استفاده کنید.';
   }
+  sweepUI();
 }
 function diagTxt(d) {
   if (!d) return '';
@@ -1138,6 +1171,7 @@ async function renderAbout() {
   const pt = $('aboutPortable'); if (pt) { pt.textContent = i && i.portable ? 'نسخه پرتابل' : 'نسخه نصبی'; pt.className = 'tag info'; }
   const en = $('aboutEncrypted'); if (en) { en.textContent = i && i.encrypted ? 'تنظیمات رمزنگاری‌شده' : 'رمزنگاری غیرفعال'; en.className = 'tag ' + (i && i.encrypted ? 'ok' : 'warn'); }
   const src = $('aboutSource'); if (src) { src.textContent = S.remote && S.remote.remote ? 'متصل به سایت' : 'حالت آفلاین'; src.className = 'tag ' + (S.remote && S.remote.remote ? 'ok' : 'warn'); }
+  sweepUI();
   const body = $('aboutBody');
   if (body) {
     const txt = String(ab.body || 'NetGozar یک کلاینت امن تحریم‌شکن بر پایه Xray است.');
@@ -1194,7 +1228,40 @@ function bindAll() {
     try { await NG.connectBest([]); setTimeout(function () { refreshIp(true); }, 1800); } catch (e) { toast(e.message, 'error'); }
     finally { S.busy = false; await poll(); }
   });
-  ck('btnSpeed', async function () { toast('تست سرعت…', 'info'); const r = await G(function () { return NG.speedTest(); }); if (r) renderSpeed(r); });
+  ck('btnSpeed', async function () {
+    const b = $('btnSpeed'); if (b) b.disabled = true;
+    toast('تست سرعت از داخل تونل…', 'info');
+    try {
+      const r = await NG.speedTest();
+      if (r && r.error) toast(r.error, 'error');
+      else if (r) renderSpeed(r);
+    } catch (e) { toast(e.message, 'error'); }
+    finally { if (b) b.disabled = false; }
+  });
+  ck('btnQuality', async function () {
+    const b = $('btnQuality'); if (b) b.disabled = true;
+    try {
+      const r = await NG.speedTest();
+      if (r && r.error) toast(r.error, 'error'); else if (r) renderSpeed(r);
+    } catch (e) { toast(e.message, 'error'); }
+    finally { if (b) b.disabled = false; }
+  });
+  ck('btnSmart', async function () {
+    const cur = ((S.cfg && S.cfg.routingMode) || 'smart') === 'smart' ? 'global' : 'smart';
+    await NG.saveConfig({ routingMode: cur });
+    S.cfg = await loadCfg();
+    renderConn();
+    const connected = S.st && S.st.connected;
+    toast(cur === 'smart' ? 'حالت هوشمند فعال شد' : 'حالت سراسری فعال شد', 'success');
+    if (connected && confirm('برای اعمال حالت جدید، اتصال یک بار قطع و وصل شود؟')) {
+      await G(function () { return NG.disconnect(); });
+      await poll();
+      await new Promise(function (r) { setTimeout(r, 800); });
+      const keep = S.st && S.st.server && S.st.server.id;
+      await G(function () { return NG.connectBest(keep ? [keep] : []); });
+      await poll();
+    }
+  });
   ck('btnIpRefresh', async function () { toast('تشخیص مجدد IP…', 'info'); await refreshIp(true); toast('بروزرسانی شد', 'success'); });
   ck('btnQuotaRefresh', function () { refreshLic(true); });
   ck('btnBuyTraffic', function () { go('license'); });
@@ -1519,6 +1586,15 @@ function bindAll() {
     if (st && st.unhealthy) toast('تونل ناپایدار است', 'warn');
   });
   NG.onStats(function (s) { T('statDown', fr(s.downRate)); T('statUp', fr(s.upRate)); T('statSession', fb((s.up || 0) + (s.down || 0))); spark((s.downRate || 0) + (s.upRate || 0)); });
+  // رویدادهای تری ویندوز — همان رفتار برنامه
+  if (NG.onTrayToggle) NG.onTrayToggle(async function () {
+    try { S.busy = true; renderConn(); if (S.st && S.st.connected) await NG.disconnect(); else { const s = (S.cfg && S.cfg.servers || []).find(function (x) { return x.id === S.cfg.activeServerId; }) || (S.cfg && S.cfg.servers || [])[0]; if (s) await NG.connect(s); else { go('servers'); toast('اول یک سرور انتخاب کن', 'warn'); } } }
+    finally { S.busy = false; await poll(); }
+  });
+  if (NG.onUiGoto) NG.onUiGoto(function (p) { if (p) go(p); });
+  if (NG.onSpeedResult) NG.onSpeedResult(function (r) { if (r && !r.error) renderSpeed(r); else if (r && r.error) toast(r.error, 'error'); });
+  if (NG.onStatsTotal) NG.onStatsTotal(function (t) { T('statSession', fb((t.up || 0) + (t.down || 0))); });
+  if (NG.onReconnectNeeded) NG.onReconnectNeeded(function () { toast('برای اعمال تغییر، یک بار قطع و وصل کن', 'warn'); });
   NG.onSpeedProgress(function (p) {
     if (p.type === 'start') { SH('speedAllWrap', true); bar($('speedAllBar'), 0); T('speedAllText', '0/' + p.total); }
     else if (p.type === 'progress') { bar($('speedAllBar'), p.index / p.total * 100); T('speedAllText', p.index + '/' + p.total + ' · ' + p.name); }

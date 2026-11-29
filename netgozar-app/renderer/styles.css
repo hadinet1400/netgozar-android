@@ -690,3 +690,18 @@ body.lang-en .card-head h3{letter-spacing:.1px}
 }
 /* آیکون‌ها بدون پرش چیدمان */
 svg.ic{contain:layout}
+
+/* ================= حالت هوشمند در باکس اتصال ================= */
+.btn-row .ghost-btn.on, .conn-btns .ghost-btn.on{
+  color:var(--acid);border-color:rgba(163,230,53,.42);background:rgba(163,230,53,.10);
+  box-shadow:0 0 0 1px rgba(163,230,53,.16) inset;
+}
+.smart-row{margin-top:9px;min-height:18px}
+.smart-hint{display:block;font-size:11.5px;color:var(--faint);line-height:1.6}
+.hero-state.warn{color:var(--amber)}
+/* دکمه‌های تازه در عرض کم */
+@media(max-width:760px){
+  .conn-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .conn-btns .primary-btn{grid-column:1 / -1}
+  .smart-hint{text-align:center}
+}

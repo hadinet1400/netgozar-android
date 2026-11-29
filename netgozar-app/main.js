@@ -961,6 +961,12 @@ function registerAll() {
     return r;
   });
   handle('xray:disconnect', () => callMod('xray', ['disconnect', 'stop', 'stopXray'], [M.logger && M.logger.send], { ok: true }));
+  handle('quality:test', async () => {
+    try {
+      if (M.xray && typeof M.xray.speedTestThroughTunnel === 'function') return await M.xray.speedTestThroughTunnel();
+    } catch (e) { return { error: e.message }; }
+    return { error: 'هسته در دسترس نیست' };
+  });
   handleVal('xray:status', () => callMod('xray', ['status', 'getStatus'], [], { connected: false }), { connected: false });
   handleVal('xray:stats', () => callMod('xray', ['getStats', 'stats'], [], {}), {});
 
@@ -971,29 +977,39 @@ function registerAll() {
     if (j && j.status === 'success') return { ip: j.query, country: j.country, country_code: j.countryCode, countryCode: j.countryCode, city: j.city, isp: j.isp || j.org || j.as };
     return null;
   }, null);
-  handleVal('speed:test', () => callMod('network', ['speedTest', 'test'], [], { delay: null, download: null, upload: null }), {});
-  handleVal('speed:server', async s => {
-    const mod = await callMod('network', ['speedServer', 'testServer'], [s], null);
-    if (mod && (mod.download != null || mod.delay != null)) return mod;
-    return { delay: await multiPing(s), download: null, upload: null };
-  }, {});
-  handleVal('speed:all', async ids => {
-    const mod = await callMod('network', ['speedAll', 'testAll'], [ids], null);
-    if (mod) return mod;
-    const list = (cfg().servers || []).filter(s => !ids || !ids.length || ids.indexOf(s.id) >= 0);
-    emit('speed:progress', { type: 'start', total: list.length });
-    const out = [];
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      emit('speed:progress', { type: 'progress', index: i, total: list.length, name: s.name || s.address });
-      const r = { delay: await multiPing(s), download: null, upload: null };
-      out.push(r);
-      emit('speed:progress', { type: 'result', id: s.id, result: r });
+  handle('speed:test', async () => {
+    // تست واقعی از داخل تونل (نه پینگ ساده)
+    try {
+      if (M.xray && typeof M.xray.speedTestThroughTunnel === 'function') {
+        const r = await M.xray.speedTestThroughTunnel();
+        emit('speed:result', r);
+        return r;
+      }
+    } catch (e) {
+      emit('speed:result', { error: e.message, delay: null, download: null, upload: null });
+      return { error: e.message, delay: null, download: null, upload: null };
     }
-    emit('speed:progress', { type: 'done', total: list.length });
-    return out;
-  }, []);
-  handle('speed:cancelAll', () => callMod('network', ['cancelSpeedAll', 'cancelAll'], [], true));
+    return { error: 'هسته در دسترس نیست', delay: null, download: null, upload: null };
+  });
+  handle('speed:server', async s => {
+    try {
+      if (M.xray && typeof M.xray.speedTestServer === 'function') return await M.xray.speedTestServer(s, { upload: false, bytes: 3000000 });
+    } catch (e) {}
+    return { delay: await multiPing(s), download: null, upload: null };
+  });
+  handle('speed:all', async ids => {
+    try {
+      if (M.xray && typeof M.xray.speedTestAll === 'function') {
+        await M.xray.speedTestAll(Array.isArray(ids) ? ids : [], (ch, d) => emit(ch, d));
+        return { ok: true };
+      }
+    } catch (e) {
+      emit('speed:progress', { type: 'done', cancelled: false, error: e.message });
+      return { ok: false, error: e.message };
+    }
+    return { ok: false, error: 'هسته در دسترس نیست' };
+  });
+  handle('speed:cancelAll', () => { try { if (M.xray && M.xray.cancelSpeedAll) M.xray.cancelSpeedAll(); } catch (e) {} return true; });
   handleVal('stats:get', () => callMod('telemetry', ['stats', 'getStats'], [], {}), {});
   handleVal('stats:usage', () => uSummary(1), {});
 
@@ -1201,7 +1217,7 @@ function wireEvents() {
       if (typeof M.logger.on === 'function') M.logger.on('log', l => emit('app:log', l));
     }
     if (M.xray && typeof M.xray.on === 'function') {
-      M.xray.on('status', s => { refreshTray(s); emit('connection:changed', s); });
+      M.xray.on('status', s => { refreshTray(s); emit('connection:changed', s); pushTrayStats(s); });
       M.xray.on('stats', s => emit('xray:stats', s));
     }
     if (M.update && typeof M.update.on === 'function') M.update.on('state', s => emit('update:state', s));
@@ -1325,21 +1341,132 @@ function buildTray() {
     tray.on('click', () => { if (win && win.isVisible() && win.isFocused()) win.hide(); else showWindow(); });
   } catch (e) {}
 }
+function fmtBytes(b) {
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
+
+/** آخرین وضعیت شناخته‌شده برای منوی تری */
+let trayState = { connected: false, server: null, unhealthy: false, up: 0, down: 0 };
+
+function trayStatusLine() {
+  const st = trayState;
+  if (st.connecting) return 'در حال اتصال…';
+  if (!st.connected) return 'قطع — برای اتصال کلیک کن';
+  const name = st.server && (st.server.name || st.server.address) ? String(st.server.name || st.server.address).slice(0, 40) : 'سرور';
+  return (st.unhealthy ? 'متصل (ناپایدار) · ' : 'متصل · ') + name;
+}
+
+/** منوی تری: وضعیت زنده، اتصال/قطع، سریع‌ترین، تست سرعت، حالت هوشمند، مصرف و گزینه‌های بیشتر */
 function refreshTray(st) {
   if (!tray) return;
-  st = st || {};
-  const on = !!st.connected;
-  const name = st.server && st.server.name ? String(st.server.name).slice(0, 40) : '—';
+  if (st && typeof st === 'object') {
+    trayState.connected = !!st.connected;
+    trayState.server = st.server || trayState.server;
+    trayState.unhealthy = !!st.unhealthy;
+    trayState.connecting = !!st.connecting;
+    if (st.up != null) trayState.up = Number(st.up) || 0;
+    if (st.down != null) trayState.down = Number(st.down) || 0;
+  } else {
+    try {
+      const s = M.xray && M.xray.getStatus ? M.xray.getStatus() : null;
+      if (s) {
+        trayState.connected = !!s.connected;
+        trayState.server = s.server || null;
+        trayState.unhealthy = !!s.unhealthy;
+        trayState.connecting = !!s.connecting;
+        trayState.up = s.up || 0;
+        trayState.down = s.down || 0;
+      }
+    } catch (e) {}
+  }
+  const on = trayState.connected;
+  const smart = (cfg().routingMode || 'smart') === 'smart';
+  const usage = uSummary(1);
+  const items = [
+    { label: trayStatusLine(), enabled: false },
+    { type: 'separator' },
+    on ? { label: 'قطع اتصال', click: () => trayDisconnect() }
+       : { label: 'اتصال', click: () => trayConnect() },
+    { label: 'اتصال به سریع‌ترین سرور', enabled: !on, click: () => trayBest() },
+    { label: 'تست سرعت', enabled: on, click: () => traySpeed() },
+    { type: 'separator' },
+    { label: 'حالت هوشمند', type: 'checkbox', checked: smart, click: () => trayToggleRouting() },
+    { label: 'Kill Switch', type: 'checkbox', checked: !!cfg().killSwitch, click: () => trayToggleKillSwitch() },
+    { label: 'پروکسی سیستم', type: 'checkbox', checked: cfg().systemProxy !== false, click: () => trayToggleSysProxy() },
+    { type: 'separator' },
+    { label: 'مصرف امروز: ' + (usage ? fmtBytes((usage.up || 0) + (usage.down || 0)) : '—'), enabled: false },
+    { label: 'نمایش برنامه', click: showWindow },
+    { label: 'بررسی بروزرسانی', click: () => trayUpdateCheck() },
+    { type: 'separator' },
+    { label: 'خروج', click: reallyQuit }
+  ];
   try {
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: on ? 'متصل · ' + name : 'قطع است', enabled: false },
-      { type: 'separator' },
-      { label: 'نمایش برنامه', click: showWindow },
-      { label: 'خروج', click: reallyQuit }
-    ]));
-    tray.setToolTip('NetGozar — ' + (on ? 'متصل' : 'قطع'));
+    tray.setContextMenu(Menu.buildFromTemplate(items));
+    tray.setToolTip('NetGozar — ' + trayStatusLine() + (on ? '\n↑ ' + fmtBytes(trayState.up) + '  ↓ ' + fmtBytes(trayState.down) : ''));
   } catch (e) {}
 }
+/* ================= فرمان‌های تری (با رندرر همگام) ================= */
+async function trayConnectToggle() { emit('tray:toggle'); }
+async function trayConnect() {
+  try {
+    const c = cfg();
+    const s = (c.servers || []).find(x => x.id === c.activeServerId) || (c.servers || [])[0];
+    if (!s) { showWindow(); emit('ui:goto', 'servers'); return; }
+    await M.xray.startXray(s, (ch, d) => emit(ch, d));
+    refreshTray();
+  } catch (e) { log('error', 'اتصال از تری: ' + e.message); refreshTray(); }
+}
+async function trayDisconnect() {
+  try { await M.xray.stopXray((ch, d) => emit(ch, d)); refreshTray(); } catch (e) {}
+}
+async function trayBest() {
+  try { await M.xray.connectBest([], (ch, d) => emit(ch, d)); refreshTray(); } catch (e) { log('warn', 'سریع‌ترین: ' + e.message); }
+}
+async function traySpeed() {
+  try {
+    const r = await M.xray.speedTestThroughTunnel();
+    emit('speed:result', r);
+    log('success', 'تست سرعت از تری: ' + (r.download != null ? r.download + ' Mbps' : 'ناموفق'));
+    if (win && !win.isDestroyed()) { showWindow(); emit('ui:goto', 'home'); }
+  } catch (e) { log('warn', 'تست سرعت از تری: ' + e.message); }
+}
+function trayToggleRouting() {
+  const c = cfg();
+  const next = (c.routingMode === 'smart') ? 'global' : 'smart';
+  saveCfg({ routingMode: next });
+  emit('config:changed', cfg());
+  if (M.xray && M.xray.isConnected && M.xray.isConnected()) {
+    emit('ui:reconnectNeeded');
+    log('info', 'حالت مسیریابی: ' + (next === 'smart' ? 'هوشمند' : 'سراسری') + ' — برای اعمال دوباره وصل شو');
+  }
+  refreshTray();
+}
+function trayToggleKillSwitch() {
+  const c = cfg();
+  saveCfg({ killSwitch: !c.killSwitch });
+  emit('config:changed', cfg());
+  refreshTray();
+}
+function trayToggleSysProxy() {
+  const c = cfg();
+  saveCfg({ systemProxy: c.systemProxy === false });
+  emit('config:changed', cfg());
+  if (M.firewall && M.firewall.systemProxy) M.firewall.systemProxy(cfg().systemProxy !== false, cfg().httpPort).catch(() => {});
+  refreshTray();
+}
+function trayUpdateCheck() {
+  if (M.update && M.update.checkUpdate) M.update.checkUpdate((ch, d) => { emit(ch, d); refreshTray(); }, false);
+}
+
+function pushTrayStats(s) {
+  // به رندرر هم بفرست تا حلقه و آمار همیشه یکسان با تری باشد
+  if (s && (s.up != null || s.down != null)) emit('stats:total', { up: s.up || 0, down: s.down || 0 });
+}
+
 function bindShortcuts() {
   try { globalShortcut.unregisterAll(); } catch (e) {}
   const c = cfg(), hk = c.hotkeys || {};
@@ -1389,6 +1516,8 @@ app.whenReady().then(() => {
   log('info', 'هندلرها: ' + registered.size);
   createWindow();
   buildTray();
+  setInterval(() => { try { refreshTray(); } catch (e) {} }, 5000);
+  setInterval(() => { try { refreshTray(); } catch (e) {} }, 30000);
   bindShortcuts();
   startStats();
   listAdapters(true).catch(() => {});
