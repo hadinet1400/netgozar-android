@@ -886,6 +886,8 @@ try {
         case 'delete-plan': ngQ('DELETE FROM ng_plans WHERE id=?', array(ngInt(ngBody()['id'] ?? 0))); ngCacheFlush(); ngJson(array('success'=>true));
         case 'pending-orders': {
             if(!ngTable('ng_orders')) ngJson(array());
+            require_once __DIR__.'/../services/ReceiptService.php';
+            ReceiptService::schema();   // ستون‌های receipt_path و receipt_note در صورت نبود ساخته می‌شوند
             $rows = ngDb()->query("SELECT o.*,u.serial_key,u.username,u.bale_user_id FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.status='pending' ORDER BY o.created_at ASC LIMIT 300")->fetchAll();
             require_once __DIR__.'/../services/OrderService.php';
             foreach ($rows as &$r) {
