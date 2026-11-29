@@ -37,28 +37,40 @@ body.lite .fx{display:none}
 body.lite *{animation:none!important;transition:none!important;backdrop-filter:none!important}
 body.lite .card,body.lite .kpi,body.lite .pc{box-shadow:none}
 @media(prefers-reduced-motion:reduce){.fx{animation:none}*{animation-duration:.01ms!important}}
-#nga{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:18px;overflow-y:auto;background:radial-gradient(900px 520px at 50% -12%,rgba(34,211,238,.14),transparent 62%),linear-gradient(170deg,#071120,#04080f)}
+#nga{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));overflow-y:auto;background:radial-gradient(900px 520px at 50% -12%,rgba(34,211,238,.14),transparent 62%),linear-gradient(170deg,#071120,#04080f)}
 #nga[hidden]{display:none!important}
-.nga-card{width:min(430px,100%);background:linear-gradient(165deg,#102338,#081422);border:1px solid var(--ln2);border-radius:22px;padding:28px 22px;box-shadow:var(--s3);position:relative;overflow:hidden}
+.nga-card{width:min(420px,100%);background:linear-gradient(165deg,#102338,#081422);border:1px solid var(--ln2);border-radius:22px;padding:30px 24px 20px;box-shadow:var(--s3);position:relative;overflow:hidden;animation:ngaIn .34s var(--ez)}
+@keyframes ngaIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
 .nga-card::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--te),var(--cy),var(--vi),transparent)}
-.nga-logo{width:64px;height:64px;margin:0 auto 13px;border-radius:20px;display:grid;place-items:center;font-size:23px;font-weight:900;color:#041820;background:linear-gradient(140deg,var(--te),var(--cy) 55%,var(--bl))}
-.nga-card h1{text-align:center;font-size:19px;font-weight:900}
-.nga-sub{text-align:center;color:var(--mu);font-size:12px;margin:5px 0 17px}
-.nga-f{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}
-.nga-f>span{font-size:11px;font-weight:700;color:var(--mu)}
-.nga-f input{width:100%;padding:12px;border-radius:11px;font-size:15px;background:rgba(4,8,15,.62);border:1px solid var(--ln2);color:var(--tx);outline:none;min-height:46px;direction:ltr;text-align:left}
-.nga-f input:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
-.nga-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:13px;border-radius:12px;font-size:13.5px;font-weight:800;border:1px solid var(--ln2);background:rgba(120,180,225,.06);color:var(--tx);cursor:pointer;min-height:46px}
-.nga-btn.p{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy) 58%,var(--bl));border-color:transparent}
-.nga-row{display:flex;gap:8px;margin-top:11px}.nga-row .nga-btn{font-size:11.5px;padding:9px;min-height:38px}
-.nga-err{color:var(--dg);font-size:12.5px;text-align:center;margin-top:10px;min-height:18px;font-weight:700}
-.nga-con{margin-top:12px;padding:11px;border-radius:11px;background:rgba(2,5,10,.85);border:1px solid var(--ln);font-family:Consolas,monospace;font-size:11px;line-height:1.75;max-height:170px;overflow:auto;direction:ltr;text-align:left;color:var(--mu)}
-.nga-l.ok{color:var(--ok)}.nga-l.er{color:var(--dg)}.nga-l.wn{color:var(--wn)}.nga-l.in{color:var(--cy)}
+.nga-logo{width:62px;height:62px;margin:0 auto 12px;border-radius:19px;display:grid;place-items:center;font-size:22px;font-weight:900;color:#041820;background:linear-gradient(140deg,var(--te),var(--cy) 55%,var(--bl));box-shadow:0 10px 30px rgba(34,211,238,.22)}
+.nga-card h1{text-align:center;font-size:19px;font-weight:900;letter-spacing:-.2px}
+.nga-sub{text-align:center;color:var(--mu);font-size:12px;margin:5px 0 18px}
+.nga-f{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.nga-f>span{font-size:11.5px;font-weight:700;color:var(--mu)}
+.nga-in{position:relative;display:flex;align-items:center}
+.nga-in .nga-ico{position:absolute;inset-inline-start:13px;width:17px;height:17px;color:var(--fa);pointer-events:none}
+.nga-in input{width:100%;padding:12px 42px;border-radius:12px;font-size:15px;background:rgba(4,8,15,.62);border:1px solid var(--ln2);color:var(--tx);outline:none;min-height:48px;direction:ltr;text-align:left;transition:border-color .15s,box-shadow .15s}
+.nga-in input:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+.nga-eye{position:absolute;inset-inline-end:6px;width:36px;height:36px;border:0;background:transparent;color:var(--mu);cursor:pointer;display:grid;place-items:center;border-radius:9px;transition:color .15s,background .15s}
+.nga-eye:hover{color:var(--cy);background:rgba(34,211,238,.08)}
+.nga-eye.on{color:var(--cy)}
+.nga-rem{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu);margin:2px 0 14px;cursor:pointer;user-select:none}
+.nga-rem input{width:16px;height:16px;accent-color:var(--cy);cursor:pointer}
+.nga-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:13px;border-radius:12px;font-size:14px;font-weight:800;border:1px solid var(--ln2);background:rgba(120,180,225,.06);color:var(--tx);cursor:pointer;min-height:48px;transition:transform .12s,opacity .15s}
+.nga-btn:active{transform:scale(.99)}
+.nga-btn.p{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy) 58%,var(--bl));border-color:transparent;box-shadow:0 8px 24px rgba(34,211,238,.2)}
+.nga-btn:disabled{opacity:.72;cursor:wait}
+.nga-err{color:var(--dg);font-size:12.5px;text-align:center;margin-top:11px;min-height:18px;font-weight:700;line-height:1.7}
+.nga-err[hidden]{display:none}
 .nga-spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(4,24,32,.35);border-top-color:#041820;animation:ngas .7s linear infinite;display:inline-block}
 @keyframes ngas{to{transform:rotate(360deg)}}
-.nga-warn{padding:10px 12px;border-radius:11px;background:rgba(255,176,32,.11);border:1px solid rgba(255,176,32,.36);color:var(--wn);font-size:11.5px;font-weight:700;margin-bottom:12px;text-align:center}
-.nga-hint{margin-top:11px;font-size:10px;color:var(--fa);text-align:center;font-family:Consolas,monospace;word-break:break-all}
+.nga-warn{padding:10px 12px;border-radius:11px;background:rgba(255,176,32,.11);border:1px solid rgba(255,176,32,.36);color:var(--wn);font-size:11.5px;font-weight:700;margin-bottom:13px;text-align:center;line-height:1.8}
+.nga-foot{margin-top:16px;padding-top:13px;border-top:1px solid var(--ln);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--fa)}
+.nga-foot a{color:var(--cy);text-decoration:none;font-weight:700}
+.nga-foot a:hover{text-decoration:underline}
 body.nga-lock{overflow:hidden!important}
+@media(max-width:420px){#nga{padding:12px}.nga-card{padding:24px 18px 16px;border-radius:18px}.nga-logo{width:54px;height:54px;font-size:19px}.nga-card h1{font-size:17px}}
+@media(max-height:560px){#nga{place-items:start center;padding-top:14px}.nga-logo{display:none}}
 .shell{position:relative;z-index:2;display:flex;height:100vh;height:100dvh;overflow:hidden;width:100%}
 .scrim{position:fixed;inset:0;z-index:58;background:rgba(2,6,12,.74);opacity:0;pointer-events:none;transition:opacity var(--md)}
 body.nav .scrim{opacity:1;pointer-events:auto}
@@ -434,19 +446,28 @@ td .bar{flex:1 1 100%}
 <div id="nga">
   <div class="nga-card">
     <div class="nga-logo">NG</div>
-    <h1 id="ngaTitle">مرکز کنترل NetGozar</h1>
-    <div class="nga-sub" id="ngaSub">ورود مدیریت</div>
+    <h1 id="ngaTitle">ورود به پنل مدیریت</h1>
+    <div class="nga-sub" id="ngaSub">NetGozar Control Center</div>
     <div class="nga-warn" id="ngaWarn" hidden></div>
-    <label class="nga-f"><span>نام کاربری</span><input id="ngaU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="admin"></label>
-    <label class="nga-f"><span>رمز عبور</span><input id="ngaP" type="password" autocomplete="current-password" placeholder="••••••••"></label>
+    <label class="nga-f" for="ngaU"><span>نام کاربری</span>
+      <div class="nga-in">
+        <svg class="ic nga-ico"><use href="#i-users"/></svg>
+        <input id="ngaU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" placeholder="admin">
+      </div>
+    </label>
+    <label class="nga-f" for="ngaP"><span>رمز عبور</span>
+      <div class="nga-in">
+        <svg class="ic nga-ico"><use href="#i-key"/></svg>
+        <input id="ngaP" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••">
+        <button class="nga-eye" id="ngaEye" type="button" aria-label="نمایش رمز"><svg class="ic"><use href="#i-eye"/></svg></button>
+      </div>
+    </label>
+    <label class="nga-rem"><input type="checkbox" id="ngaRem" checked><span>مرا به خاطر بسپار</span></label>
     <button class="nga-btn p" id="ngaGo" type="button">ورود</button>
-    <div class="nga-err" id="ngaErr"></div>
-    <div class="nga-row"><button class="nga-btn" id="ngaTok" type="button">ورود با توکن</button><button class="nga-btn" id="ngaDiag" type="button">عیب‌یابی</button></div>
-    <div class="nga-con" id="ngaCon"></div>
-    <div class="nga-hint" id="ngaPath"></div>
+    <div class="nga-err" id="ngaErr" hidden></div>
+    <div class="nga-foot"><a href="../reset.php" target="_blank" rel="noopener">فراموشی رمز؟</a><span>اتصال امن</span></div>
   </div>
 </div>
-
 <div class="shell" id="shell" hidden>
   <div class="scrim" id="scrim" data-act="nav-close"></div>
   <aside class="side" id="side">
@@ -512,10 +533,10 @@ var listeners={},st={token:"",name:"",ready:false,expired:false,busy:false};
 function rc(n){var m=document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"));return m?decodeURIComponent(m[1]):""}
 function wc(n,v,d){try{document.cookie=n+"="+encodeURIComponent(v)+"; path=/; max-age="+(d*86400)+"; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"")}catch(e){}}
 function load(){st.token=localStorage.getItem(LS)||sessionStorage.getItem(LS)||rc("ng_token")||"";st.name=localStorage.getItem(LN)||"admin"}
-function save(t,n){st.token=t;st.name=n||st.name||"admin";try{localStorage.setItem(LS,t);localStorage.setItem(LN,st.name)}catch(e){}try{sessionStorage.setItem(LS,t)}catch(e){}wc("ng_token",t,7)}
+function save(t,n,remember){st.token=t;st.name=n||st.name||"admin";try{if(remember===false){localStorage.removeItem(LS);sessionStorage.setItem(LS,t);sessionStorage.setItem(LN,st.name)}else{localStorage.setItem(LS,t);localStorage.setItem(LN,st.name)}}catch(e){}wc("ng_token",t,7)}
 function emit(ev,d){(listeners[ev]||[]).forEach(function(f){try{f(d)}catch(e){console.error(e)}})}
 function on(ev,f){(listeners[ev]=listeners[ev]||[]).push(f)}
-function log(m,k){var c=document.getElementById("ngaCon");if(!c)return;var d=document.createElement("div");d.className="nga-l "+(k||"in");d.textContent="["+new Date().toLocaleTimeString("en-GB")+"] "+m;c.appendChild(d);c.scrollTop=c.scrollHeight;while(c.children.length>80)c.removeChild(c.firstChild)}
+function log(m,k){try{if(k==="er"||k==="wn")console.warn("[auth]",m);else console.log("[auth]",m)}catch(e){}}
 function req(action,opt){
   opt=opt||{};var file=opt.file||"admin.php",method=opt.method||(opt.body?"POST":"GET"),body=opt.body?JSON.parse(JSON.stringify(opt.body)):null;
   var u=ROUTES+file+"?action="+encodeURIComponent(action);
@@ -539,20 +560,47 @@ function xhr(action,file,body,onProgress){
     var b=body||{};if(st.token)b.token=st.token;x.send(JSON.stringify(b));
   });
 }
-function show(mode){var root=document.getElementById("nga");root.hidden=false;document.body.classList.add("nga-lock");var T=document.getElementById("ngaTitle"),S=document.getElementById("ngaSub"),W=document.getElementById("ngaWarn");if(mode==="expired"){T.textContent="نشست منقضی شد";S.textContent="دوباره وارد شوید — داده‌ها حفظ می‌شود";W.hidden=false;W.textContent="سرور توکن را نپذیرفت."}else{T.textContent="مرکز کنترل NetGozar";S.textContent="ورود مدیریت";W.hidden=true}setTimeout(function(){var u=document.getElementById("ngaU"),p=document.getElementById("ngaP");(u.value?p:u).focus()},60)}
-function hide(){document.getElementById("nga").hidden=true;document.body.classList.remove("nga-lock");document.getElementById("ngaErr").textContent="";document.getElementById("ngaP").value=""}
+function setErr(m){var e=document.getElementById("ngaErr");if(!e)return;e.textContent=m||"";e.hidden=!(m&&m.length)}
+function show(mode){var root=document.getElementById("nga");if(!root)return;root.hidden=false;document.body.classList.add("nga-lock");var T=document.getElementById("ngaTitle"),S=document.getElementById("ngaSub"),W=document.getElementById("ngaWarn");if(mode==="expired"){T.textContent="نشست شما منقضی شد";S.textContent="برای ادامه دوباره وارد شوید";W.hidden=false;W.textContent="نشست قبلی معتبر نبود یا منقضی شده است."}else{T.textContent="ورود به پنل مدیریت";S.textContent="NetGozar Control Center";W.hidden=true}setErr("");setTimeout(function(){var u=document.getElementById("ngaU"),p=document.getElementById("ngaP");if(u&&u.value){if(p)p.focus()}else if(u){u.focus()}},80)}
+function hide(){var r=document.getElementById("nga");if(r)r.hidden=true;document.body.classList.remove("nga-lock");setErr("");var p=document.getElementById("ngaP");if(p)p.value=""}
 function expired(m){if(st.expired)return;st.expired=true;log("401 — "+m,"er");emit("authfail",m);show("expired")}
-function doLogin(){var u=(document.getElementById("ngaU").value||"").trim(),p=document.getElementById("ngaP").value||"";if(!u||!p){document.getElementById("ngaErr").textContent="نام کاربری و رمز لازم است";return}if(st.busy)return;st.busy=true;var b=document.getElementById("ngaGo");b.disabled=true;b.innerHTML='<span class="nga-spin"></span> در حال ورود…';document.getElementById("ngaErr").textContent="";log("login → "+u,"in");
-  fetch(ROUTES+"admin.php?action=login",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",credentials:"same-origin",body:JSON.stringify({username:u,password:p})}).then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){throw new Error("پاسخ JSON نیست")}if(!r.ok||d.error||!d.token)throw new Error(d.error||"توکن دریافت نشد");return d})}).then(function(d){save(d.token,(d.admin&&d.admin.username)||u);st.expired=false;st.ready=true;log("توکن ذخیره شد","ok");hide();emit("ready",{name:st.name});req("whoami",{method:"GET"}).catch(function(){})}).catch(function(e){document.getElementById("ngaErr").textContent=e.message;log("خطا: "+e.message,"er")}).then(function(){st.busy=false;b.disabled=false;b.textContent="ورود"})}
-function tokenLogin(){var t=prompt("توکن کامل را پیست کنید:");if(!t)return;t=t.trim();save(t,st.name);st.expired=false;st.ready=true;hide();emit("ready",{name:st.name});req("whoami",{method:"GET"}).catch(function(){})}
-function diagnose(){log("auth-probe…","in");var u=ROUTES+"admin.php?action=auth-probe&_ts="+Date.now();fetch(u,{cache:"no-store",credentials:"same-origin",headers:st.token?{"X-NG-Token":st.token}:{}}).then(function(r){return r.text()}).then(function(t){try{var d=JSON.parse(t);log("php="+d.php+" channel="+d.channel+" valid="+d.tokenValid+" secret="+d.secretSource,d.tokenValid?"ok":"wn")}catch(e){log("خام: "+t.slice(0,160),"er")}}).catch(function(e){log("probe: "+e.message,"er")})}
-function boot(){load();document.getElementById("ngaPath").textContent=location.origin+"/api/routes/";log("لایهٔ ورود آماده","in");
-  document.getElementById("ngaGo").addEventListener("click",doLogin);
-  document.getElementById("ngaP").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin()});
-  document.getElementById("ngaU").addEventListener("keydown",function(e){if(e.key==="Enter")document.getElementById("ngaP").focus()});
-  document.getElementById("ngaTok").addEventListener("click",tokenLogin);
-  document.getElementById("ngaDiag").addEventListener("click",diagnose);
-  if(st.token){st.ready=true;hide();emit("ready",{name:st.name,cached:true});req("whoami",{method:"GET"}).then(function(r){if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}}).catch(function(e){log("whoami: "+e.message,"wn")})}else show("login")}
+function doLogin(){
+  var uEl=document.getElementById("ngaU"),pEl=document.getElementById("ngaP");
+  var u=(uEl&&uEl.value||"").trim(),p=(pEl&&pEl.value)||"";
+  if(!u||!p){setErr("نام کاربری و رمز عبور را وارد کنید.");return}
+  if(st.busy)return;st.busy=true;
+  var b=document.getElementById("ngaGo");
+  if(b){b.disabled=true;b.innerHTML='<span class="nga-spin"></span> در حال ورود…'}
+  setErr("");
+  var rem=document.getElementById("ngaRem");
+  fetch(ROUTES+"admin.php?action=login&_ts="+Date.now(),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},cache:"no-store",credentials:"same-origin",body:JSON.stringify({username:u,password:p})})
+  .then(function(r){return r.text().then(function(t){
+    var d=null;try{d=JSON.parse(t)}catch(e){}
+    if(!d)throw new Error("پاسخ سرور نامعتبر بود (HTTP "+r.status+") — احتمالاً خطای PHP در admin.php");
+    if(!r.ok||d.error)throw new Error(d.error||("ورود ناموفق (HTTP "+r.status+")"));
+    if(!d.token)throw new Error("سرور توکن برنگرداند");
+    return d;
+  })})
+  .then(function(d){
+    save(d.token,(d.admin&&d.admin.username)||u,!(rem&&!rem.checked));
+    st.expired=false;st.ready=true;
+    log("ورود موفق","ok");hide();emit("ready",{name:st.name});
+    req("whoami",{method:"GET"}).then(function(r){if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}}).catch(function(){});
+  })
+  .catch(function(e){setErr(e.message);log("خطا: "+e.message,"er")})
+  .then(function(){st.busy=false;if(b){b.disabled=false;b.textContent="ورود"}});
+}
+function boot(){
+  load();
+  var go=document.getElementById("ngaGo"),uEl=document.getElementById("ngaU"),pEl=document.getElementById("ngaP"),eye=document.getElementById("ngaEye");
+  if(uEl&&st.name&&st.name!=="admin")uEl.value=st.name;
+  if(go)go.addEventListener("click",doLogin);
+  if(pEl)pEl.addEventListener("keydown",function(e){if(e.key==="Enter")doLogin()});
+  if(uEl)uEl.addEventListener("keydown",function(e){if(e.key==="Enter"&&pEl)pEl.focus()});
+  if(eye&&pEl)eye.addEventListener("click",function(){var vis=pEl.type==="password";pEl.type=vis?"text":"password";eye.classList.toggle("on",vis);try{pEl.focus()}catch(e){}});
+  if(st.token){st.ready=true;hide();emit("ready",{name:st.name,cached:true});req("whoami",{method:"GET"}).then(function(r){if(r&&r.admin&&r.admin.username){st.name=r.admin.username;try{localStorage.setItem(LN,st.name)}catch(e){}emit("name",st.name)}}).catch(function(e){log("whoami: "+e.message,"wn");try{localStorage.removeItem(LS);sessionStorage.removeItem(LS)}catch(x){}})}
+  else show("login");
+}
 function logout(){st.token="";st.ready=false;st.expired=false;try{localStorage.removeItem(LS);sessionStorage.removeItem(LS)}catch(e){}wc("ng_token","",-1);emit("logout");show("login")}
 window.NGAuth={boot:boot,on:on,req:req,xhr:xhr,logout:logout,log:log,routes:ROUTES,get token(){return st.token},get name(){return st.name},get ready(){return st.ready}};
 })();

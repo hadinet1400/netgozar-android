@@ -376,8 +376,9 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
       <p class="note">تا وقتی اتصال دیتابیس برقرار نشود، بازنشانی ممکن نیست.</p>
     <?php elseif (!$canReset && $diag['adminCount'] > 0): ?>
       <p class="note">
-        برای فعال‌شدن این فرم، یک فایل خالی با نام <code>RESET.flag</code> کنار همین فایل بساز
-        و صفحه را رفرش کن. پس از موفقیت، فایل خودکار حذف می‌شود.
+        برای فعال‌شدن این فرم، یک فایل خالی با نام <code>RESET.flag</code> در همین پوشه بساز
+        و صفحه را رفرش کن. مسیر دقیق: <code style="display:block;margin-top:6px"><?= h(__DIR__) ?>/RESET.flag</code>
+        پس از موفقیت، فایل خودکار حذف می‌شود.
       </p>
     <?php else: ?>
       <form method="post" autocomplete="off">
