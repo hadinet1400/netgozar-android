@@ -52,9 +52,9 @@ function ngHasColumn($table, $col) {
     $k = $table . '.' . $col;
     if (isset($cache[$k])) return $cache[$k];
     try {
-        $s = getDb()->prepare('SHOW COLUMNS FROM `' . $table . '` LIKE ?');
-        $s->execute(array($col));
-        return $cache[$k] = (bool)$s->fetch();
+        $s = getDb()->prepare('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?');
+        $s->execute(array($table, $col));
+        return $cache[$k] = ((int)$s->fetchColumn() > 0);
     } catch (Throwable $e) { return $cache[$k] = false; }
 }
 
