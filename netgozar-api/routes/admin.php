@@ -888,7 +888,7 @@ try {
             if(!ngTable('ng_orders')) ngJson(array());
             require_once __DIR__.'/../services/ReceiptService.php';
             ReceiptService::schema();   // ستون‌های receipt_path و receipt_note در صورت نبود ساخته می‌شوند
-            $rows = ngDb()->query("SELECT o.*,u.serial_key,u.username,u.bale_user_id FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.status='pending' ORDER BY o.created_at ASC LIMIT 300")->fetchAll();
+            $rows = ngDb()->query("SELECT o.*,u.serial_key,u.username,u.bale_user_id,u.phone AS user_phone FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.status='pending' ORDER BY o.created_at ASC LIMIT 300")->fetchAll();
             require_once __DIR__.'/../services/OrderService.php';
             foreach ($rows as &$r) {
                 $r['receipt_file_id'] = OrderService::receiptFileId($r['receipt_image'] ?? '');
@@ -896,7 +896,15 @@ try {
                 $r['has_local'] = ReceiptService::localFile($r) !== '' ? 1 : 0;
                 $r['has_receipt'] = ($r['receipt_file_id'] !== '' || $r['has_local']) ? 1 : 0;
                 $r['source'] = $r['has_local'] ? 'site' : ($r['receipt_file_id'] !== '' ? 'bot' : '');
-                unset($r['receipt_image'], $r['receipt_path']);
+                // کد پیگیری: اگر روی سفارش نیست، از شناسه بازسازی می‌شود
+                if (trim((string)($r['site_code'] ?? '')) === '') {
+                    $r['site_code'] = strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$r['id']), 0, 8));
+                }
+                // موبایل: ستون سفارش، وگرنه موبایل ثبت‌شدهٔ کاربر
+                $ph = trim((string)($r['phone'] ?? ''));
+                if ($ph === '') $ph = trim((string)($r['user_phone'] ?? ''));
+                $r['phone'] = $ph;
+                unset($r['receipt_image'], $r['receipt_path'], $r['user_phone']);
             }
             unset($r);
             ngJson($rows);
@@ -959,6 +967,27 @@ try {
             ngLog(null,'receipt_uploaded','#'.$id);
             ngCacheFlush();
             ngJson(array('success'=>true,'file'=>$name));
+        }
+        case 'backfill-codes': {
+            ngEnsureSchema();
+            require_once __DIR__.'/../services/ReceiptService.php';
+            try {
+                ngDb()->exec("ALTER TABLE ng_orders ADD COLUMN `site_code` VARCHAR(16) NULL");
+            } catch (Throwable $e) {}
+            try {
+                $rows = ngDb()->query("SELECT id FROM ng_orders WHERE site_code IS NULL OR site_code=''")->fetchAll();
+                $n = 0;
+                $up = ngDb()->prepare('UPDATE ng_orders SET site_code = ? WHERE id = ?');
+                foreach ($rows as $r) {
+                    $code = strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$r['id']), 0, 8));
+                    $up->execute(array($code, (int)$r['id']));
+                    $n++;
+                }
+                ngLog(null, 'site_codes_backfilled', 'count=' . $n);
+                ngJson(array('success' => true, 'updated' => $n));
+            } catch (Throwable $e) {
+                ngJson(array('error' => $e->getMessage()), 400);
+            }
         }
         case 'request-receipt': {
             $i=ngBody(); $id=ngInt($i['id'] ?? 0);

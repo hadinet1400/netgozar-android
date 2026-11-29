@@ -355,6 +355,17 @@ body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
   .gs-out code{font-size:15px;letter-spacing:1.4px;flex:1 1 100%}
   .gs-out .btn{flex:1 1 auto}
 }
+/* ============ PHONE INPUT ============ */
+.gs-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:0 0 auto}
+.gs-form input{flex:1 1 150px;min-height:44px;padding:10px 13px;border-radius:11px;border:1px solid var(--ln2);background:rgba(4,8,15,.6);color:var(--tx);font-family:Consolas,monospace;font-size:15px;outline:none;transition:border-color var(--fast);text-align:center}
+.gs-form input:focus{border-color:var(--a2);box-shadow:0 0 0 3px var(--a2s)}
+.gs-form .btn{flex:0 0 auto;min-height:44px}
+#buyPhone{font-size:16px;letter-spacing:1px;text-align:center}
+@media(max-width:720px){
+  .gs-form{flex:1 1 100%}
+  .gs-form input{flex:1 1 100%;min-height:46px}
+  .gs-form .btn{flex:1 1 100%;min-height:46px}
+}
 /* ============ BUY DRAWER (compact) ============ */
 .bsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
 .bsum>div{padding:11px 12px;border-radius:14px;background:rgba(4,8,15,.55);border:1px solid var(--ln);text-align:center}
@@ -660,7 +671,10 @@ section{padding:44px 0}
             <span>بدون ربات، بدون ثبت‌نام — سریال رایگان همان لحظه ساخته می‌شود.</span>
           </div>
         </div>
-        <button class="btn p" type="button" id="gsBtn">دریافت سریال رایگان</button>
+        <div class="gs-form">
+          <input id="gsPhone" type="tel" dir="ltr" inputmode="tel" placeholder="۰۹۱۲۳۴۵۶۷۸۹" autocomplete="tel" aria-label="شماره موبایل">
+          <button class="btn p" type="button" id="gsBtn">دریافت سریال رایگان</button>
+        </div>
         <div class="gs-out" id="gsOut" hidden></div>
       </div>
 
@@ -696,7 +710,7 @@ section{padding:44px 0}
           <div><b>پیگیری سفارش</b><span>کد پیگیری‌ای که بعد از ثبت گرفتی را وارد کن.</span></div>
         </div>
         <div class="track-b">
-          <input id="trackInput" placeholder="مثلاً A1B2C3D4" dir="ltr" autocomplete="off">
+          <input id="trackInput" placeholder="کد پیگیری یا شماره موبایل" dir="ltr" autocomplete="off">
           <button class="btn" type="button" id="trackBtn">بررسی وضعیت</button>
         </div>
         <div id="trackOut"></div>
@@ -995,8 +1009,16 @@ function apiCall(action,opt){
   if(opt.body){o.method="POST";o.headers["Content-Type"]="application/json";o.body=JSON.stringify(opt.body)}
   return fetch(u,o).then(function(r){return r.text().then(function(t){
     var d=null;try{d=JSON.parse(t)}catch(e){}
-    if(!d)throw new Error("پاسخ سرور نامعتبر بود ("+r.status+")");
-    if(!r.ok||d.error||d.ok===false)throw new Error(d.error||("خطای "+r.status));
+    if(!d){var e1=new Error("پاسخ سرور نامعتبر بود ("+r.status+")");e1.status=r.status;throw e1}
+    if(!r.ok||d.error||d.ok===false){
+      var err=new Error(d.error||("خطای "+r.status));
+      err.status=r.status;
+      // اطلاعات پاسخ (مثل سریال موجود یا کد خطا) را همراه خطا نگه دار
+      err.payload=d;
+      if(d.code)err.code=d.code;
+      if(d.serial)err.serial=d.serial;
+      throw err;
+    }
     return d;
   })});
 }
@@ -1090,7 +1112,10 @@ function paintBuy(){
       '<input id="buySerial" dir="ltr" placeholder="NG-XXXX-XXXX-XXXX" autocomplete="off" value="'+E(serial)+'">'+
       '<button class="btn sm" type="button" id="buyNewSerial">سریال ندارم</button>'+
     '</div>'+
-    '<div class="hint" id="serialHint">اگر سریال نداری، «سریال ندارم» را بزن تا رایگان ساخته شود.</div>';
+    '<div class="hint" id="serialHint">اگر سریال نداری، شماره موبایل را بزن و «سریال ندارم» را انتخاب کن.</div>'+
+    '<div class="srow" style="margin-top:8px">'+
+      '<input id="buyPhone" type="tel" dir="ltr" inputmode="tel" placeholder="۰۹۱۲۳۴۵۶۷۸۹" autocomplete="tel" value="'+E(savedPhone())+'">'+
+    '</div>';
 
   var payBox = buyStepHead(2,"پرداخت")+
     '<div class="cardrow"><span>شماره کارت</span><code id="buyCard">'+E(S.pay.card||"—")+'</code>'+
@@ -1117,6 +1142,14 @@ function paintBuy(){
   });
 }
 
+function savedPhone(){try{return localStorage.getItem("ng_phone")||""}catch(e){return ""}}
+function normPhone(v){
+  var map={"۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"};
+  var p=String(v||"").replace(/[۰-۹]/g,function(d){return map[d]||""}).replace(/\D/g,"");
+  if(p.length===10&&p.charAt(0)==="9")p="0"+p;
+  if(p.length===12&&p.indexOf("989")===0)p="0"+p.slice(2);
+  return /^09\d{9}$/.test(p)?p:"";
+}
 function hideBuyMsg(){var m=$("buyMsg");if(m){m.style.display="none";m.textContent=""}}
 function buyMsg(m,cls){var e=$("buyMsg");if(!e)return;e.style.display="block";e.className="note "+cls;e.textContent=m}
 
@@ -1152,7 +1185,12 @@ function submitBuy(){
   var btn=$("buySubmit");if(btn){btn.disabled=true;btn.textContent="در حال ثبت…"}
   hideBuyMsg();
 
-  var body={serial:serial};
+  var pEl=$("buyPhone");
+  var phone=normPhone(pEl&&pEl.value);
+  if(!phone){buyMsg("شماره موبایل را درست وارد کنید (مثل ۰۹۱۲۳۴۵۶۷۸۹).","wn");return}
+  try{localStorage.setItem("ng_phone",phone)}catch(e){}
+
+  var body={serial:serial,phone:phone};
   if(BUY.mode==="plan")body.plan_id=BUY.planId;else body.gb=BUY.gb;
 
   apiCall("order",{body:body}).then(function(r){
@@ -1164,7 +1202,7 @@ function submitBuy(){
       rd.readAsDataURL(file);
     }).then(function(dataUrl){
       if(!dataUrl)throw new Error("خواندن عکس ناموفق بود");
-      return apiCall("receipt",{body:{code:r.code,order_id:r.order_id,data:dataUrl}}).then(function(){return r});
+      return apiCall("receipt",{body:{code:r.code,order_id:r.order_id,phone:phone,data:dataUrl}}).then(function(){return r});
     });
   }).then(function(r){
     BUY.result=r;
@@ -1204,12 +1242,17 @@ function paintBuyDone(r){
 /* ---------- پیگیری سفارش ---------- */
 function trackOrder(){
   var inp=$("trackInput"),out=$("trackOut");
-  var code=(inp&&inp.value||"").trim().toUpperCase().replace(/^#/,"");
-  if(!code){toast("کد پیگیری را وارد کن","wn");return}
+  var raw=(inp&&inp.value||"").trim().replace(/^#/,"");
+  if(!raw){toast("کد پیگیری یا شماره موبایل را وارد کن","wn");return}
+  var code=raw.toUpperCase(), qs="";
+  if(/^09\d{9}$/.test(raw.replace(/\D/g,""))) { qs="phone="+encodeURIComponent(raw.replace(/\D/g,"")); }
+  else if(/^[A-Z0-9]{6,16}$/.test(code)) { qs="code="+encodeURIComponent(code); }
+  else { toast("کد پیگیری (۸ کاراکتر) یا شماره موبایل را درست وارد کن","wn");return }
+  if(qs.indexOf("code=")===0){
+    try{var oid=localStorage.getItem("ng_last_order")||"";if(oid)qs+="&order_id="+encodeURIComponent(oid)}catch(e){}
+  }
   out.innerHTML='<div class="note">در حال بررسی…</div>';
-  var oid="";
-  try{oid=localStorage.getItem("ng_last_order")||""}catch(e){}
-  fetch(apiRoot()+"site.php?action=order-status&code="+encodeURIComponent(code)+(oid?"&order_id="+encodeURIComponent(oid):"")+"&_ts="+Date.now(),{cache:"no-store"})
+  fetch(apiRoot()+"site.php?action=order-status&"+qs+"&_ts="+Date.now(),{cache:"no-store"})
   .then(function(r){return r.json()}).then(function(d){
     if(!d||!d.ok||!d.order){out.innerHTML='<div class="note dg">'+(E((d&&d.error)||"سفارش پیدا نشد"))+'</div>';return}
     var o=d.order,cls=o.status==="approved"?"ok":(o.status==="pending"?"wn":"dg");
@@ -1327,8 +1370,10 @@ $("sanQ").addEventListener("input",function(){S.sq=this.value.trim().toLowerCase
   if(ti0&&!ti0.value){try{var lc=localStorage.getItem("ng_last_code");if(lc)ti0.value=lc}catch(e){}}
   var gs=$("gsBtn");
   if(gs)gs.addEventListener("click",function(){
+    var ph=normPhone($("gsPhone")&&$("gsPhone").value);
+    if(!ph){toast("شماره موبایل را درست وارد کنید","wn");var gi=$("gsPhone");if(gi)gi.focus();return}
     gs.disabled=true;var old=gs.textContent;gs.textContent="در حال ساخت…";
-    apiCall("serial",{body:{}}).then(function(r){
+    apiCall("serial",{body:{phone:ph}}).then(function(r){
       var out=$("gsOut");
       if(out){
         out.hidden=false;
@@ -1338,8 +1383,17 @@ $("sanQ").addEventListener("input",function(){S.sq=this.value.trim().toLowerCase
       }
       try{localStorage.setItem("ng_serial",r.serial)}catch(e){}
       toast("سریال ساخته شد","ok");
-    }).catch(function(e){toast(e.message||"ساخت سریال ناموفق بود","dg")})
-      .then(function(){gs.disabled=false;gs.textContent=old});
+    }).catch(function(e){
+      var m=e.message||"ساخت سریال ناموفق بود";
+      var out=$("gsOut");
+      if(out){
+        out.hidden=false;
+        out.innerHTML='<div style="flex:1;font-size:12px;color:var(--wn)">'+E(m)+'</div>'+
+          (e.serial?'<button class="btn sm" type="button" data-buyserial="'+E(e.serial)+'">'+I("cart","ic16")+' خرید حجم</button>':'');
+      }
+      if(e.serial){try{localStorage.setItem("ng_serial",e.serial)}catch(x){}}
+      toast(m,"wn");
+    }).then(function(){gs.disabled=false;gs.textContent=old});
   });
 })();
 $("liteBtn").addEventListener("click",function(){
