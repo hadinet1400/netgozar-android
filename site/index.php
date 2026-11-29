@@ -839,7 +839,6 @@ var DEFAULT={
   {q:"اگر وصل نشد چه کنم؟",a:"از بخش «عیب‌یابی» داخل برنامه استفاده کنید؛ مشکلات هسته، DNS، پورت و تونل را خودکار شناسایی و رفع می‌کند. در غیر این صورت گزارش را برای پشتیبانی بفرستید."}],
  support:{sub:"هر ساعت از شبانه‌روز، از طریق ربات بله پاسخ می‌دهیم.",items:[
   {icon:"chat",accent:"cyan",label:"ربات بله",value:"@netgozar_bot",href:"https://ble.ir/netgozar_bot"},
-  {icon:"chat",accent:"cyan",label:"بله",value:"پشتیبانی",href:"https://ble.ir/netgozar_bot"},
   {icon:"mail",accent:"violet",label:"ایمیل",value:"support@netgozar.top",href:"mailto:support@netgozar.top"},
   {icon:"clock",accent:"acid",label:"ساعات پاسخ",value:"۹ صبح تا ۱۲ شب",href:""}]},
  final:{title:"همین حالا شروع کنید",sub:"دانلود رایگان، سریال هدیه از ربات، و اتصال با یک کلیک."},
@@ -847,7 +846,7 @@ var DEFAULT={
   columns:[{title:"محصول",links:[{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"تعرفه‌ها",href:"#pricing"},{label:"تغییرات نسخه",href:"#download"}]},
    {title:"راهنما",links:[{label:"شروع سریع",href:"#how"},{label:"پرسش‌های متداول",href:"#faq"},{label:"مسیریابی هوشمند",href:"#sanction"}]},
    {title:"ارتباط",links:[{label:"پشتیبانی",href:"#support"},{label:"ربات بله",href:"https://ble.ir/netgozar_bot"},{label:"پنل مدیریت",href:"/api/panel/index.html"}]}],
-  social:[{icon:"chat",label:"بله",href:"https://ble.ir/netgozar_bot"},{icon:"send",label:"تلگرام",href:""},{icon:"mail",label:"ایمیل",href:"mailto:support@netgozar.top"},{icon:"globe",label:"وب‌سایت",href:"https://netgozar.top"}],
+  social:[{icon:"chat",label:"بله",href:"https://ble.ir/netgozar_bot"},{icon:"mail",label:"ایمیل",href:"mailto:support@netgozar.top"},{icon:"globe",label:"وب‌سایت",href:"https://netgozar.top"}],
   badges:["بدون لاگ","پرداخت امن","ساخت ایران"],copy:"© NetGozar — تمام حقوق محفوظ است."}
 };
 var PACKS=[{id:"all",n:"همه",s:[]},{id:"ai",n:"هوش مصنوعی",s:["openai.com","chatgpt.com","anthropic.com","claude.ai","gemini.google.com","copilot.microsoft.com","perplexity.ai","huggingface.co","midjourney.com","deepseek.com","x.ai","mistral.ai"]},{id:"dev",n:"توسعه‌دهنده",s:["docker.io","docker.com","gcr.io","ghcr.io","npmjs.com","pypi.org","gitlab.com","bitbucket.org","jetbrains.com","azure.com","aws.amazon.com","tensorflow.org","pytorch.org","stackoverflow.com"]},{id:"media",n:"رسانه",s:["youtube.com","youtu.be","googlevideo.com","netflix.com","spotify.com","soundcloud.com","twitch.tv","vimeo.com","bbc.com","cnn.com","medium.com"]},{id:"social",n:"اجتماعی",s:["instagram.com","facebook.com","twitter.com","x.com","tiktok.com","linkedin.com","reddit.com","discord.com","telegram.org","whatsapp.com","pinterest.com"]},{id:"game",n:"بازی",s:["steampowered.com","steamcommunity.com","epicgames.com","riotgames.com","ea.com","ubisoft.com","battle.net","blizzard.com","activision.com","nvidia.com","xbox.com","playstation.com"]}];
@@ -939,10 +938,16 @@ function render(){
   paintPlans();paintSan();
   $("faqList").innerHTML=(c.faq||[]).map(function(f){return "<details><summary>"+E(f.q)+'</summary><div class="a">'+E(f.a)+"</div></details>"}).join("");
   $("supSub").textContent=(c.support&&c.support.sub)||"";
-  $("supGrid").innerHTML=((c.support&&c.support.items)||[]).map(function(s){var col=ACC[s.accent]||"#22d3ee",st="--sc:"+col+";--scs:"+rgba(col,.14)+";--scb:"+rgba(col,.3);var inner='<span class="si">'+I(s.icon,"ic24")+"</span><b>"+E(s.label)+"</b><span>"+E(s.value||"—")+"</span>";return s.href?'<a href="'+E(s.href)+'" target="_blank" rel="noopener" style="'+st+'">'+inner+"</a>":'<div style="'+st+'">'+inner+"</div>"}).join("");
+  var supItems=((c.support&&c.support.items)||[]).slice();
+  if(window.NG_SUPPORT_CHAT&&!supItems.some(function(x){return /چت مستقیم|آیدی بله/.test(x.label||"")})){
+    if(window.NG_SUPPORT_CHAT_LINK)supItems.unshift({icon:"chat",accent:"cyan",label:"چت مستقیم با پشتیبانی",value:String(window.NG_SUPPORT_CHAT).replace(/^@/,""),href:window.NG_SUPPORT_CHAT_LINK});
+    else supItems.unshift({icon:"chat",accent:"cyan",label:"آیدی بله پشتیبانی",value:String(window.NG_SUPPORT_CHAT),href:""});
+  }
+  $("supGrid").innerHTML=supItems.map(function(s){var col=ACC[s.accent]||"#22d3ee",st="--sc:"+col+";--scs:"+rgba(col,.14)+";--scb:"+rgba(col,.3);var inner='<span class="si">'+I(s.icon,"ic24")+"</span><b>"+E(s.label)+"</b><span>"+E(s.value||"—")+"</span>";return s.href?'<a href="'+E(s.href)+'" target="_blank" rel="noopener" style="'+st+'">'+inner+"</a>":'<div style="'+st+'">'+inner+"</div>"}).join("");
   $("finTitle").textContent=(c.final&&c.final.title)||"";
   $("finSub").textContent=(c.final&&c.final.sub)||"";
-  var bot=((c.support&&c.support.items)||[]).filter(function(x){return x.href&&/ble\.ir/.test(x.href)})[0];
+  var allSup=(c.support&&c.support.items)||[];
+  var bot=allSup.filter(function(x){return x.href&&/ble\.ir/.test(x.href)&&/ربات/.test(x.label||"")})[0]||allSup.filter(function(x){return x.href&&/ble\.ir/.test(x.href)})[0];
   if(bot){$("finBot").setAttribute("href",bot.href);$("finBot").setAttribute("target","_blank");$("finBot").setAttribute("rel","noopener")}
   $("fAbout").textContent=(c.footer&&c.footer.about)||"";
   $("fSocial").innerHTML=((c.footer&&c.footer.social)||[]).filter(function(s){return s.href}).map(function(s){return '<a href="'+E(s.href)+'" target="_blank" rel="noopener" title="'+E(s.label)+'" aria-label="'+E(s.label)+'">'+I(s.icon)+"</a>"}).join("");
@@ -1345,6 +1350,7 @@ function spy(){
   visibleSections().forEach(function(i){var e=$(i);if(e)S.spy.observe(e)});
 }
 function apply(cfg,extra){
+  if(extra&&(extra.supportChat||extra.supportChatLink)){window.NG_SUPPORT_CHAT_LINK=extra.supportChatLink||"";window.NG_SUPPORT_CHAT=extra.supportChat||""}
   S.cfg=deep(DEFAULT,cfg||{});
   // داده‌های قدیمی «تلگرام» بدون لینک را به بله تبدیل می‌کند تا سایت و ربات یکسان باشند
   (function(){

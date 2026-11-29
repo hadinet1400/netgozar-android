@@ -328,7 +328,7 @@ function ngAllowed(): array {
         'bot_welcome_note','bot_support_text','bot_support_hours','bot_support_note','bot_help_text',
         'bot_btn_serial','bot_btn_status','bot_btn_shop','bot_btn_orders','bot_btn_download',
         'bot_btn_support','bot_btn_help','bot_show_download','bot_show_support','bot_orders_limit',
-        'bot_receipt_prompt','bot_buy_note','bot_custom_buttons');
+        'bot_receipt_prompt','bot_buy_note','bot_custom_buttons','support_chat');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';
@@ -407,7 +407,7 @@ function ngOptimize(): array {
     }
 
     $defs = array('bot_username'=>'netgozar_bot','bot_token'=>'','site_url'=>'https://netgozar.top',
-        'support_telegram'=>'','support_email'=>'','admin_bale_ids'=>'','app_version'=>'1.4.0',
+        'support_telegram'=>'','support_chat'=>'','support_email'=>'','admin_bale_ids'=>'','app_version'=>'1.4.0',
         'app_download_url'=>'','app_release_notes'=>'','free_serial_days'=>'30','default_traffic_gb'=>'1',
         'enforce_quota'=>'1','usage_report_interval'=>'120','maintenance_mode'=>'0','card_number'=>'',
         'card_holder'=>'','price_per_gb'=>'50000','min_custom_gb'=>'1','auto_approve_under'=>'0',
@@ -1014,6 +1014,16 @@ try {
         case 'bot-get-webhook': ngBotProxy('getWebhookInfo','GET');
         case 'bot-get-me': ngBotProxy('getMe','GET');
         case 'bot-send-message': ngBotProxy('sendMessage','POST');
+        case 'bot-preview': {
+            require_once __DIR__ . '/../services/BaleBotService.php';
+            try {
+                $bot = new BaleBotService();
+                ngJson($bot->preview());
+            } catch (Throwable $e) {
+                ngJson(array('ok' => false, 'error' => 'پیش‌نمایش ناموفق: ' . $e->getMessage()), 500);
+            }
+            break;
+        }
 
         case 'logs': {
             if(!ngTable('ng_logs')) ngJson(array('logs'=>array(),'total'=>0));
