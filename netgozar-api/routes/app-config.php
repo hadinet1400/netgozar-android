@@ -115,9 +115,15 @@ function acSupportCanon($landing){
     }
     $chat=acChatRaw();
     $link=acChatLink($chat);
+    // آیتم‌هایی که کارت «چت مستقیم» را تکرار می‌کنند حذف شوند
+    $out=array_values(array_filter($out,function($it){ return mb_strpos($it['label'],'چت مستقیم')===false && mb_strpos($it['label'],'آیدی بله')===false; }));
     if($chat!==''&&$link!=='') array_unshift($out,array('icon'=>'chat','accent'=>'cyan','label'=>'چت مستقیم با پشتیبانی','value'=>ltrim($chat,'@'),'href'=>$link));
     elseif(acChatIsNumeric($chat)) array_unshift($out,array('icon'=>'chat','accent'=>'cyan','label'=>'آیدی بله پشتیبانی','value'=>$chat,'href'=>''));
-    if($hours==='') $out[]=array('icon'=>'clock','accent'=>'acid','label'=>'ساعات پاسخ','value'=>'۹ صبح تا ۱۲ شب','href'=>'');
+    if($hours===''){
+        $hasHours=false;
+        foreach($out as $it) if(mb_strpos($it['label'],'ساعت')!==false) $hasHours=true;
+        if(!$hasHours) $out[]=array('icon'=>'clock','accent'=>'acid','label'=>'ساعات پاسخ','value'=>'۹ صبح تا ۱۲ شب','href'=>'');
+    }
     if($sub==='') $sub='هر ساعت از شبانه‌روز، از طریق بله پاسخ می‌دهیم.';
     if(mb_strpos($sub,'تلگرام')!==false) $sub=trim(preg_replace('/\s*(یا|و)?\s*تلگرام/iu','',$sub));
     return array('sub'=>$sub,'items'=>$out,'hours'=>$hours,'chat'=>$chat,'chatLink'=>$link,'chatNumeric'=>acChatIsNumeric($chat));

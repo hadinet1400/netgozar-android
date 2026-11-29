@@ -1014,6 +1014,39 @@ try {
         case 'bot-get-webhook': ngBotProxy('getWebhookInfo','GET');
         case 'bot-get-me': ngBotProxy('getMe','GET');
         case 'bot-send-message': ngBotProxy('sendMessage','POST');
+        case 'hash-url': {
+            // هش SHA-256 فایل نصبی را از لینک https حساب می‌کند (بدون ذخیرهٔ فایل روی دیسک)
+            $in = ngBody();
+            $url = trim((string)(isset($in['url']) ? $in['url'] : ''));
+            if (!preg_match('#^https://#i', $url)) ngJson(array('error' => 'فقط لینک https مجاز است.'), 400);
+            if (!function_exists('curl_init')) ngJson(array('error' => 'cURL روی هاست فعال نیست.'), 500);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, array(
+                CURLOPT_RETURNTRANSFER => false,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 3,
+                CURLOPT_TIMEOUT => 180,
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_USERAGENT => 'NetGozar-Hash/1.0',
+                CURLOPT_WRITEFUNCTION => function ($c, $data) { return strlen($data); }
+            ));
+            $ctx = hash_init('sha256');
+            $size = 0;
+            curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($c, $data) use ($ctx, &$size) {
+                hash_update($ctx, $data); $size += strlen($data); return strlen($data);
+            });
+            $ok = curl_exec($ch);
+            $err = curl_error($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($ok === false) ngJson(array('error' => 'دانلود فایل ناموفق: ' . $err), 502);
+            if ($code !== 200) ngJson(array('error' => 'سرور فایل پاسخ ' . $code . ' داد.'), 502);
+            if ($size < 1024) ngJson(array('error' => 'فایل خیلی کوچک است — لینک را بررسی کن.'), 400);
+            ngJson(array('success' => true, 'sha256' => hash_final($ctx), 'size' => $size));
+        }
+
         case 'bot-preview': {
             require_once __DIR__ . '/../services/BaleBotService.php';
             try {
