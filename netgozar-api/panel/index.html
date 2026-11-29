@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hOhFVsu0HlH8BWDJ0P9MTmIMtD+69ijZe+YFhanVUQI=' 'sha256-82yurn/VZ6tgS8BGYF7ZBimRfLqOxyGNJk+Zm8gQSTA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hOhFVsu0HlH8BWDJ0P9MTmIMtD+69ijZe+YFhanVUQI=' 'sha256-UHaT0L11xZcHOZqd+ZnXMT8WIht7EiXHfCwz6KEP7Sc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1033,7 +1033,9 @@ function showReceipt(id){
   .catch(function(e){
     var body=q("#dBody");if(!body)return;
     body.innerHTML='<div class="note dg" style="margin-bottom:10px">'+E(e.message)+'</div>'
+      +'<div class="note" style="margin-bottom:10px">اگر عکس روی سرور ذخیره نشده، می‌توانی از کاربر بخواهی دوباره بفرستد.</div>'
       +'<div class="brow"><button class="btn sm" data-act="ord-receipt" data-id="'+E(id)+'" type="button">'+I("refresh")+' تلاش دوباره</button>'
+      +'<button class="btn sm" data-act="ord-req" data-id="'+E(id)+'" type="button">'+I("send")+' درخواست رسید مجدد</button>'
       +'<button class="btn p sm" data-act="ord-ok" data-id="'+E(id)+'" type="button">'+I("check")+' تأیید بدون رسید</button></div>';
   });
 }
@@ -1214,6 +1216,7 @@ var ACT={
  "pl-del":function(el){var p=pfind(el.getAttribute("data-id"));if(!p)return;confirmDlg({title:"حذف پلن",text:p.name,danger:true,ok:"حذف"}).then(function(o){if(!o)return;var snap=JSON.parse(JSON.stringify(p)),i=PLANS.indexOf(p);PLANS.splice(i,1);W.shop.paint();paintPresets();req("delete-plan",{body:{id:p.id}}).then(function(){toast("حذف شد","ok",{label:"بازگردانی",fn:function(){createPlan(snap)}})}).catch(function(e){PLANS.splice(i,0,snap);W.shop.paint();toast(e.message,"dg")})})},
  "pl-sync":function(){var arr=PLANS.filter(function(p){return p.enabled}).map(function(p){return{id:p.id,name:p.name,traffic_gb:p.traffic_gb,days:p.days,price_toman:p.price_toman,badge:p.badge,features:p.features}});req("save-settings",{body:{app_plans_override:JSON.stringify(arr)}}).then(function(r){setApply(r.values||{});toast("به اپ و سایت ارسال شد","ok")}).catch(function(e){toast(e.message,"dg")})},
  "pl-export":function(){dl("plans.json",{count:PLANS.length,plans:PLANS})},
+ "ord-req":function(el){var id=parseInt(el.getAttribute("data-id"));req("request-receipt",{body:{id:id}}).then(function(){toast("درخواست برای کاربر ارسال شد","ok")}).catch(function(e){toast(e.message,"dg")})},
  "ord-receipt":function(el){showReceipt(el.getAttribute("data-id"))},
  "ord-ok":function(el){var id=parseInt(el.getAttribute("data-id"));confirmDlg({title:"تأیید",text:"حجم اضافه می‌شود.",ok:"تأیید"}).then(function(o){if(!o)return;req("approve-order",{body:{id:id}}).then(function(){toast("تأیید شد","ok");W.shop.load()}).catch(function(e){toast(e.message,"dg")})})},
  "ord-no":function(el){var r=prompt("دلیل رد:","رسید نامعتبر");if(r===null)return;req("reject-order",{body:{id:parseInt(el.getAttribute("data-id")),reason:r}}).then(function(){W.shop.load()}).catch(function(e){toast(e.message,"dg")})},

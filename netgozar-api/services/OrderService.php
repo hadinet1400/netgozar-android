@@ -27,9 +27,9 @@ class OrderService
         if ($receipt === '') return '';
         $id = explode(' | ', $receipt, 2)[0];
         $id = trim($id);
-        if ($id === '' || strlen($id) > 300) return '';
-        // شناسهٔ فایل نباید فاصله یا جداکننده داشته باشد
-        return preg_match('/^\S{8,300}$/', $id) ? $id : '';
+        // شناسهٔ فایل بله می‌تواند بلند باشد؛ فقط فاصله داشتن غیرعادی است
+        if ($id === '' || strlen($id) > 2000) return '';
+        return preg_match('/^\S{8,2000}$/', $id) ? $id : '';
     }
 
     public static function approve(int $orderId, ?string $note = null): array
