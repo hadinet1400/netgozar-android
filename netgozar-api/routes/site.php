@@ -248,6 +248,126 @@ function siteOrderStatus()
     ));
 }
 
+/* ==================== صدور سریال بدون ربات ==================== */
+/**
+ * کاربر بدون ربات می‌تواند سریال بگیرد. اگر سرور پنل‌دار تنظیم شده باشد،
+ * تست رایگان واقعی هم صادر می‌شود (همان TrialService ربات).
+ * محدودیت: هر IP چند سریال در بازهٔ مشخص، تا کسی سریال انبوه نسازد.
+ */
+function siteSerial()
+{
+    ngRateLimit('site-serial:' . ngClientIp(), 3, 3600);
+    $in = siteBody();
+    $name = trim((string)($in['name'] ?? ''));
+    if ($name !== '' && (mb_strlen($name) > 60 || preg_match('/[\r\n\t]/', $name))) {
+        siteOut(array('ok' => false, 'error' => 'نام واردشده معتبر نیست.'), 400);
+    }
+
+    require_once __DIR__ . '/../services/SerialService.php';
+    require_once __DIR__ . '/../services/TrialService.php';
+
+    $gb   = TrialService::trialGb();
+    $days = TrialService::trialDays();
+
+    $db = getDb();
+    $key = SerialService::generate('trial', $days, $gb);
+    if ($name !== '') {
+        try { $db->prepare('UPDATE ng_users SET username = ? WHERE serial_key = ?')->execute(array($name, $key)); } catch (Throwable $e) {}
+    }
+
+    // تست واقعی روی پنل، اگر سرور پنل‌دار وجود داشته باشد
+    $trial = array('ok' => false, 'status' => 'skipped');
+    try {
+        $st = $db->prepare('SELECT * FROM ng_users WHERE serial_key = ?');
+        $st->execute(array($key));
+        $u = $st->fetch();
+        if ($u && TrialService::autoTrial()) $trial = TrialService::issueTrial($u);
+    } catch (Throwable $e) {
+        $trial = array('ok' => false, 'status' => 'error', 'message' => $e->getMessage());
+    }
+
+    logAction(null, 'serial_created_site', 'key=' . substr($key, 0, 7) . '…');
+
+    siteOut(array(
+        'ok'     => true,
+        'serial' => $key,
+        'gb'     => $gb,
+        'days'   => $days,
+        'trial'  => (string)($trial['status'] ?? 'skipped'),
+        'message'=> 'سریال شما ساخته شد. همین حالا می‌توانید حجم بخرید یا برنامه را دانلود کنید.',
+    ));
+}
+
+/* ==================== آپلود رسید از سایت ==================== */
+/**
+ * POST {code, data(base64)} → رسید روی سرور ذخیره و سفارش آمادهٔ بررسی می‌شود.
+ */
+function siteReceipt()
+{
+    ngRateLimit('site-receipt:' . ngClientIp(), 12, 600);
+
+    $in = siteBody();
+    $code = strtoupper(trim((string)($in['code'] ?? '')));
+    $data = (string)($in['data'] ?? '');
+
+    if ($code === '' || !preg_match('/^[A-Z0-9]{6,16}$/', $code)) {
+        siteOut(array('ok' => false, 'error' => 'کد پیگیری معتبر نیست.'), 400);
+    }
+    if ($data === '') siteOut(array('ok' => false, 'error' => 'عکسی انتخاب نشده است.'), 400);
+
+    siteEnsureSchema();
+    $db = getDb();
+    if (!ReceiptColumnExists($db, 'site_code')) {
+        siteOut(array('ok' => false, 'error' => 'سامانهٔ سفارش سایت آماده نیست؛ با پشتیبانی تماس بگیرید.'), 503);
+    }
+
+    $st = $db->prepare('SELECT * FROM ng_orders WHERE site_code = ? LIMIT 1');
+    $st->execute(array($code));
+    $order = $st->fetch();
+    if (!$order) siteOut(array('ok' => false, 'error' => 'سفارشی با این کد پیدا نشد.'), 404);
+    if ($order['status'] !== 'pending') {
+        siteOut(array('ok' => false, 'error' => 'این سفارش قبلاً بررسی شده است.'), 400);
+    }
+
+    // رمزگشایی و بررسی تصویر
+    if (strpos($data, 'base64,') !== false) $data = substr($data, strpos($data, 'base64,') + 7);
+    $bin = base64_decode($data, true);
+    if ($bin === false || strlen($bin) < 100) siteOut(array('ok' => false, 'error' => 'فایل تصویر معتبر نیست.'), 400);
+    if (strlen($bin) > 8 * 1024 * 1024) siteOut(array('ok' => false, 'error' => 'حجم تصویر بیش از ۸ مگابایت است.'), 413);
+
+    $ext = '';
+    if (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") $ext = 'png';
+    elseif (substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP') $ext = 'webp';
+    elseif (substr($bin, 0, 3) === "\xFF\xD8\xFF") $ext = 'jpg';
+    if ($ext === '') siteOut(array('ok' => false, 'error' => 'فقط تصویر JPG، PNG یا WEBP پذیرفته می‌شود.'), 400);
+
+    require_once __DIR__ . '/../services/ReceiptService.php';
+    ReceiptService::schema();
+
+    $name = 's' . (int)$order['id'] . '-' . substr(hash('sha256', $bin . microtime()), 0, 12) . '.' . $ext;
+    $path = ReceiptService::dir() . '/' . $name;
+    if (@file_put_contents($path, $bin, LOCK_EX) === false) {
+        siteOut(array('ok' => false, 'error' => 'ذخیرهٔ رسید روی سرور ناموفق بود. با پشتیبانی تماس بگیرید.'), 500);
+    }
+    @chmod($path, 0644);
+    ReceiptService::storePath((int)$order['id'], $name);
+
+    logAction((int)$order['user_id'], 'receipt_submitted_site', 'order=' . (int)$order['id']);
+
+    // اطلاع به مدیران در بله تا همان‌جا تأیید کنند
+    try {
+        require_once __DIR__ . '/../services/BaleBotService.php';
+        BaleBotService::notifyAdminsSiteOrder((int)$order['id']);
+    } catch (Throwable $e) {}
+
+    siteOut(array(
+        'ok' => true,
+        'order_id' => (int)$order['id'],
+        'code' => $code,
+        'message' => 'رسید ثبت شد. پس از بررسی، حجم به سریال شما اضافه می‌شود.',
+    ));
+}
+
 /* ==================== مسیر‌دهی ==================== */
 try {
     if ($action === 'catalog') siteOut(siteCatalog());
@@ -255,7 +375,14 @@ try {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') siteOut(array('ok' => false, 'error' => 'متد نامعتبر'), 405);
         siteOrder();
     } elseif ($action === 'order-status') siteOrderStatus();
-    else siteOut(array('ok' => false, 'error' => 'اکشن نامعتبر', 'available' => array('catalog', 'order', 'order-status')), 400);
+    elseif ($action === 'serial') {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') siteOut(array('ok' => false, 'error' => 'متد نامعتبر'), 405);
+        siteSerial();
+    } elseif ($action === 'receipt') {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') siteOut(array('ok' => false, 'error' => 'متد نامعتبر'), 405);
+        siteReceipt();
+    }
+    else siteOut(array('ok' => false, 'error' => 'اکشن نامعتبر', 'available' => array('catalog', 'order', 'order-status', 'serial', 'receipt')), 400);
 } catch (Throwable $e) {
     siteOut(array('ok' => false, 'error' => 'خطای سرور'), 500);
 }

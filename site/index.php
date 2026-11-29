@@ -55,7 +55,7 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"Courier New",monospace}
 ::-webkit-scrollbar-corner{background:transparent}
 /* ============ 4. AMBIENT ============ */
 .fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.fx i{position:absolute;display:block;border-radius:50%;filter:blur(90px);will-change:transform}
+.fx i{position:absolute;display:block;border-radius:50%;filter:blur(60px);will-change:auto}
 .fx .a{width:620px;height:620px;top:-260px;right:-180px;background:radial-gradient(circle at 35% 35%,var(--a2),var(--a3) 62%,transparent 72%);opacity:.22;animation:dr1 28s var(--ez) infinite alternate}
 .fx .b{width:540px;height:540px;bottom:-240px;left:-120px;background:radial-gradient(circle at 60% 40%,var(--a1),var(--bl) 58%,transparent 72%);opacity:.18;animation:dr2 34s var(--ez) infinite alternate}
 .fx .c{width:420px;height:420px;top:42%;left:46%;background:radial-gradient(circle,var(--mg),transparent 68%);opacity:.09;animation:dr3 40s var(--ez) infinite alternate}
@@ -65,6 +65,13 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"Courier New",monospace}
 .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 body.lite .fx,body.lite .grain{display:none}
 body.lite *{animation:none!important;transition:none!important;backdrop-filter:none!important}
+@media(max-width:900px),(prefers-reduced-motion:reduce){
+  .fx i{animation:none!important}
+  .fx .c{display:none}
+  body:not(.lite) .hdr{backdrop-filter:blur(10px)}
+  body:not(.lite) .dw .sc{backdrop-filter:none}
+}
+@media(max-width:720px){.fx i{filter:blur(44px);opacity:.14}}
 body.lite .card,body.lite .plan,body.lite .dlc{box-shadow:none}
 @media(prefers-reduced-motion:reduce){.fx i{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* ============ 5. LAYOUT ============ */
@@ -304,9 +311,11 @@ footer{position:relative;z-index:2;margin-top:20px;padding:clamp(38px,5vw,60px) 
 .dw.on{display:block}
 .dw .sc{position:absolute;inset:0;background:rgba(2,6,12,.8)}
 body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
-.dw .pn{position:absolute;top:0;bottom:0;left:0;width:min(480px,100vw);overflow-y:auto;padding:20px 18px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,var(--sf2),var(--bg2));border-right:1px solid var(--ln2);box-shadow:24px 0 70px rgba(0,0,0,.6);animation:dwIn .3s var(--ez) both}
-@keyframes dwIn{from{transform:translateX(-100%)}to{transform:none}}
-.dw .ph{position:sticky;top:-20px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0 14px;margin-bottom:16px;border-bottom:1px solid var(--ln);background:linear-gradient(180deg,var(--sf2) 74%,transparent)}
+.dw{align-items:center;justify-content:center;padding:20px}
+.dw.on{display:flex}
+.dw .pn{position:relative;top:auto;bottom:auto;left:auto;width:min(560px,100%);max-height:min(88vh,760px);overflow-y:auto;overscroll-behavior:contain;padding:22px 22px 20px;border-radius:26px;background:linear-gradient(165deg,var(--sf2),var(--bg2));border:1px solid var(--ln2);box-shadow:0 40px 100px rgba(0,0,0,.7);animation:dwIn .26s var(--ez) both}
+@keyframes dwIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.dw .ph{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--ln);background:linear-gradient(180deg,var(--sf2) 72%,transparent)}
 .dw .ph h3{font-size:16px;font-weight:900;color:var(--a2)}
 .kv{display:grid;gap:8px}
 .kv>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:12px;background:rgba(4,8,15,.5);border:1px solid var(--ln);font-size:12.5px;flex-wrap:wrap}
@@ -330,6 +339,56 @@ body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
 .ic24{width:24px;height:24px;stroke-width:1.7}
 .ic32{width:32px;height:32px;stroke-width:1.5}
 /* ============ 20. RESPONSIVE ============ */
+/* ============ FREE SERIAL ============ */
+.getserial{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:20px;padding:16px 18px;border-radius:18px;border:1px solid var(--a1b);background:linear-gradient(135deg,var(--a1s),rgba(8,20,34,.9))}
+.gs-i{display:flex;align-items:center;gap:12px;min-width:0}
+.gs-i .ic{width:26px;height:26px;flex:0 0 auto;color:var(--a1)}
+.gs-i b{display:block;font-size:14px;font-weight:900}
+.gs-i span{display:block;font-size:11.5px;color:var(--mu)}
+.getserial .btn{flex:0 0 auto;min-height:44px}
+.gs-out{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:rgba(4,8,15,.6);border:1px solid var(--ln2)}
+.gs-out code{font-family:Consolas,monospace;font-size:17px;font-weight:900;letter-spacing:2px;color:var(--a2);direction:ltr;flex:1 1 auto;text-align:center}
+.gs-out .btn{min-height:40px}
+@media(max-width:720px){
+  .getserial{padding:14px;border-radius:16px}
+  .getserial .btn{flex:1 1 100%;min-height:46px}
+  .gs-out code{font-size:15px;letter-spacing:1.4px;flex:1 1 100%}
+  .gs-out .btn{flex:1 1 auto}
+}
+/* ============ BUY DRAWER (compact) ============ */
+.bsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.bsum>div{padding:11px 12px;border-radius:14px;background:rgba(4,8,15,.55);border:1px solid var(--ln);text-align:center}
+.bsum span{display:block;font-size:10.5px;color:var(--fa);margin-bottom:2px}
+.bsum b{display:block;font-size:15px;font-weight:900;font-family:Consolas,monospace;color:var(--tx)}
+.bsum b small{font-size:9.5px;color:var(--mu);font-weight:700;margin-inline-start:2px}
+.bsum .hi{border-color:var(--a2b);background:var(--a2s)}
+.bsum .hi b{color:var(--a2)}
+.bstp{display:flex;align-items:center;gap:9px;margin:16px 0 9px}
+.bstp .bn{width:22px;height:22px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;color:#041820;background:linear-gradient(135deg,var(--a1),var(--a2))}
+.bstp b{font-size:13px;font-weight:900}
+.srow{display:flex;gap:8px;flex-wrap:wrap}
+.srow input{flex:1 1 190px;min-height:46px;padding:11px 13px;border-radius:12px;border:1px solid var(--ln2);background:rgba(4,8,15,.6);color:var(--tx);font-family:Consolas,monospace;letter-spacing:1.4px;outline:none;transition:border-color var(--fast)}
+.srow input:focus{border-color:var(--a2)}
+.srow .btn{flex:0 0 auto}
+.hint{font-size:11px;color:var(--fa);margin-top:7px;line-height:1.7}
+.cardrow{display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:12px;background:rgba(4,8,15,.5);border:1px solid var(--ln);margin-bottom:7px;font-size:12.5px}
+.cardrow>span{color:var(--mu);flex:0 0 auto}
+.cardrow>code,.cardrow>b{flex:1;min-width:0;font-family:Consolas,monospace;font-weight:800;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.icbtn{width:32px;height:32px;flex:0 0 auto;display:grid;place-items:center;border-radius:9px;border:1px solid var(--ln2);background:rgba(4,8,15,.5);color:var(--mu);transition:all var(--fast)}
+.icbtn:hover{color:var(--a2);border-color:var(--a2b)}
+.drop{display:flex;align-items:center;justify-content:center;gap:9px;padding:18px 14px;border-radius:14px;border:1.5px dashed var(--ln2);background:rgba(4,8,15,.4);color:var(--mu);font-size:12.5px;font-weight:700;cursor:pointer;transition:all var(--fast);text-align:center}
+.drop:hover{border-color:var(--a2b);color:var(--tx);background:var(--a2s)}
+.drop.has{border-style:solid;border-color:var(--ok);color:var(--ok);background:rgba(49,214,138,.07)}
+.drop .ic{width:22px;height:22px;flex:0 0 auto}
+.okbox{display:flex;align-items:center;gap:11px;padding:14px;border-radius:16px;background:rgba(49,214,138,.08);border:1px solid rgba(49,214,138,.34);margin-bottom:14px}
+.okbox .okic{width:38px;height:38px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:rgba(49,214,138,.16);color:var(--ok)}
+.okbox b{display:block;font-size:13.5px;font-weight:900;color:var(--ok)}
+.okbox span{display:block;font-size:11.5px;color:var(--mu)}
+.codebox{padding:14px;border-radius:16px;border:1px solid var(--a2b);background:var(--a2s)}
+.codebox>span{display:block;font-size:10.5px;color:var(--mu);margin-bottom:6px}
+.coderow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.coderow code{flex:1 1 120px;font-family:Consolas,monospace;font-size:19px;font-weight:900;letter-spacing:2.5px;color:var(--a2);direction:ltr;text-align:center}
+.coderow .btn{flex:0 0 auto}
 /* ============ CALCULATOR + TRACK ============ */
 .calc{margin-top:28px;border-radius:var(--rl);border:1px solid var(--ln2);background:linear-gradient(165deg,rgba(16,35,56,.9),rgba(8,20,34,.92));overflow:hidden;position:relative}
 .calc::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,var(--a1),var(--a2),var(--a3),transparent)}
@@ -407,6 +466,8 @@ body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
   .track-b .btn{min-height:46px}
   #trackOut{padding:0 15px 16px}
 }
+/* رندر تنبل بخش‌ها در پایین صفحه (روانی اسکرول) */
+main>section:not(#home){content-visibility:auto;contain-intrinsic-size:1px 760px}
 @media(max-width:1080px){
 .nav{display:none}
 .burger{display:grid}
@@ -425,7 +486,12 @@ section{padding:40px 0}
 .plan{padding:22px 18px;border-radius:18px}
 .plan:hover{transform:none}
 .plan .vol{font-size:34px}
-.dw .pn{padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
+@media(max-width:720px){
+  .dw{align-items:flex-end;justify-content:center;padding:0}
+  .dw .pn{width:100%;max-height:90vh;border-radius:22px 22px 0 0;border-bottom:0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));animation:dwUp .28s var(--ez) both}
+  .dw .ph{top:-14px;padding-top:6px;margin-bottom:10px}
+}
+@keyframes dwUp{from{transform:translateY(100%)}to{transform:none}}
 .btn,.seg button,.plan .btn{min-height:46px}
 input,select,textarea{font-size:16px}
 .grain{display:none}
@@ -437,7 +503,7 @@ section{padding:44px 0}
 .g2,.g3,.dl,.plans,.steps,.sup{grid-template-columns:1fr}
 .fgrid{grid-template-columns:1fr}
 .fbot{justify-content:center;text-align:center}
-.dw .pn{width:100vw;border-right:0}
+
 .o-chip{font-size:10.5px;padding:6px 10px}
 .o-chip.c1{right:-4px}
 .o-chip.c2{left:-4px}
@@ -584,6 +650,19 @@ section{padding:44px 0}
       <div class="sh"><span class="kb">04 · PRICING</span><h2 id="prTitle">خرید <em>اشتراک تحریم‌شکن</em></h2><p id="prSub">پرداخت کارت‌به‌کارت، فعال‌سازی سریع، بدون تمدید خودکار.</p></div>
       <div class="ptools"><div class="seg" id="prSort"><button data-s="default" class="on" type="button">پیشنهادی</button><button data-s="cheap" type="button">ارزان‌ترین</button><button data-s="big" type="button">بیشترین حجم</button><button data-s="per" type="button">بهترین نرخ گیگ</button></div></div>
       <div class="plans" id="planGrid"></div>
+
+      <!-- سریال رایگان بدون ربات -->
+      <div class="getserial" id="getSerial">
+        <div class="gs-i">
+          <svg class="ic"><use href="#i-key"/></svg>
+          <div>
+            <b>سریال نداری؟ همین‌جا بگیر</b>
+            <span>بدون ربات، بدون ثبت‌نام — سریال رایگان همان لحظه ساخته می‌شود.</span>
+          </div>
+        </div>
+        <button class="btn p" type="button" id="gsBtn">دریافت سریال رایگان</button>
+        <div class="gs-out" id="gsOut" hidden></div>
+      </div>
 
       <!-- خرید حجم دلخواه -->
       <div class="calc" id="calcBox">
@@ -984,74 +1063,141 @@ function openBuy(id,gb){
   paintBuy();
   $("buy").classList.add("on");document.body.style.overflow="hidden";
 }
+/* ---------- کشوی خرید: سه مرحلهٔ کوتاه ---------- */
+function buyStepHead(n,txt){
+  return '<div class="bstp"><span class="bn">'+n+'</span><b>'+E(txt)+'</b></div>';
+}
+
 function paintBuy(){
   var p=S.plans.filter(function(x){return Number(x.id)===Number(BUY.planId)})[0];
   var gb=p?(Number(p.traffic_gb)||0):BUY.gb;
   var amount=p?Number(p.price_toman)||0:(CALC.ppg>0?Math.round(BUY.gb*CALC.ppg):0);
   var days=p?Number(p.days)||30:30;
-  var title=p?("خرید "+p.name):("خرید "+money(gb)+" گیگ دلخواه");
-  $("buyTitle").textContent=title;
+  $("buyTitle").textContent=p?p.name:("حجم دلخواه");
 
   var serial="";
   try{serial=localStorage.getItem("ng_serial")||""}catch(e){}
 
-  var head='<div class="kv">'+
-    '<div><span>حجم</span><b>'+money(gb)+' GB</b></div>'+
+  var sum='<div class="bsum">'+
+    '<div><span>حجم</span><b>'+money(gb)+' گیگ</b></div>'+
     '<div><span>اعتبار</span><b>'+money(days)+' روز</b></div>'+
-    '<div><span>مبلغ</span><b>'+money(amount)+' تومان</b></div></div>';
+    '<div class="hi"><span>مبلغ</span><b>'+money(amount)+'</b><small>تومان</small></div>'+
+  '</div>';
 
-  var form='<div class="note" style="margin-top:14px">برای ثبت سفارش، سریال خود را وارد کن. سریال همان کدی است که در ربات بله گرفتی (مثل <code>NG-XXXX-XXXX-XXXX</code>).</div>'+
-    '<label class="field"><span>سریال شما</span><input id="buySerial" dir="ltr" placeholder="NG-XXXX-XXXX-XXXX" autocomplete="off" value="'+E(serial)+'"></label>'+
-    (p&&p.features&&p.features.length?('<ul class="buyfeat">'+p.features.map(function(f){return '<li>'+I("check")+'<span>'+E(f)+'</span></li>'}).join("")+'</ul>'):'')+
-    '<div class="brow"><button class="btn p full lg" type="button" id="buySubmit">ثبت سفارش</button></div>'+
-    '<div id="buyMsg" class="note" style="margin-top:12px;display:none"></div>';
+  var serialBox =
+    buyStepHead(1,"سریال")+
+    '<div class="srow">'+
+      '<input id="buySerial" dir="ltr" placeholder="NG-XXXX-XXXX-XXXX" autocomplete="off" value="'+E(serial)+'">'+
+      '<button class="btn sm" type="button" id="buyNewSerial">سریال ندارم</button>'+
+    '</div>'+
+    '<div class="hint" id="serialHint">اگر سریال نداری، «سریال ندارم» را بزن تا رایگان ساخته شود.</div>';
 
-  $("buyBody").innerHTML=head+form;
+  var payBox = buyStepHead(2,"پرداخت")+
+    '<div class="cardrow"><span>شماره کارت</span><code id="buyCard">'+E(S.pay.card||"—")+'</code>'+
+      (S.pay.card?'<button class="icbtn" type="button" data-copy="'+E(String(S.pay.card).replace(/\D/g,""))+'" aria-label="کپی">'+I("copy","ic16")+'</button>':'')+
+    '</div>'+
+    (S.pay.holder?'<div class="cardrow"><span>به نام</span><b>'+E(S.pay.holder)+'</b></div>':'');
+
+  var receiptBox = buyStepHead(3,"رسید")+
+    '<label class="drop" id="buyDrop"><input type="file" id="buyFile" accept="image/*" hidden>'+
+      I("up","ic24")+'<span id="buyFileName">انتخاب عکس رسید</span></label>';
+
+  $("buyBody").innerHTML =
+    sum + serialBox + payBox + receiptBox +
+    '<div class="brow"><button class="btn p full lg" type="button" id="buySubmit">پرداخت کردم، رسید را ثبت کن</button></div>'+
+    '<div id="buyMsg" class="note" style="margin-top:10px;display:none"></div>'+
+    '<div class="hint" style="text-align:center">با ثبت، کد پیگیری می‌گیری و سفارش برای بررسی می‌رود.</div>';
+
+  var f=$("buyFile");
+  if(f)f.addEventListener("change",function(){
+    var n=$("buyFileName");
+    if(n)n.textContent=(f.files&&f.files[0])?f.files[0].name:"انتخاب عکس رسید";
+    var d=$("buyDrop");if(d)d.classList.toggle("has",!!(f.files&&f.files[0]));
+    hideBuyMsg();
+  });
 }
 
+function hideBuyMsg(){var m=$("buyMsg");if(m){m.style.display="none";m.textContent=""}}
+function buyMsg(m,cls){var e=$("buyMsg");if(!e)return;e.style.display="block";e.className="note "+cls;e.textContent=m}
+
+/* ---------- سریال رایگان بدون ربات ---------- */
+function requestSerial(){
+  var b=$("buyNewSerial");if(b){b.disabled=true;b.textContent="در حال ساخت…"}
+  apiCall("serial",{body:{}}).then(function(r){
+    var s=$("buySerial");if(s)s.value=r.serial;
+    try{localStorage.setItem("ng_serial",r.serial)}catch(e){}
+    var h=$("serialHint");
+    if(h)h.innerHTML='سریال شما ساخته شد و در کیف پول ذخیره شد.';
+    toast("سریال ساخته شد","ok");
+    if(b){b.disabled=false;b.textContent="سریال ندارم"}
+  }).catch(function(e){
+    buyMsg(e.message,"dg");
+    if(b){b.disabled=false;b.textContent="سریال ندارم"}
+  });
+}
+
+/* ---------- ثبت: سفارش + رسید ---------- */
 function submitBuy(){
   if(BUY.busy)return;
   var el=$("buySerial");
   var serial=(el&&el.value||"").trim().toUpperCase();
-  var msg=$("buyMsg");
-  function fail(m){if(msg){msg.style.display="block";msg.className="note dg";msg.textContent=m}toast(m,"dg")}
-  if(!/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(serial)){fail("سریال باید به شکل NG-XXXX-XXXX-XXXX باشد.");return}
+  var fileEl=$("buyFile");
+  var file=fileEl&&fileEl.files&&fileEl.files[0];
+
+  if(!/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(serial)){buyMsg("سریال را وارد کن یا «سریال ندارم» را بزن.","wn");return}
+  if(!file){buyMsg("عکس رسید را انتخاب کن.","wn");return}
+  if(file.size>8*1024*1024){buyMsg("حجم عکس بیش از ۸ مگابایت است.","wn");return}
+
   BUY.busy=true;
   var btn=$("buySubmit");if(btn){btn.disabled=true;btn.textContent="در حال ثبت…"}
+  hideBuyMsg();
+
   var body={serial:serial};
   if(BUY.mode==="plan")body.plan_id=BUY.planId;else body.gb=BUY.gb;
+
   apiCall("order",{body:body}).then(function(r){
     try{localStorage.setItem("ng_serial",serial)}catch(e){}
+    var rd=new FileReader();
+    return new Promise(function(res){
+      rd.onload=function(){res(rd.result)};
+      rd.onerror=function(){res(null)};
+      rd.readAsDataURL(file);
+    }).then(function(dataUrl){
+      if(!dataUrl)throw new Error("خواندن عکس ناموفق بود");
+      return apiCall("receipt",{body:{code:r.code,data:dataUrl}}).then(function(){return r});
+    });
+  }).then(function(r){
     BUY.result=r;
     paintBuyDone(r);
-    toast("سفارش ثبت شد","ok");
-  }).catch(function(e){fail(e.message)}).then(function(){
+    toast("رسید ثبت شد","ok");
+  }).catch(function(e){
+    buyMsg(e.message,"dg");
+  }).then(function(){
     BUY.busy=false;
-    var b=$("buySubmit");if(b){b.disabled=false;b.textContent="ثبت سفارش"}
+    var b=$("buySubmit");if(b){b.disabled=false;b.textContent="پرداخت کردم، رسید را ثبت کن"}
   });
 }
 
 function paintBuyDone(r){
-  var card=r.card||"",holder=r.holder||"",bot=r.bot_link||"#";
-  var code=r.code||("");
-  var steps=(S.steps&&S.steps.length)?S.steps:S.cfg.steps||[];
-  $("buyTitle").textContent="سفارش #"+money(r.order_id)+" ثبت شد";
+  var code=r.code||"";
+  $("buyTitle").textContent="سفارش ثبت شد";
   $("buyBody").innerHTML=
-    '<div class="order-done" style="--rgba:rgba(49,214,138,.4);background:rgba(49,214,138,.07)">'+
-      '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(49,214,138,.16);color:var(--ok)">'+I("check")+'</span><b style="font-size:14px">سفارش ثبت شد</b></div>'+
-      '<div class="kv">'+
-        '<div><span>کد پیگیری</span><code>'+E(code||("ORD-"+r.order_id))+'</code></div>'+
-        '<div><span>حجم</span><b>'+money(r.gb)+' GB</b></div>'+
-        '<div><span>مبلغ</span><b>'+money(r.amount)+' تومان</b></div>'+
-      '</div>'+
-      '<div class="brow" style="margin-top:12px"><button class="btn p full sm" type="button" data-copy="'+E(code||String(r.order_id))+'">'+I("copy")+' کپی کد پیگیری</button></div>'+
+    '<div class="okbox"><span class="okic">'+I("check","ic24")+'</span>'+
+      '<div><b>رسید دریافت شد</b><span>پس از بررسی، حجم به سریال اضافه می‌شود.</span></div></div>'+
+    '<div class="codebox">'+
+      '<span>کد پیگیری</span>'+
+      '<div class="coderow"><code id="doneCode">'+E(code)+'</code>'+
+        '<button class="btn sm" type="button" data-copy="'+E(code)+'">'+I("copy","ic16")+' کپی</button></div>'+
     '</div>'+
-    '<div class="note wn" style="margin-top:14px">مبلغ را کارت‌به‌کارت کن، سپس <b>عکس رسید</b> را در ربات بفرست تا اشتراک فعال شود.</div>'+
-    (card?'<div class="kv" style="margin-top:14px"><div><span>شماره کارت</span><code>'+E(card)+'</code></div><div><span>به نام</span><b>'+E(holder||"—")+'</b></div></div><div class="brow"><button class="btn full" type="button" data-copy="'+E(String(card).replace(/\D/g,""))+'">'+I("copy")+' کپی شماره کارت</button></div>':'<div class="note dg" style="margin-top:14px">شماره کارت هنوز در پنل تنظیم نشده است. از پشتیبانی بخواه.</div>')+
-    (bot&&bot!=="#"?'<div class="brow" style="margin-top:12px"><a class="btn a full lg" href="'+E(bot)+'" target="_blank" rel="noopener">'+I("send")+' باز کردن ربات بله</a></div>':'')+
-    (steps.length?'<div style="margin-top:18px"><h4 style="font-size:13px;font-weight:800;margin-bottom:10px;color:var(--a2)">مراحل بعدی</h4><div class="steps" style="grid-template-columns:1fr">'+
-      steps.map(function(st,i){return '<div class="step" data-n="'+(i+1)+'" style="padding:14px"><span class="sn">'+(i+1)+'</span><h3>'+E(st.title)+'</h3><p>'+E(st.text)+'</p></div>'}).join("")+'</div></div>':'')+
-    '<div class="brow" style="margin-top:14px"><button class="btn full sm" type="button" data-close="1">بستن</button></div>';
+    '<div class="kv" style="margin-top:10px">'+
+      '<div><span>حجم</span><b>'+money(r.gb)+' گیگ</b></div>'+
+      '<div><span>مبلغ</span><b>'+money(r.amount)+' تومان</b></div>'+
+    '</div>'+
+    '<div class="hint" style="text-align:center;margin-top:10px">این کد را نگه دار؛ با آن می‌توانی وضعیت را ببینی.</div>'+
+    '<div class="brow">'+
+      '<button class="btn sm" type="button" data-trackcode="'+E(code)+'">پیگیری</button>'+
+      '<button class="btn sm" type="button" data-close="1">بستن</button>'+
+    '</div>';
 }
 
 /* ---------- پیگیری سفارش ---------- */
@@ -1157,7 +1303,38 @@ $("sanQ").addEventListener("input",function(){S.sq=this.value.trim().toLowerCase
   var ti=$("trackInput");
   if(ti)ti.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();trackOrder()}});
   document.addEventListener("click",function(e){
-    if(e.target&&e.target.id==="buySubmit")submitBuy();
+    var t=e.target;
+    if(t&&t.id==="buySubmit"){e.preventDefault();submitBuy();return}
+    if(t&&t.id==="buyNewSerial"){e.preventDefault();requestSerial();return}
+    var bs=t&&t.closest?t.closest("[data-buyserial]"):null;
+    if(bs){e.preventDefault();var sr=bs.getAttribute("data-buyserial");
+      try{localStorage.setItem("ng_serial",sr)}catch(x){}
+      openBuy(null,CALC.gb||10);
+      var si=$("buySerial");if(si)si.value=sr;return}
+    var tc=t&&t.closest?t.closest("[data-trackcode]"):null;
+    if(tc){e.preventDefault();var c=tc.getAttribute("data-trackcode");closeAll();
+      var ti=$("trackInput");if(ti)ti.value=c;
+      var pr=$("pricing");if(pr){var hd=parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hd"),10)||70;
+        window.scrollTo({top:Math.max(0,pr.getBoundingClientRect().top+window.pageYOffset-hd-14),behavior:"smooth"})}
+      setTimeout(trackOrder,420);return}
+  });
+  var drop=$("buyDrop");
+  if(drop)drop.addEventListener("click",function(){var f=$("buyFile");if(f)f.click()});
+  var gs=$("gsBtn");
+  if(gs)gs.addEventListener("click",function(){
+    gs.disabled=true;var old=gs.textContent;gs.textContent="در حال ساخت…";
+    apiCall("serial",{body:{}}).then(function(r){
+      var out=$("gsOut");
+      if(out){
+        out.hidden=false;
+        out.innerHTML='<code>'+E(r.serial)+'</code>'+
+          '<button class="btn sm p" type="button" data-copy="'+E(r.serial)+'">'+I("copy","ic16")+' کپی</button>'+
+          '<button class="btn sm" type="button" data-buyserial="'+E(r.serial)+'">'+I("cart","ic16")+' خرید حجم</button>';
+      }
+      try{localStorage.setItem("ng_serial",r.serial)}catch(e){}
+      toast("سریال ساخته شد","ok");
+    }).catch(function(e){toast(e.message||"ساخت سریال ناموفق بود","dg")})
+      .then(function(){gs.disabled=false;gs.textContent=old});
   });
 })();
 $("liteBtn").addEventListener("click",function(){
@@ -1217,14 +1394,29 @@ function updateSticky(){
   }
 }
 
-function probeApi(i){
-  i=i||0;
-  if(i>=API_BASES.length)return Promise.resolve();
-  var base=API_BASES[i];
-  return fetch(base+"site.php?action=catalog&_ts="+Date.now(),{cache:"no-store",headers:{"Accept":"application/json"}})
-    .then(function(r){return r.text().then(function(t){var d=null;try{d=JSON.parse(t)}catch(e){}
-      if(!d||!d.ok)throw new Error("bad");APIROOT=base;API=base+"app-config.php";return {base:base,cat:d}})})
-    .catch(function(){return probeApi(i+1)});
+/* مسیرها را هم‌زمان امتحان می‌کنیم تا اولین پاسخ سالم زودتر برسد */
+function probeApi(){
+  var cached=null;
+  try{cached=localStorage.getItem("ng_api_root")}catch(e){}
+  var list=API_BASES.slice();
+  if(cached&&list.indexOf(cached)>0){list=list.filter(function(b){return b!==cached});list.unshift(cached)}
+  var ctrl=window.AbortController?new AbortController():null;
+  var tries=list.map(function(base){
+    return fetch(base+"site.php?action=catalog&_ts="+Date.now(),{cache:"no-store",headers:{"Accept":"application/json"},signal:ctrl?ctrl.signal:undefined})
+      .then(function(r){return r.text().then(function(t){var d=null;try{d=JSON.parse(t)}catch(e){}
+        if(!d||!d.ok)throw new Error("bad");return {base:base,cat:d}})})
+      .catch(function(){return Promise.reject(new Error("bad"))});
+  });
+  return Promise.any?Promise.any(tries).then(function(hit){
+    APIROOT=hit.base;API=hit.base+"app-config.php";
+    try{localStorage.setItem("ng_api_root",hit.base)}catch(e){}
+    if(ctrl)ctrl.abort();
+    return hit;
+  }).catch(function(){return null}):Promise.all(tries.map(function(p){return p.catch(function(){return null})})).then(function(arr){
+    var hit=arr.filter(function(x){return x})[0]||null;
+    if(hit){APIROOT=hit.base;API=hit.base+"app-config.php";try{localStorage.setItem("ng_api_root",hit.base)}catch(e){}}
+    return hit;
+  });
 }
 function applyCatalog(cat){
   if(!cat||!cat.plans)return;
@@ -1246,10 +1438,10 @@ function applyCatalog(cat){
   seedPlans();
   apply(null,null);
   calcInit();
-  probeApi(0).then(function(hit){
+  probeApi().then(function(hit){
     if(!hit||!hit.cat)return;
-    applyCatalog(hit.cat);
-    return fetch(API+"?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){apply(d.landing,d);applyCatalog(hit.cat)}).catch(function(){});
+    applyCatalog(hit.cat);   // پلن‌ها و نرخ‌ها همان لحظه نمایش داده می‌شوند
+    return fetch(API+"?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){apply(d.landing,d)}).catch(function(){});
   }).catch(function(){});
 })();
 </script>
