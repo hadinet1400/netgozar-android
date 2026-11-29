@@ -628,13 +628,34 @@ class BaleBotService
 
         $photos = $msg['photo'];
         $last = end($photos);
-        $fileId = isset($last['file_id']) ? $last['file_id'] : '';
-        $caption = isset($msg['caption']) ? trim($msg['caption']) : '';
-        $cleanId = preg_replace('/[\s|]+/', '', (string)$fileId);
-        $receipt = substr((string)$cleanId, 0, 300) . ($caption ? (' | ' . mb_substr(strip_tags($caption), 0, 200)) : '');
+        $fileId = isset($last['file_id']) ? (string)$last['file_id'] : '';
+        $caption = isset($msg['caption']) ? trim(strip_tags((string)$msg['caption'])) : '';
+        // شناسهٔ فایل بله معمولاً بدون فاصله است؛ فقط فاصله/جداکننده حذف می‌شود
+        $cleanId = preg_replace('/[\s|]+/', '', $fileId);
 
-        getDb()->prepare('UPDATE ng_orders SET receipt_image = ? WHERE id = ?')->execute([$receipt, $order['id']]);
-        logAction($u['id'], 'receipt_submitted', "order={$order['id']}");
+        require_once __DIR__ . '/ReceiptService.php';
+        ReceiptService::schema();
+
+        // عکس همان حالا روی سرور خودمان ذخیره می‌شود تا نمایش در پنل به بله وابسته نباشد
+        $savedName = '';
+        if ($cleanId !== '') {
+            try { $savedName = ReceiptService::save((int)$order['id'], $cleanId); } catch (Throwable $e) { $savedName = ''; }
+        }
+
+        $set = array('receipt_image = ?');
+        $args = array(substr($cleanId, 0, 200));
+        if (ReceiptService::hasCol('receipt_path')) { $set[] = 'receipt_path = ?'; $args[] = $savedName !== '' ? $savedName : null; }
+        if (ReceiptService::hasCol('receipt_note')) { $set[] = 'receipt_note = ?'; $args[] = $caption !== '' ? mb_substr($caption, 0, 250) : null; }
+        $args[] = (int)$order['id'];
+        try {
+            getDb()->prepare('UPDATE ng_orders SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($args);
+        } catch (Throwable $e) {
+            $this->logErr('receipt save: ' . $e->getMessage());
+        }
+        logAction($u['id'], 'receipt_submitted', "order={$order['id']} local=" . ($savedName !== '' ? '1' : '0'));
+
+        $order['receipt_image'] = $cleanId;
+        $order['receipt_path'] = $savedName;
 
         $text = "✅ <b>رسید دریافت شد!</b>\n"
             . "━━━━━━━━━━━━━━━━━━\n\n"

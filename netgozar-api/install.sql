@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS `ng_orders` (
   `days`          INT           NOT NULL DEFAULT 30,
   `status`        VARCHAR(20)   NOT NULL DEFAULT 'pending',
   `receipt_image` TEXT          NULL,
+  `receipt_path`  VARCHAR(255)  NULL,
+  `receipt_note`  VARCHAR(255)  NULL,
   `admin_note`    TEXT          NULL,
   `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME      NULL,
@@ -413,6 +415,30 @@ SET @sql := IF(
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='updated_at'),
   'DO 0',
   'ALTER TABLE `ng_orders` ADD COLUMN `updated_at` DATETIME NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.receipt_path
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='receipt_path'),
+  'DO 0',
+  'ALTER TABLE `ng_orders` ADD COLUMN `receipt_path` VARCHAR(255) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.receipt_note
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='receipt_note'),
+  'DO 0',
+  'ALTER TABLE `ng_orders` ADD COLUMN `receipt_note` VARCHAR(255) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.receipt_image → TEXT (اگر قدیمی VARCHAR است)
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='receipt_image' AND data_type<>'text'),
+  'ALTER TABLE `ng_orders` MODIFY COLUMN `receipt_image` TEXT NULL',
+  'DO 0'
 );
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
