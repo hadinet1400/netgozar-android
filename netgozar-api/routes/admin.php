@@ -933,6 +933,17 @@ try {
                 ngJson(array('error'=>$e->getMessage()),400);
             }
         }
+        case 'request-receipt': {
+            $i=ngBody(); $id=ngInt($i['id'] ?? 0);
+            if(!$id) ngJson(array('error'=>'شناسه سفارش لازم است.'),400);
+            $o=ngQ('SELECT o.*,u.bale_user_id FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.id=?',array($id))->fetch();
+            if(!$o) ngJson(array('error'=>'سفارش یافت نشد.'),404);
+            if(empty($o['bale_user_id'])) ngJson(array('error'=>'این سفارش به کاربر بله وصل نیست.'),400);
+            require_once __DIR__.'/../services/BaleBotService.php';
+            $ok = BaleBotService::requestReceiptAgain($o['bale_user_id'], $id);
+            ngLog((int)$o['user_id'],'receipt_requested','#'.$id);
+            ngJson(array('success'=>(bool)$ok));
+        }
         case 'payment-settings': { $o=array(); foreach(array('card_number','card_holder','price_per_gb','min_custom_gb','auto_approve_under') as $k) $o[$k]=ngGet($k,''); ngJson($o); }
 
         case 'bot-set-webhook': ngBotProxy('setWebhook','POST');

@@ -626,24 +626,52 @@ class BaleBotService
             return;
         }
 
-        $photos = $msg['photo'];
-        $last = end($photos);
-        $fileId = isset($last['file_id']) ? (string)$last['file_id'] : '';
+        // رسید ممکن است به‌صورت عکس یا فایل ارسال شود
+        $fileId = '';
+        if (isset($msg['photo']) && is_array($msg['photo'])) {
+            $last = end($msg['photo']);
+            if (is_array($last) && !empty($last['file_id'])) $fileId = (string)$last['file_id'];
+        }
+        if ($fileId === '' && isset($msg['document']) && is_array($msg['document'])) {
+            $doc = $msg['document'];
+            $mime = isset($doc['mime_type']) ? (string)$doc['mime_type'] : '';
+            if ($mime === '' || stripos($mime, 'image') !== false) {
+                if (!empty($doc['file_id'])) $fileId = (string)$doc['file_id'];
+            }
+        }
         $caption = isset($msg['caption']) ? trim(strip_tags((string)$msg['caption'])) : '';
-        // شناسهٔ فایل بله معمولاً بدون فاصله است؛ فقط فاصله/جداکننده حذف می‌شود
-        $cleanId = preg_replace('/[\s|]+/', '', $fileId);
 
         require_once __DIR__ . '/ReceiptService.php';
         ReceiptService::schema();
 
-        // عکس همان حالا روی سرور خودمان ذخیره می‌شود تا نمایش در پنل به بله وابسته نباشد
+        // شناسهٔ فایل بله دقیقاً همان‌طور که آمده ذخیره می‌شود.
+        // قبلاً بریده می‌شد (substr 200) و همین باعث خطای «invalid file id» در getFile می‌شد.
         $savedName = '';
-        if ($cleanId !== '') {
-            try { $savedName = ReceiptService::save((int)$order['id'], $cleanId); } catch (Throwable $e) { $savedName = ''; }
+        $saveErr = '';
+        if ($fileId !== '') {
+            $res = ReceiptService::download($fileId);
+            if ($res['ok']) {
+                $name = 'r' . (int)$order['id'] . '-' . substr(hash('sha256', $fileId . microtime()), 0, 12) . '.' . $res['ext'];
+                $target = ReceiptService::dir() . '/' . $name;
+                if (@file_put_contents($target, $res['bin'], LOCK_EX) !== false) {
+                    @chmod($target, 0644);
+                    $savedName = $name;
+                } else {
+                    $saveErr = 'ذخیره روی دیسک ناموفق بود (دسترسی پوشهٔ storage/receipts)';
+                }
+            } else {
+                $saveErr = $res['error'];
+            }
+        } else {
+            $saveErr = 'شناسهٔ فایل در پیام نبود';
+        }
+
+        if ($savedName === '') {
+            $this->logErr('receipt save order=' . $order['id'] . ' idLen=' . strlen($fileId) . ' err=' . $saveErr);
         }
 
         $set = array('receipt_image = ?');
-        $args = array(substr($cleanId, 0, 200));
+        $args = array($fileId);
         if (ReceiptService::hasCol('receipt_path')) { $set[] = 'receipt_path = ?'; $args[] = $savedName !== '' ? $savedName : null; }
         if (ReceiptService::hasCol('receipt_note')) { $set[] = 'receipt_note = ?'; $args[] = $caption !== '' ? mb_substr($caption, 0, 250) : null; }
         $args[] = (int)$order['id'];
@@ -652,10 +680,16 @@ class BaleBotService
         } catch (Throwable $e) {
             $this->logErr('receipt save: ' . $e->getMessage());
         }
-        logAction($u['id'], 'receipt_submitted', "order={$order['id']} local=" . ($savedName !== '' ? '1' : '0'));
+        logAction($u['id'], 'receipt_submitted', "order={$order['id']} local=" . ($savedName !== '' ? '1' : '0') . ($saveErr !== '' ? ' err=' . mb_substr($saveErr, 0, 80) : ''));
 
-        $order['receipt_image'] = $cleanId;
+        $order['receipt_image'] = $fileId;
         $order['receipt_path'] = $savedName;
+
+        if ($savedName === '') {
+            $this->text($chatId, "⚠️ <b>رسید دریافت شد ولی ذخیره نشد.</b>\n\nلطفاً عکس را یک بار دیگر بفرستید.", $this->mainKeyboard());
+            $this->notifyAdminsUnavailable($order, $u, $saveErr);
+            return;
+        }
 
         $text = "✅ <b>رسید دریافت شد!</b>\n"
             . "━━━━━━━━━━━━━━━━━━\n\n"
@@ -716,6 +750,33 @@ class BaleBotService
                 $this->inline($aid, $caption, $buttons);
             }
         }
+    }
+
+    private function notifyAdminsUnavailable($order, $u, $reason)
+    {
+        $adminIds = trim((string)getSetting('admin_bale_ids', ''));
+        if ($adminIds === '') return;
+        $txt = "⚠️ <b>رسید سفارش #" . (int)$order['id'] . " ذخیره نشد</b>\n\n"
+            . "👤 " . htmlspecialchars((string)($u['username'] ?? 'کاربر')) . "\n"
+            . "📦 " . $order['traffic_gb'] . " گیگ • " . $this->fmtToman((int)$order['amount_toman']) . "\n"
+            . "❗ " . htmlspecialchars(mb_substr((string)$reason, 0, 200)) . "\n\n"
+            . "از کاربر خواسته شد عکس را دوباره بفرستد.";
+        foreach (preg_split('/[,\s]+/', $adminIds) as $aid) {
+            if (trim((string)$aid) !== '') $this->text(trim((string)$aid), $txt);
+        }
+    }
+
+    /** درخواست ارسال دوبارهٔ رسید از کاربر (از پنل) */
+    public static function requestReceiptAgain($baleUserId, $orderId)
+    {
+        try {
+            $bot = new self();
+            $txt = "📸 <b>درخواست رسید مجدد</b>\n\n"
+                . "برای سفارش <code>#" . (int)$orderId . "</code> عکس رسید به‌دست ما نرسید.\n"
+                . "لطفاً همین‌جا عکس رسید پرداخت را دوباره بفرستید.";
+            $bot->inline((string)$baleUserId, $txt, [[['text' => '📋 سفارش‌های من', 'callback_data' => 'orders']]]);
+            return true;
+        } catch (Throwable $e) { return false; }
     }
 
     private function cancelOrder($chatId, $userId)

@@ -84,7 +84,13 @@ function handleReceiptImage() {
     // ۳) دانلود از بله و ذخیره برای دفعهٔ بعد
     $res = ReceiptService::download($fileId);
     if (!$res['ok']) {
-        receiptFail(502, 'دریافت رسید از بله ناموفق بود: ' . $res['error']);
+        $hint = '';
+        if (stripos($res['error'], 'invalid file id') !== false) {
+            $hint = ' — شناسهٔ ذخیره‌شده (' . strlen($fileId) . ' کاراکتر) نزد بله معتبر نیست'
+                  . ' (احتمالاً نسخهٔ قدیمی آن را بریده یا توکن ربات عوض شده).'
+                  . ' از دکمهٔ «درخواست رسید مجدد» استفاده کن تا کاربر عکس را دوباره بفرستد.';
+        }
+        receiptFail(502, 'دریافت رسید از بله ناموفق بود: ' . $res['error'] . $hint);
     }
     $saved = ReceiptService::save($id, $fileId);
     if ($saved !== '') ReceiptService::storePath($id, $saved);

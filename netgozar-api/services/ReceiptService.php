@@ -74,20 +74,10 @@ class ReceiptService
 
         $api = 'https://tapi.bale.ai/bot' . $token;
 
-        $ch = curl_init($api . '/getFile?file_id=' . rawurlencode($fileId));
-        curl_setopt_array($ch, array(
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-        ));
-        $resp = curl_exec($ch);
-        $err  = curl_error($ch);
-        curl_close($ch);
-
-        if ($resp === false) return array('ok' => false, 'bin' => '', 'ext' => '', 'error' => 'ارتباط با بله: ' . $err);
-        $j = json_decode($resp, true);
-        if (!is_array($j)) return array('ok' => false, 'bin' => '', 'ext' => '', 'error' => 'پاسخ غیرمعتبر از بله');
-        if (empty($j['ok']) || empty($j['result']['file_path'])) {
-            $why = isset($j['description']) ? (string)$j['description'] : 'مسیر فایل برنگشت';
+        // getFile را هم با GET و هم با POST امتحان می‌کنیم؛ بعضی نسخه‌های بله فقط یکی را می‌پذیرند
+        $j = self::getFile($api, $fileId);
+        if (!is_array($j) || empty($j['result']['file_path'])) {
+            $why = is_array($j) && isset($j['description']) ? (string)$j['description'] : 'پاسخ نامعتبر';
             return array('ok' => false, 'bin' => '', 'ext' => '', 'error' => 'بله: ' . $why);
         }
 
@@ -112,6 +102,42 @@ class ReceiptService
             return array('ok' => false, 'bin' => '', 'ext' => $ext, 'error' => 'حجم رسید بیش از حد مجاز است');
         }
         return array('ok' => true, 'bin' => $bin, 'ext' => $ext, 'error' => '');
+    }
+
+    /** درخواست getFile با دو روش؛ خروجی آرایهٔ پاسخ بله */
+    private static function getFile(string $api, string $fileId): ?array
+    {
+        // ۱) GET با پارامتر
+        $ch = curl_init($api . '/getFile?file_id=' . rawurlencode($fileId));
+        curl_setopt_array($ch, array(
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+        ));
+        $resp = curl_exec($ch);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        $j = $resp !== false ? json_decode($resp, true) : null;
+        if (is_array($j) && !empty($j['result']['file_path'])) return $j;
+
+        // ۲) POST با JSON
+        $ch = curl_init($api . '/getFile');
+        curl_setopt_array($ch, array(
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode(array('file_id' => $fileId)),
+            CURLOPT_HTTPHEADER => array('Content-Type: application/json'),
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+        ));
+        $resp2 = curl_exec($ch);
+        $err2  = curl_error($ch);
+        curl_close($ch);
+        $j2 = $resp2 !== false ? json_decode($resp2, true) : null;
+        if (is_array($j2) && !empty($j2['result']['file_path'])) return $j2;
+
+        // هیچ‌کدام نشد: پاسخ گویاتر را برگردان
+        if (is_array($j2)) return $j2;
+        if (is_array($j)) return $j;
+        return array('ok' => false, 'description' => $err2 !== '' ? $err2 : $err);
     }
 
     /** ذخیرهٔ عکس روی سرور؛ خروجی نام فایل یا '' در صورت خطا */

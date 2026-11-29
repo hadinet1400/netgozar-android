@@ -65,10 +65,25 @@ foreach ($list as $o) {
         continue;
     }
 
-    if (!$run) { $rows[] = array($id, 'wait', 'آمادهٔ دانلود'); continue; }
+    if (!$run) {
+        $len = strlen((string)$o['receipt_image']);
+        $note = 'آمادهٔ دانلود';
+        if ($len === 200) $note = 'احتمالاً بریده شده (۲۰۰ کاراکتر) — از کاربر رسید مجدد بخواه';
+        elseif ($len > 200) $note = 'طول شناسه: ' . $len . ' کاراکتر';
+        $rows[] = array($id, 'wait', $note);
+        continue;
+    }
 
     $res = ReceiptService::download($fileId);
-    if (!$res['ok']) { $stats['failed']++; $rows[] = array($id, 'bad', $res['error']); continue; }
+    if (!$res['ok']) {
+        $stats['failed']++;
+        $msg = $res['error'];
+        if (stripos($msg, 'invalid file id') !== false) {
+            $msg .= ' — شناسهٔ ذخیره‌شده (' . strlen($fileId) . ' کاراکتر) نزد بله معتبر نیست؛ از کاربر رسید مجدد بخواه.';
+        }
+        $rows[] = array($id, 'bad', $msg);
+        continue;
+    }
 
     $name = ReceiptService::save($id, $fileId);
     if ($name === '') { $stats['failed']++; $rows[] = array($id, 'bad', 'ذخیره روی دیسک ناموفق بود (دسترسی پوشه)'); continue; }
