@@ -40,26 +40,68 @@ function siteBody()
     return is_array($j) ? $j : (is_array($_POST) ? $_POST : array());
 }
 
+/**
+ * پلن‌های قابل نمایش و خرید — یک منبع مشترک با ربات و اپ.
+ * اگر مدیر در پنل «ارسال به اپ» زده باشد (app_plans_override) همان استفاده می‌شود،
+ * وگرنه جدول ng_plans. این‌طوری قیمت سایت، اپ و ربات یکی می‌ماند.
+ */
+function sitePlans()
+{
+    static $cache = null;
+    if ($cache !== null) return $cache;
+    $out = array();
+    $raw = trim((string)getSetting('app_plans_override', ''));
+    if ($raw !== '' && $raw !== '[]') {
+        $j = json_decode($raw, true);
+        if (is_array($j)) {
+            foreach ($j as $p) {
+                if (!is_array($p) || empty($p['id'])) continue;
+                $out[] = array(
+                    'id'          => (int)$p['id'],
+                    'name'        => (string)($p['name'] ?? 'پلن'),
+                    'traffic_gb'  => (float)($p['traffic_gb'] ?? 0),
+                    'days'        => (int)($p['days'] ?? 30),
+                    'price_toman' => (int)($p['price_toman'] ?? 0),
+                    'sort_order'  => (int)($p['sort_order'] ?? 0),
+                );
+            }
+        }
+    }
+    if (!$out) {
+        try {
+            foreach (getDb()->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll() as $r) {
+                $out[] = array(
+                    'id'          => (int)$r['id'],
+                    'name'        => (string)$r['name'],
+                    'traffic_gb'  => (float)$r['traffic_gb'],
+                    'days'        => (int)$r['days'],
+                    'price_toman' => (int)$r['price_toman'],
+                    'sort_order'  => (int)$r['sort_order'],
+                );
+            }
+        } catch (Throwable $e) {}
+    }
+    return $cache = $out;
+}
+
 /* ==================== کاتالوگ ==================== */
 function siteCatalog()
 {
     $db = getDb();
     $plans = array();
-    try {
-        foreach ($db->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll() as $r) {
-            $gb = (float)$r['traffic_gb'];
-            $price = (int)$r['price_toman'];
-            $plans[] = array(
-                'id'          => (int)$r['id'],
-                'name'        => (string)$r['name'],
-                'traffic_gb'  => $gb,
-                'days'        => (int)$r['days'],
-                'price_toman' => $price,
-                'per_gb'      => $gb > 0 ? (int)round($price / $gb) : 0,
-                'sort_order'  => (int)$r['sort_order'],
-            );
-        }
-    } catch (Throwable $e) {}
+    foreach (sitePlans() as $r) {
+        $gb = (float)$r['traffic_gb'];
+        $price = (int)$r['price_toman'];
+        $plans[] = array(
+            'id'          => (int)$r['id'],
+            'name'        => (string)$r['name'],
+            'traffic_gb'  => $gb,
+            'days'        => (int)$r['days'],
+            'price_toman' => $price,
+            'per_gb'      => $gb > 0 ? (int)round($price / $gb) : 0,
+            'sort_order'  => (int)$r['sort_order'],
+        );
+    }
 
     // آمار قابل نمایش (فقط عدد کلی، نه دادهٔ کاربر)
     $stats = array('servers' => 0, 'countries' => 0);
@@ -182,9 +224,8 @@ function siteOrder()
 
     /* ---- مبلغ و حجم ---- */
     if ($planId > 0) {
-        $st = $db->prepare('SELECT * FROM ng_plans WHERE id = ? AND enabled = 1');
-        $st->execute(array($planId));
-        $plan = $st->fetch();
+        $plan = null;
+        foreach (sitePlans() as $cand) if ((int)$cand['id'] === $planId) { $plan = $cand; break; }
         if (!$plan) siteOut(array('ok' => false, 'error' => 'این پلن دیگر موجود نیست.'), 404);
         $gb = (float)$plan['traffic_gb'];
         $days = (int)$plan['days'];

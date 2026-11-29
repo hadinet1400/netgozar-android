@@ -749,7 +749,7 @@ section{padding:44px 0}
 
   <section id="support" class="reveal">
     <div class="wrap">
-      <div class="sh"><span class="kb">07 · SUPPORT</span><h2>پشتیبانی <em>فارسی</em></h2><p id="supSub">هر ساعت از شبانه‌روز، از طریق ربات بله یا تلگرام پاسخ می‌دهیم.</p></div>
+      <div class="sh"><span class="kb">07 · SUPPORT</span><h2>پشتیبانی <em>فارسی</em></h2><p id="supSub">هر ساعت از شبانه‌روز، از طریق ربات بله پاسخ می‌دهیم.</p></div>
       <div class="sup" id="supGrid"></div>
       <div class="final">
         <h2 id="finTitle">همین حالا شروع کنید</h2>
@@ -837,9 +837,9 @@ var DEFAULT={
   {q:"روی چند دستگاه می‌توانم استفاده کنم؟",a:"هر سریال به یک دستگاه متصل می‌شود. برای انتقال به سیستم جدید، از بخش «اشتراک من» گزینهٔ ریست دستگاه را بزنید یا به پشتیبانی پیام دهید."},
   {q:"پرداخت چگونه انجام می‌شود؟",a:"کارت‌به‌کارت. شمارهٔ کارت داخل برنامه و در همین صفحه هست؛ پس از واریز، عکس رسید را در ربات بفرستید تا اشتراک فعال شود."},
   {q:"اگر وصل نشد چه کنم؟",a:"از بخش «عیب‌یابی» داخل برنامه استفاده کنید؛ مشکلات هسته، DNS، پورت و تونل را خودکار شناسایی و رفع می‌کند. در غیر این صورت گزارش را برای پشتیبانی بفرستید."}],
- support:{sub:"هر ساعت از شبانه‌روز، از طریق ربات بله یا تلگرام پاسخ می‌دهیم.",items:[
+ support:{sub:"هر ساعت از شبانه‌روز، از طریق ربات بله پاسخ می‌دهیم.",items:[
   {icon:"chat",accent:"cyan",label:"ربات بله",value:"@netgozar_bot",href:"https://ble.ir/netgozar_bot"},
-  {icon:"send",accent:"blue",label:"تلگرام",value:"پشتیبانی",href:""},
+  {icon:"chat",accent:"cyan",label:"بله",value:"پشتیبانی",href:"https://ble.ir/netgozar_bot"},
   {icon:"mail",accent:"violet",label:"ایمیل",value:"support@netgozar.top",href:"mailto:support@netgozar.top"},
   {icon:"clock",accent:"acid",label:"ساعات پاسخ",value:"۹ صبح تا ۱۲ شب",href:""}]},
  final:{title:"همین حالا شروع کنید",sub:"دانلود رایگان، سریال هدیه از ربات، و اتصال با یک کلیک."},
@@ -847,7 +847,7 @@ var DEFAULT={
   columns:[{title:"محصول",links:[{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"تعرفه‌ها",href:"#pricing"},{label:"تغییرات نسخه",href:"#download"}]},
    {title:"راهنما",links:[{label:"شروع سریع",href:"#how"},{label:"پرسش‌های متداول",href:"#faq"},{label:"مسیریابی هوشمند",href:"#sanction"}]},
    {title:"ارتباط",links:[{label:"پشتیبانی",href:"#support"},{label:"ربات بله",href:"https://ble.ir/netgozar_bot"},{label:"پنل مدیریت",href:"/api/panel/index.html"}]}],
-  social:[{icon:"send",label:"تلگرام",href:""},{icon:"chat",label:"بله",href:"https://ble.ir/netgozar_bot"},{icon:"mail",label:"ایمیل",href:"mailto:support@netgozar.top"},{icon:"globe",label:"وب‌سایت",href:"https://netgozar.top"}],
+  social:[{icon:"chat",label:"بله",href:"https://ble.ir/netgozar_bot"},{icon:"send",label:"تلگرام",href:""},{icon:"mail",label:"ایمیل",href:"mailto:support@netgozar.top"},{icon:"globe",label:"وب‌سایت",href:"https://netgozar.top"}],
   badges:["بدون لاگ","پرداخت امن","ساخت ایران"],copy:"© NetGozar — تمام حقوق محفوظ است."}
 };
 var PACKS=[{id:"all",n:"همه",s:[]},{id:"ai",n:"هوش مصنوعی",s:["openai.com","chatgpt.com","anthropic.com","claude.ai","gemini.google.com","copilot.microsoft.com","perplexity.ai","huggingface.co","midjourney.com","deepseek.com","x.ai","mistral.ai"]},{id:"dev",n:"توسعه‌دهنده",s:["docker.io","docker.com","gcr.io","ghcr.io","npmjs.com","pypi.org","gitlab.com","bitbucket.org","jetbrains.com","azure.com","aws.amazon.com","tensorflow.org","pytorch.org","stackoverflow.com"]},{id:"media",n:"رسانه",s:["youtube.com","youtu.be","googlevideo.com","netflix.com","spotify.com","soundcloud.com","twitch.tv","vimeo.com","bbc.com","cnn.com","medium.com"]},{id:"social",n:"اجتماعی",s:["instagram.com","facebook.com","twitter.com","x.com","tiktok.com","linkedin.com","reddit.com","discord.com","telegram.org","whatsapp.com","pinterest.com"]},{id:"game",n:"بازی",s:["steampowered.com","steamcommunity.com","epicgames.com","riotgames.com","ea.com","ubisoft.com","battle.net","blizzard.com","activision.com","nvidia.com","xbox.com","playstation.com"]}];
@@ -1346,6 +1346,14 @@ function spy(){
 }
 function apply(cfg,extra){
   S.cfg=deep(DEFAULT,cfg||{});
+  // داده‌های قدیمی «تلگرام» بدون لینک را به بله تبدیل می‌کند تا سایت و ربات یکسان باشند
+  (function(){
+    var bale="https://ble.ir/"+(String((extra&&extra.brand&&extra.brand.bot)||"netgozar_bot").replace(/^@/,""));
+    var fix=function(it){if(!it||it.label!=="تلگرام")return it;it.label="بله";if(!it.href)it.href=bale;return it};
+    if(S.cfg.support&&S.cfg.support.items)S.cfg.support.items=S.cfg.support.items.map(fix);
+    if(S.cfg.footer&&S.cfg.footer.social)S.cfg.footer.social=S.cfg.footer.social.map(function(x){if(x&&x.label==="تلگرام"&&!x.href){x.label="بله";x.href=bale}return x});
+    if(S.cfg.support&&/تلگرام/.test(String(S.cfg.support.sub||"")))S.cfg.support.sub=String(S.cfg.support.sub).replace(/\s*یا تلگرام/,"").replace(/تلگرام یا\s*/,"");
+  })();
   if(extra){
     if(extra.plans&&extra.plans.length)S.plans=extra.plans.map(function(p){return{id:p.id,name:p.name,traffic_gb:Number(p.traffic_gb)||0,price_toman:Number(p.price_toman)||0,days:Number(p.days)||30,badge:p.badge||"",features:p.features||[],sort_order:Number(p.sort_order)||0}});
     if(extra.payment)S.pay=extra.payment;
