@@ -78,7 +78,7 @@ function log(level, message) {
   logBuffer.unshift(entry);
   if (logBuffer.length > 1000) logBuffer.length = 1000;
   writeDisk(entry);
-  send('app:log', entry);
+  send('app:log', localize(entry));
   try {
     const tag = lv === 'error' ? 'ERR' : lv === 'warn' ? 'WRN' : lv === 'success' ? 'OK ' : 'INF';
     process.stdout.write(`[NG ${tag}] ${entry.message}\n`);
@@ -91,9 +91,17 @@ const success = m => log('success', m);
 const warn = m => log('warn', m);
 const error = m => log('error', m);
 
+/** نسخهٔ ترجمه‌شدهٔ یک ردیف گزارش برای نمایش (ذخیره دست‌نخورده می‌ماند) */
+function localize(entry) {
+  try {
+    const mt = require('./i18n-main').t;
+    return { time: entry.time, level: entry.level, message: mt(entry.message) };
+  } catch (e) { return entry; }
+}
+
 function getLogs() {
-  if (logBuffer.length) return logBuffer.slice().reverse();
-  return loadFromDisk(400).reverse();   // بعد از اجرای دوباره از دیسک می‌خواند
+  const rows = logBuffer.length ? logBuffer.slice().reverse() : loadFromDisk(400).reverse();
+  return rows.map(localize);
 }
 function getRecent(n = 30) { return logBuffer.slice(0, n); }
 function clearLogs() { logBuffer.length = 0; send('app:log', { time: new Date().toISOString(), level: 'info', message: 'گزارش‌ها پاک شد.' }); return true; }
@@ -125,9 +133,11 @@ function notify(title, body, opts = {}) {
       const icons = require('./icons');
       icon = icons.iconFile('icon.png') || icons.iconFile('logo.png') || undefined;
     } catch {}
+    let mt = (x) => x;
+    try { mt = require('./i18n-main').t; } catch (e) {}
     const n = new Notification({
-      title: String(title || 'NetGozar'),
-      body: String(body || ''),
+      title: String(mt(title || 'NetGozar')),
+      body: String(mt(body || '')),
       icon,
       silent: opts.silent !== false,
       timeoutType: 'default'
