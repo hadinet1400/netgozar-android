@@ -1164,10 +1164,11 @@ function submitBuy(){
       rd.readAsDataURL(file);
     }).then(function(dataUrl){
       if(!dataUrl)throw new Error("خواندن عکس ناموفق بود");
-      return apiCall("receipt",{body:{code:r.code,data:dataUrl}}).then(function(){return r});
+      return apiCall("receipt",{body:{code:r.code,order_id:r.order_id,data:dataUrl}}).then(function(){return r});
     });
   }).then(function(r){
     BUY.result=r;
+    try{localStorage.setItem("ng_last_order",String(r.order_id||""));localStorage.setItem("ng_last_code",String(r.code||""))}catch(e){}
     paintBuyDone(r);
     toast("رسید ثبت شد","ok");
   }).catch(function(e){
@@ -1206,7 +1207,9 @@ function trackOrder(){
   var code=(inp&&inp.value||"").trim().toUpperCase().replace(/^#/,"");
   if(!code){toast("کد پیگیری را وارد کن","wn");return}
   out.innerHTML='<div class="note">در حال بررسی…</div>';
-  fetch(apiRoot()+"site.php?action=order-status&code="+encodeURIComponent(code)+"&_ts="+Date.now(),{cache:"no-store"})
+  var oid="";
+  try{oid=localStorage.getItem("ng_last_order")||""}catch(e){}
+  fetch(apiRoot()+"site.php?action=order-status&code="+encodeURIComponent(code)+(oid?"&order_id="+encodeURIComponent(oid):"")+"&_ts="+Date.now(),{cache:"no-store"})
   .then(function(r){return r.json()}).then(function(d){
     if(!d||!d.ok||!d.order){out.innerHTML='<div class="note dg">'+(E((d&&d.error)||"سفارش پیدا نشد"))+'</div>';return}
     var o=d.order,cls=o.status==="approved"?"ok":(o.status==="pending"?"wn":"dg");
@@ -1320,6 +1323,8 @@ $("sanQ").addEventListener("input",function(){S.sq=this.value.trim().toLowerCase
   });
   var drop=$("buyDrop");
   if(drop)drop.addEventListener("click",function(){var f=$("buyFile");if(f)f.click()});
+  var ti0=$("trackInput");
+  if(ti0&&!ti0.value){try{var lc=localStorage.getItem("ng_last_code");if(lc)ti0.value=lc}catch(e){}}
   var gs=$("gsBtn");
   if(gs)gs.addEventListener("click",function(){
     gs.disabled=true;var old=gs.textContent;gs.textContent="در حال ساخت…";

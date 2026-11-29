@@ -14,13 +14,24 @@ class ReceiptService
     const MAX_BYTES = 12 * 1024 * 1024;   // ۱۲ مگابایت
 
     /* ---------------- مسیر ذخیره ---------------- */
+    /** پوشهٔ ذخیره؛ اگر پوشهٔ پیش‌فرض قابل نوشتن نبود، مسیر جایگزین */
     public static function dir(): string
     {
-        $d = dirname(__DIR__) . '/storage/receipts';
-        if (!is_dir($d)) { @mkdir($d, 0775, true); }
-        $h = $d . '/.htaccess';
-        if (!is_file($h)) @file_put_contents($h, "Require all denied\nDeny from all\n");
-        return $d;
+        static $resolved = null;
+        if ($resolved !== null) return $resolved;
+
+        $base = dirname(__DIR__);
+        $candidates = array($base . '/storage/receipts', $base . '/cache/receipts', sys_get_temp_dir() . '/ng-receipts');
+
+        foreach ($candidates as $d) {
+            if (!is_dir($d)) @mkdir($d, 0775, true);
+            if (is_dir($d) && is_writable($d)) {
+                $h = $d . '/.htaccess';
+                if (!is_file($h)) @file_put_contents($h, "Require no authentication\nRequire all denied\nDeny from all\n");
+                return $resolved = $d;
+            }
+        }
+        return $resolved = $candidates[0];
     }
 
     public static function schema(): void
@@ -186,25 +197,39 @@ class ReceiptService
     }
 
     /** مسیر فایل محلی رسید برای یک سفارش؛ '' اگر نبود */
+    /**
+     * مسیر فایل محلی رسید؛ '' اگر نبود.
+     * اول از ستون receipt_path (منبع اصلی)، بعد جست‌وجو با هر پیشوندی
+     * (r برای ربات، s برای سایت، u برای آپلود دستی) و در آخر پیدا کردن
+     * فایلی که نامش با شناسهٔ سفارش شروع می‌شود.
+     */
     public static function localFile(array $order): string
     {
         $id = (int)($order['id'] ?? 0);
         if ($id <= 0) return '';
 
-        $name = '';
-        if (self::hasCol('receipt_path')) {
-            $st = getDb()->prepare('SELECT receipt_path FROM ng_orders WHERE id = ?');
-            $st->execute(array($id));
-            $name = trim((string)$st->fetchColumn());
+        $name = trim((string)($order['receipt_path'] ?? ''));
+        if ($name === '' && self::hasCol('receipt_path')) {
+            try {
+                $st = getDb()->prepare('SELECT receipt_path FROM ng_orders WHERE id = ?');
+                $st->execute(array($id));
+                $name = trim((string)$st->fetchColumn());
+            } catch (Throwable $e) {}
         }
         if ($name !== '') {
             $p = self::dir() . '/' . basename($name);
-            if (is_file($p)) return $p;
+            if (is_file($p) && filesize($p) > 0) return $p;
         }
 
-        // اگر ستون خالی بود، بر اساس الگوی نام فایل بگرد
-        foreach (glob(self::dir() . '/r' . $id . '-*') ?: array() as $p) {
-            if (is_file($p)) return $p;
+        $dir = self::dir();
+        foreach (array('r', 's', 'u') as $prefix) {
+            $hits = glob($dir . '/' . $prefix . $id . '-*') ?: array();
+            foreach ($hits as $p) if (is_file($p) && filesize($p) > 0) return $p;
+        }
+        // آخرین تلاش: هر فایلی که نامش با شناسهٔ سفارش شروع شود
+        foreach (glob($dir . '/*') ?: array() as $p) {
+            if (!is_file($p)) continue;
+            if (preg_match('/^[a-z]0*' . $id . '-/i', basename($p))) return $p;
         }
         return '';
     }
