@@ -11,6 +11,7 @@ register_shutdown_function(function(){
     }
 });
 try{ if(is_file(__DIR__.'/../config.php')) require_once __DIR__.'/../config.php'; }catch(Throwable $e){}
+if(!defined('NG_BUILD')) define('NG_BUILD','2026-11-29-botsync');
 
 function acDb():PDO{
     static $db=null; if($db!==null)return $db;
@@ -67,6 +68,61 @@ function acBase(){
     $p=rtrim(str_replace('\\','/',dirname(isset($_SERVER['SCRIPT_NAME'])?$_SERVER['SCRIPT_NAME']:'/api/routes')),'/');
     return $s.'://'.$h.$p;
 }
+/* ---------------- پشتیبانی: یک منبع مشترک برای سایت، ربات و اپ ---------------- */
+/** آیدی/لینک چت مستقیم که مدیر از پنل ثبت می‌کند */
+function acChatRaw(){
+    $v=trim((string)acGet('support_chat',''));
+    if($v==='')$v=trim((string)acGet('support_telegram',''));
+    return $v;
+}
+/** تبدیل آیدی به لینک قابل کلیک (فقط برای یوزرنیم یا لینک کامل) */
+function acChatLink($v){
+    $v=trim((string)$v);
+    if($v==='')return '';
+    if(preg_match('#^https?://#i',$v))return $v;
+    if(preg_match('#^@?[A-Za-z][A-Za-z0-9_.]{2,63}$#',$v))return 'https://ble.ir/'.ltrim($v,'@');
+    return '';
+}
+/** آیا مقدار، آیدی عددی بله است؟ */
+function acChatIsNumeric($v){ return (bool)preg_match('/^\d{4,20}$/',trim((string)$v)); }
+
+/**
+ * بلوک پشتیبانی تمیز و یکسان:
+ * - آیتم «تلگرام» بدون لینک حذف می‌شود و با لینک به «بله» تغییر نام می‌دهد
+ * - آیتم‌های تکراری حذف می‌شوند
+ * - «چت مستقیم با پشتیبانی» از تنظیم support_chat اضافه می‌شود
+ */
+function acSupportCanon($landing){
+    $block=(is_array($landing)&&isset($landing['support'])&&is_array($landing['support']))?$landing['support']:array();
+    $sub=isset($block['sub'])?trim((string)$block['sub']):'';
+    $items=(isset($block['items'])&&is_array($block['items']))?$block['items']:array();
+    $out=array();$seen=array();$hours='';
+    foreach($items as $it){
+        if(!is_array($it))continue;
+        $label=trim((string)(isset($it['label'])?$it['label']:''));
+        $value=trim((string)(isset($it['value'])?$it['value']:''));
+        $href=trim((string)(isset($it['href'])?$it['href']:''));
+        if($label==='')continue;
+        if(mb_strpos($label,'ساعت')!==false){$hours=$value;}
+        if(mb_strpos($label,'تلگرام')!==false){
+            if($href==='')continue;            // دکمهٔ بی‌مصرف تلگرام
+            $label='بله';
+        }
+        $key=$label.'|'.$href.'|'.$value;
+        if(isset($seen[$key]))continue;
+        $seen[$key]=1;
+        $out[]=array('icon'=>(string)(isset($it['icon'])?$it['icon']:'chat'),'accent'=>(string)(isset($it['accent'])?$it['accent']:'cyan'),'label'=>$label,'value'=>$value,'href'=>$href);
+    }
+    $chat=acChatRaw();
+    $link=acChatLink($chat);
+    if($chat!==''&&$link!=='') array_unshift($out,array('icon'=>'chat','accent'=>'cyan','label'=>'چت مستقیم با پشتیبانی','value'=>ltrim($chat,'@'),'href'=>$link));
+    elseif(acChatIsNumeric($chat)) array_unshift($out,array('icon'=>'chat','accent'=>'cyan','label'=>'آیدی بله پشتیبانی','value'=>$chat,'href'=>''));
+    if($hours==='') $out[]=array('icon'=>'clock','accent'=>'acid','label'=>'ساعات پاسخ','value'=>'۹ صبح تا ۱۲ شب','href'=>'');
+    if($sub==='') $sub='هر ساعت از شبانه‌روز، از طریق بله پاسخ می‌دهیم.';
+    if(mb_strpos($sub,'تلگرام')!==false) $sub=trim(preg_replace('/\s*(یا|و)?\s*تلگرام/iu','',$sub));
+    return array('sub'=>$sub,'items'=>$out,'hours'=>$hours,'chat'=>$chat,'chatLink'=>$link,'chatNumeric'=>acChatIsNumeric($chat));
+}
+
 function acConfig(){
     $brand=acJson('app_brand',array());
     $bot=(string)(isset($brand['bot'])?$brand['bot']:acGet('bot_username','netgozar_bot'));
@@ -91,15 +147,20 @@ function acConfig(){
         array('title'=>'پلن بخرید','text'=>'کارت‌به‌کارت کنید و عکس رسید را بفرستید.'),
         array('title'=>'سریال را وارد کنید','text'=>'در بخش اشتراک‌ها فعال کنید تا سرورها اضافه شوند.')
     );
+    $landing=acJson('app_landing',array());
+    $sup=acSupportCanon($landing);
+    if(is_array($landing)){ $landing['support']=array('sub'=>$sup['sub'],'items'=>$sup['items']); }
     return array(
+        'supportChat'=>$sup['chat'],
+        'supportChatLink'=>$sup['chatLink'],
         'brand'=>array('name'=>(string)(isset($brand['name'])?$brand['name']:'NetGozar'),'tagline'=>(string)(isset($brand['tagline'])?$brand['tagline']:'تحریم‌شکن امن و بهینه‌ساز بازی'),'website'=>$site,'bot'=>$bot,'botLink'=>(string)(isset($brand['botLink'])?$brand['botLink']:('https://ble.ir/'.ltrim($bot,'@'))),'telegram'=>(string)(isset($brand['telegram'])?$brand['telegram']:acGet('support_telegram','')),'email'=>(string)(isset($brand['email'])?$brand['email']:acGet('support_email','')),'cloudId'=>(string)(isset($brand['cloudId'])?$brand['cloudId']:'cloud-netgozar')),
-        'support'=>acJson('app_support',array()),
+        'support'=>array('sub'=>$sup['sub'],'items'=>$sup['items']),
         'about'=>acJson('app_about',array()),
         'plans'=>$plans,
         'payment'=>array('card'=>acGet('card_number',''),'holder'=>acGet('card_holder',''),'note'=>(string)(acJson('app_payment',array())['note'] ?? 'پس از کارت‌به‌کارت، رسید را در ربات بفرستید.'),'pricePerGb'=>(int)acGet('price_per_gb','0'),'minCustomGb'=>(float)acGet('min_custom_gb','1')),
         'buySteps'=>$steps,
         'sanctionSites'=>acJson('app_sanction_sites',array()),
-        'landing'=>acJson('app_landing',array()),
+        'landing'=>$landing,
         'core'=>$coreBlock,
         'latest'=>array('version'=>acGet('app_version','1.4.0'),'url'=>acGet('app_download_url',''),'sha256'=>strtolower(acGet('app_download_sha256','')),'notes'=>acGet('app_release_notes','')),
         'serverTime'=>time()
@@ -109,6 +170,11 @@ function acConfig(){
 acHead();
 if((isset($_SERVER['REQUEST_METHOD'])?$_SERVER['REQUEST_METHOD']:'')==='OPTIONS'){http_response_code(204);exit;}
 $action=(string)(isset($_GET['action'])?$_GET['action']:'');
+
+if($action==='build'){
+    $c=acChatRaw();
+    acOut(array('build'=>NG_BUILD,'supportChat'=>$c,'supportChatLink'=>acChatLink($c),'supportNumeric'=>acChatIsNumeric($c)),200,0);
+}
 
 if($action==='save'){
     if(!acAuth())acOut(array('error'=>'نیاز به ورود','code'=>'AUTH'),401);

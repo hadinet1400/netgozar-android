@@ -148,14 +148,46 @@ class BaleBotService
         return $d;
     }
 
-    /** بخش پشتیبانی سایت: زیرنویس، آیتم‌ها و ساعات */
+    /** حذف هر اشاره به تلگرام از متن‌های قدیمی ذخیره‌شده */
+    private function noTelegram($t)
+    {
+        $t = (string)$t;
+        if (mb_stripos($t, 'تلگرام') === false) return $t;
+        $t = preg_replace('/\s*(یا|و)?\s*تلگرام/iu', '', $t);
+        return trim((string)$t);
+    }
+
+    /** آیدی/لینک چت مستقیم که مدیر از پنل ثبت می‌کند */
+    private function supportChat()
+    {
+        static $v = null;
+        if ($v !== null) return $v;
+        $v = trim((string)getSetting('support_chat', ''));
+        if ($v === '') $v = trim((string)getSetting('support_telegram', ''));
+        return $v;
+    }
+
+    private function supportChatLink()
+    {
+        $v = $this->supportChat();
+        if ($v === '') return '';
+        if (preg_match('#^https?://#i', $v)) return $v;
+        if (preg_match('/^@?[A-Za-z][A-Za-z0-9_.]{2,63}$/', $v)) return 'https://ble.ir/' . ltrim($v, '@');
+        return '';
+    }
+
+    /**
+     * بخش پشتیبانی — همان قواعد سرور (app-config) تا سایت و ربات یکسان باشند:
+     * تلگرام بی‌لینک حذف، آیتم تکراری حذف، «چت مستقیم» از تنظیم پشتیبانی اضافه.
+     */
     private function landingSupport()
     {
         $l = $this->landingData();
         $sup = isset($l['support']) && is_array($l['support']) ? $l['support'] : array();
         $items = isset($sup['items']) && is_array($sup['items']) ? $sup['items'] : array();
-        $hours = '';
-        $lines = array();
+        $sub = trim((string)($sup['sub'] ?? ''));
+
+        $lines = array(); $seen = array(); $hours = '';
         foreach ($items as $it) {
             if (!is_array($it)) continue;
             $label = trim((string)($it['label'] ?? ''));
@@ -163,14 +195,29 @@ class BaleBotService
             $href  = trim((string)($it['href'] ?? ''));
             if ($label === '') continue;
             if (mb_strpos($label, 'ساعت') !== false) { $hours = $value; continue; }
-            if ($value === '' && $href === '') continue;
+            if (mb_strpos($label, 'تلگرام') !== false) {
+                if ($href === '') continue;
+                $label = 'بله';
+            }
+            if (mb_strpos($label, 'چت مستقیم') !== false) continue;   // جدا و در دکمه می‌آید
+            $key = $label . '|' . $href . '|' . $value;
+            if (isset($seen[$key])) continue;
+            $seen[$key] = 1;
             if ($href !== '' && preg_match('#^https?://#i', $href)) {
                 $lines[] = '• <a href="' . htmlspecialchars($href) . '">' . htmlspecialchars($label) . '</a>' . ($value !== '' ? ' — ' . htmlspecialchars($value) : '');
             } else {
                 $lines[] = '• ' . htmlspecialchars($label) . ($value !== '' ? ': <b>' . htmlspecialchars($value) . '</b>' : '');
             }
         }
-        return array('sub' => (string)($sup['sub'] ?? ''), 'hours' => $hours, 'lines' => $lines);
+
+        $chat = $this->supportChat();
+        $chatLink = $this->supportChatLink();
+        if ($chatLink !== '') $lines = array_merge(array('• چت مستقیم با پشتیبانی: <a href="' . htmlspecialchars($chatLink) . '">' . htmlspecialchars(ltrim($chat, '@')) . '</a>'), $lines);
+        elseif (preg_match('/^\d{4,20}$/', $chat)) $lines = array_merge(array('• آیدی بله پشتیبانی: <b>' . htmlspecialchars($chat) . '</b>'), $lines);
+
+        if ($sub !== '' && mb_strpos($sub, 'تلگرام') !== false) $sub = trim(preg_replace('/\s*(یا|و)?\s*تلگرام/iu', '', $sub));
+
+        return array('sub' => $sub, 'hours' => $hours, 'lines' => $lines, 'chat' => $chat, 'chatLink' => $chatLink);
     }
 
     /** دکمه‌های دلخواه که مدیر از پنل یا داخل ربات اضافه می‌کند */
@@ -627,6 +674,10 @@ class BaleBotService
             . "<i>برای پاسخ، روی همین پیام ریپلای کنید.</i>";
 
         $admins = preg_split('/[,\s]+/', trim((string)getSetting('admin_bale_ids', '')));
+        // آیدی عددی «چت مستقیم» هم مقصد پیام است
+        $chatIdSupport = $this->supportChat();
+        if (preg_match('/^\d{4,20}$/', $chatIdSupport)) $admins[] = $chatIdSupport;
+        $admins = array_values(array_unique(array_filter(array_map('trim', $admins), 'strlen')));
         $sent = 0;
         foreach ($admins as $a) {
             if ($a === '') continue;
@@ -720,11 +771,15 @@ class BaleBotService
             . "📅 انقضا: {$exp}\n\n"
             . "📋 <i>روی سریال بزنید تا کپی شود، سپس در نرم‌افزار وارد کنید.</i>";
 
-        $this->inline($chatId, $text, [
-            [['text' => '📊 وضعیت', 'callback_data' => 'status'], ['text' => '🛒 خرید حجم', 'callback_data' => 'shop']],
-            [['text' => '⬇️ دانلود نرم‌افزار', 'url' => $this->siteUrl()]],
-            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
-        ]);
+        $b = $this->btnLabels();
+        $rows = array(
+            array(array('text' => $b['status'], 'callback_data' => 'status'), array('text' => $b['shop'], 'callback_data' => 'shop')),
+        );
+        $dl = trim((string)getSetting('app_download_url', ''));
+        if ($dl === '' || !preg_match('#^https?://#i', $dl)) $dl = $this->siteUrl();
+        $rows[] = array(array('text' => $b['download'], 'url' => $dl));
+        $rows[] = array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu'));
+        $this->inline($chatId, $text, $rows);
     }
 
     private function cmdStatus($chatId, $userId)
@@ -764,9 +819,10 @@ class BaleBotService
             }
         } catch (Throwable $e) {}
 
+        $b = $this->btnLabels();
         $this->inline($chatId, $text, [
-            [['text' => '🛒 خرید حجم', 'callback_data' => 'shop'], ['text' => '🔄 تمدید', 'callback_data' => 'renewmenu']],
-            [['text' => '🔑 سریال', 'callback_data' => 'serial'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'status']],
+            [['text' => $b['shop'], 'callback_data' => 'shop'], ['text' => '🔄 تمدید', 'callback_data' => 'renewmenu']],
+            [['text' => $b['serial'], 'callback_data' => 'serial'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'status']],
             [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
         ]);
     }
@@ -1309,8 +1365,9 @@ class BaleBotService
             }
         }
 
+        $b = $this->btnLabels();
         $buttons[] = array(
-            array('text' => '🛒 فروشگاه', 'callback_data' => 'shop'),
+            array('text' => $b['shop'], 'callback_data' => 'shop'),
             array('text' => '🔄 بروزرسانی', 'callback_data' => 'orders'),
         );
         $buttons[] = array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu'));
@@ -1351,9 +1408,10 @@ class BaleBotService
     private function cmdSupport($chatId)
     {
         $site = $this->landingSupport();
-        $rawLink = trim((string)getSetting('support_telegram', ''));
-        // لینک پشتیبانی: اگر لینک بله ثبت شده باشد همان، وگرنه ربات خودمان در بله
-        $link = ($rawLink !== '' && preg_match('#^https?://#i', $rawLink)) ? $rawLink : $this->baleLink();
+        // چت مستقیم: آیدی/لینکی که مدیر از پنل ثبت کرده؛ اگر نبود، خود ربات در بله
+        $chatLink = $site['chatLink'] !== '' ? $site['chatLink'] : '';
+        $link = $chatLink !== '' ? $chatLink : $this->baleLink();
+        $chatNumeric = ($chatLink === '' && preg_match('/^\d{4,20}$/', (string)$site['chat']));
         $em = trim((string)getSetting('support_email', ''));
 
         $hours = $this->tx('bot_support_hours', $site['hours'] !== '' ? $site['hours'] : '۹ صبح تا ۱۲ شب');
@@ -1362,25 +1420,27 @@ class BaleBotService
             . "اگر اتصال برقرار نمی‌شود، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و همین‌جا بفرستید.";
         if ($site['lines']) $fallback = implode("\n", $site['lines']);
 
-        $body = $this->tx('bot_support_text', $fallback);
-        $note = $this->tx('bot_support_note', 'پاسخ‌گویی در ساعات کاری انجام می‌شود؛ خارج از آن، پیام شما در صف می‌ماند.');
+        $body = $this->noTelegram($this->tx('bot_support_text', $fallback));
+        $note = $this->noTelegram($this->tx('bot_support_note', 'پاسخ‌گویی در ساعات کاری انجام می‌شود؛ خارج از آن، پیام شما در صف می‌ماند.'));
 
         $text = "💬 <b>پشتیبانی NetGozar</b>\n"
             . "━━━━━━━━━━━━━━━━━━\n\n"
             . "🕐 ساعات پاسخ‌گویی: <b>{$hours}</b>\n"
+            . ($chatNumeric ? "🆔 آیدی پشتیبانی: <code>" . htmlspecialchars($site['chat']) . "</code>\n" : '')
             . ($em !== '' ? "📧 <code>{$em}</code>\n" : '')
             . "\n" . $body . "\n\n"
             . "<i>" . $note . "</i>";
 
         $rows = array();
-        $rows[] = array(array('text' => '💬 پشتیبانی در بله', 'url' => $link));
+        $rows[] = array(array('text' => $chatLink !== '' ? '💬 چت مستقیم با پشتیبانی' : '💬 پشتیبانی در بله', 'url' => $link));
         if ($em !== '') $rows[] = array(array('text' => '📧 ایمیل', 'url' => 'mailto:' . $em));
         $rows[] = array(array('text' => '✍️ نوشتن پیام به پشتیبانی', 'callback_data' => 'supmsg'));
+        $b = $this->btnLabels();
         $rows[] = array(
-            array('text' => '📋 سفارش‌های من', 'callback_data' => 'orders'),
-            array('text' => '🔑 سریال من', 'callback_data' => 'serial'),
+            array('text' => $b['orders'], 'callback_data' => 'orders'),
+            array('text' => $b['serial'], 'callback_data' => 'serial'),
         );
-        $rows[] = array(array('text' => '❓ راهنما', 'callback_data' => 'help'), array('text' => '🏠 منو', 'callback_data' => 'menu'));
+        $rows[] = array(array('text' => $b['help'], 'callback_data' => 'help'), array('text' => '🏠 منو', 'callback_data' => 'menu'));
 
         $this->inline($chatId, $text, $rows);
     }
@@ -1445,7 +1505,7 @@ class BaleBotService
 
     private function cmdHelp($chatId)
     {
-        $custom = $this->tx('bot_help_text', '');
+        $custom = $this->noTelegram($this->tx('bot_help_text', ''));
         if ($custom !== '') {
             $text = "❓ <b>راهنمای NetGozar</b>\n"
                 . "━━━━━━━━━━━━━━━━━━\n\n"
@@ -1475,10 +1535,43 @@ class BaleBotService
         $b = $this->btnLabels();
         $rows = array(
             array(array('text' => $b['serial'], 'callback_data' => 'serial'), array('text' => $b['shop'], 'callback_data' => 'shop')),
-            array(array('text' => $b['status'], 'callback_data' => 'status'), array('text' => '💬 پشتیبانی', 'callback_data' => 'support')),
+            array(array('text' => $b['status'], 'callback_data' => 'status'), array('text' => $b['support'], 'callback_data' => 'support')),
             array(array('text' => '🏠 منوی اصلی', 'callback_data' => 'menu')),
         );
         $this->inline($chatId, $text, $rows);
+    }
+
+    /**
+     * پیش‌نمایش آنچه کاربر در ربات می‌بیند — برای بررسی هماهنگی با سایت از پنل.
+     * هیچ پیامی به بله نمی‌فرستد.
+     */
+    public function preview()
+    {
+        $site = $this->landingSupport();
+        $hours = $this->tx('bot_support_hours', $site['hours'] !== '' ? $site['hours'] : '۹ صبح تا ۱۲ شب');
+        $body = $this->noTelegram($this->tx('bot_support_text', $site['lines'] ? implode("\n", $site['lines']) : '—'));
+        $note = $this->noTelegram($this->tx('bot_support_note', 'پاسخ‌گویی در ساعات کاری انجام می‌شود؛ خارج از آن، پیام شما در صف می‌ماند.'));
+        $chatLink = $site['chatLink'] !== '' ? $site['chatLink'] : $this->baleLink();
+        $helpCustom = trim((string)getSetting('bot_help_text', '')) !== '';
+
+        return array(
+            'ok' => true,
+            'labels' => $this->btnLabels(),
+            'customButtons' => $this->customButtons(),
+            'showDownload' => $this->showSection('bot_show_download'),
+            'showSupport' => $this->showSection('bot_show_support'),
+            'ordersLimit' => max(3, min(15, (int)getSetting('bot_orders_limit', '8'))),
+            'support' => array(
+                'hours' => $hours,
+                'body' => $body,
+                'note' => $note,
+                'chat' => $site['chat'],
+                'chatLink' => $chatLink,
+                'buttonLabel' => $site['chatLink'] !== '' ? '💬 چت مستقیم با پشتیبانی' : '💬 پشتیبانی در بله',
+            ),
+            'helpCustom' => $helpCustom,
+            'siteUrl' => $this->siteUrl(),
+        );
     }
 
     /* ==================== ADMIN NOTIFY ==================== */
