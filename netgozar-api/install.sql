@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS `ng_orders` (
   `receipt_image` TEXT          NULL,
   `receipt_path`  VARCHAR(255)  NULL,
   `receipt_note`  VARCHAR(255)  NULL,
+  `site_code`     VARCHAR(16)   NULL,
   `admin_note`    TEXT          NULL,
   `created_at`    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME      NULL,
@@ -423,6 +424,22 @@ SET @sql := IF(
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='receipt_path'),
   'DO 0',
   'ALTER TABLE `ng_orders` ADD COLUMN `receipt_path` VARCHAR(255) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.site_code
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_orders' AND column_name='site_code'),
+  'DO 0',
+  'ALTER TABLE `ng_orders` ADD COLUMN `site_code` VARCHAR(16) NULL'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_orders.site_code index
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=@db AND table_name='ng_orders' AND index_name='idx_site_code'),
+  'DO 0',
+  'ALTER TABLE `ng_orders` ADD INDEX `idx_site_code` (`site_code`)'
 );
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 

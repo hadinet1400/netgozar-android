@@ -1,0 +1,261 @@
+<?php
+/**
+ * routes/site.php — API عمومی سایت (بدون نیاز به ورود مدیر)
+ *
+ * چرا لازم است؟ صفحهٔ اصلی سایت از مرورگر به `ng_plans` و تنظیمات پرداخت
+ * دسترسی ندارد. اینجا فقط داده‌های عمومی خوانده می‌شود و ثبت سفارش از سایت
+ * با همان منطق و همان جدول سفارش‌های ربات انجام می‌گیرد.
+ *
+ * اکشن‌ها:
+ *   GET  ?action=catalog                 → پلن‌ها، نرخ هر گیگ، کارت، ربات، آمارهای قابل نمایش
+ *   POST ?action=order  {plan_id|gb, serial, name}
+ *   GET  ?action=order-status&code=...   → وضعیت سفارش با کد پیگیری
+ *
+ * امنیت: فقط خواندن دادهٔ عمومی + ثبت سفارش. هیچ دادهٔ خصوصی یا مدیریتی نیست.
+ */
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ob_start();
+
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/ratelimit.php';
+
+$action = (string)(isset($_GET['action']) ? $_GET['action'] : '');
+
+function siteOut($d, $code = 200)
+{
+    while (ob_get_level() > 0) ob_end_clean();
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function siteBody()
+{
+    $raw = file_get_contents('php://input');
+    $j = ($raw !== '' && $raw !== false) ? json_decode($raw, true) : null;
+    return is_array($j) ? $j : (is_array($_POST) ? $_POST : array());
+}
+
+/* ==================== کاتالوگ ==================== */
+function siteCatalog()
+{
+    $db = getDb();
+    $plans = array();
+    try {
+        foreach ($db->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll() as $r) {
+            $gb = (float)$r['traffic_gb'];
+            $price = (int)$r['price_toman'];
+            $plans[] = array(
+                'id'          => (int)$r['id'],
+                'name'        => (string)$r['name'],
+                'traffic_gb'  => $gb,
+                'days'        => (int)$r['days'],
+                'price_toman' => $price,
+                'per_gb'      => $gb > 0 ? (int)round($price / $gb) : 0,
+                'sort_order'  => (int)$r['sort_order'],
+            );
+        }
+    } catch (Throwable $e) {}
+
+    // آمار قابل نمایش (فقط عدد کلی، نه دادهٔ کاربر)
+    $stats = array('servers' => 0, 'countries' => 0);
+    try {
+        $stats['servers'] = (int)$db->query('SELECT COUNT(*) FROM ng_servers WHERE enabled = 1')->fetchColumn();
+        $stats['countries'] = (int)$db->query("SELECT COUNT(DISTINCT country) FROM ng_servers WHERE enabled = 1 AND country <> ''")->fetchColumn();
+    } catch (Throwable $e) {}
+
+    $planCount = 0;
+    try { $planCount = (int)$db->query('SELECT COUNT(*) FROM ng_users')->fetchColumn(); } catch (Throwable $e) {}
+
+    return array(
+        'ok'      => true,
+        'plans'   => $plans,
+        'payment' => array(
+            'card'        => (string)getSetting('card_number', ''),
+            'holder'      => (string)getSetting('card_holder', ''),
+            'price_per_gb'=> (int)getSetting('price_per_gb', '0'),
+            'min_custom_gb' => (float)getSetting('min_custom_gb', '1'),
+            'note'        => (string)getSetting('payment_note', 'پس از کارت‌به‌کارت، رسید را در ربات بفرستید.'),
+        ),
+        'bot'     => array(
+            'username' => (string)getSetting('bot_username', ''),
+            'link'     => 'https://ble.ir/' . ltrim((string)getSetting('bot_username', ''), '@'),
+        ),
+        'support' => array(
+            'telegram' => (string)getSetting('support_telegram', ''),
+            'email'    => (string)getSetting('support_email', ''),
+            'site'     => (string)getSetting('site_url', ''),
+        ),
+        'app'     => array(
+            'version'  => (string)getSetting('app_version', ''),
+            'url'      => (string)getSetting('app_download_url', ''),
+            'sha256'   => (string)getSetting('app_download_sha256', ''),
+            'notes'    => (string)getSetting('app_release_notes', ''),
+        ),
+        'stats'   => $stats,
+        'users'   => $planCount,
+        'serverTime' => time(),
+    );
+}
+
+/* ==================== اسکیما ==================== */
+function siteEnsureSchema()
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!ReceiptColumnExists(getDb(), 'site_code')) {
+            getDb()->exec("ALTER TABLE ng_orders ADD COLUMN `site_code` VARCHAR(16) NULL");
+            getDb()->exec("ALTER TABLE ng_orders ADD INDEX `idx_site_code` (`site_code`)");
+        }
+    } catch (Throwable $e) {}
+}
+
+/* ==================== ثبت سفارش ==================== */
+function siteOrder()
+{
+    ngRateLimit('site-order:' . ngClientIp(), 10, 300);
+
+    $in = siteBody();
+    $serial = strtoupper(trim((string)($in['serial'] ?? '')));
+    $name   = trim((string)($in['name'] ?? ''));
+    $planId = (int)($in['plan_id'] ?? 0);
+    $gb     = (float)($in['gb'] ?? 0);
+
+    if ($name !== '' && (mb_strlen($name) > 60 || preg_match('/[\r\n\t]/', $name))) {
+        siteOut(array('ok' => false, 'error' => 'نام واردشده معتبر نیست.'), 400);
+    }
+
+    $db = getDb();
+
+    /* ---- پیدا کردن کاربر ---- */
+    $user = null;
+    if ($serial !== '' && preg_match('/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $serial)) {
+        $st = $db->prepare('SELECT * FROM ng_users WHERE serial_key = ?');
+        $st->execute(array($serial));
+        $user = $st->fetch() ?: null;
+        if (!$user) siteOut(array('ok' => false, 'error' => 'سریال پیدا نشد. اگر سریال ندارید، اول از ربات سریال رایگان بگیرید.'), 404);
+    }
+
+    /* ---- مبلغ و حجم ---- */
+    if ($planId > 0) {
+        $st = $db->prepare('SELECT * FROM ng_plans WHERE id = ? AND enabled = 1');
+        $st->execute(array($planId));
+        $plan = $st->fetch();
+        if (!$plan) siteOut(array('ok' => false, 'error' => 'این پلن دیگر موجود نیست.'), 404);
+        $gb = (float)$plan['traffic_gb'];
+        $days = (int)$plan['days'];
+        $amount = (int)$plan['price_toman'];
+        $type = 'buy';
+    } else {
+        $ppg = (int)getSetting('price_per_gb', '0');
+        $minGb = (float)getSetting('min_custom_gb', '1');
+        if ($ppg <= 0) siteOut(array('ok' => false, 'error' => 'فروش حجم دلخواه فعلاً فعال نیست.'), 400);
+        if ($gb < $minGb || $gb > 1000) siteOut(array('ok' => false, 'error' => "حجم باید بین {$minGb} و ۱۰۰۰ گیگ باشد."), 400);
+        $amount = (int)round($gb * $ppg);
+        $days = 30;
+        $type = 'custom';
+    }
+
+    if (!$user) {
+        siteOut(array('ok' => false, 'error' => 'برای ثبت سفارش، سریال خود را وارد کنید یا از ربات خرید کنید.', 'code' => 'NO_SERIAL'), 400);
+    }
+
+    /* ---- ثبت سفارش ---- */
+    $st = $db->prepare('INSERT INTO ng_orders (user_id, plan_id, type, amount_toman, traffic_gb, days) VALUES (?,?,?,?,?,?)');
+    $st->execute(array((int)$user['id'], $planId > 0 ? $planId : null, $type, $amount, $gb, $days));
+    $orderId = (int)$db->lastInsertId();
+
+    // کد پیگیری قطعی: از شناسهٔ سفارش و سریال، تا بعداً قابل بازسازی باشد
+    siteEnsureSchema();
+    $code = strtoupper(substr(hash('sha256', $orderId . '|' . $user['serial_key']), 0, 8));
+    if (ReceiptColumnExists($db, 'site_code')) {
+        try { $db->prepare('UPDATE ng_orders SET site_code = ? WHERE id = ?')->execute(array($code, $orderId)); } catch (Throwable $e) {}
+    }
+    if ($name !== '') {
+        try { $db->prepare('UPDATE ng_users SET username = ? WHERE id = ? AND (username IS NULL OR username = ?)')->execute(array($name, (int)$user['id'], '')); } catch (Throwable $e) {}
+    }
+
+    logAction((int)$user['id'], 'order_created_site', "order={$orderId} amount={$amount}");
+    ngCacheFlushPublic();
+
+    siteOut(array(
+        'ok'        => true,
+        'order_id'  => $orderId,
+        'code'      => $code,
+        'amount'    => $amount,
+        'gb'        => $gb,
+        'days'      => $days,
+        'type'      => $type,
+        'card'      => (string)getSetting('card_number', ''),
+        'holder'    => (string)getSetting('card_holder', ''),
+        'bot_link'  => 'https://ble.ir/' . ltrim((string)getSetting('bot_username', ''), '@'),
+        'message'   => 'سفارش ثبت شد. مبلغ را کارت‌به‌کارت کنید و عکس رسید را در ربات بفرستید.',
+    ));
+}
+
+function ReceiptColumnExists($db, $col)
+{
+    try {
+        $s = $db->prepare('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?');
+        $s->execute(array('ng_orders', $col));
+        return ((int)$s->fetchColumn() > 0);
+    } catch (Throwable $e) { return false; }
+}
+
+function ngCacheFlushPublic()
+{
+    try {
+        $dir = __DIR__ . '/../cache';
+        foreach (glob($dir . '/*.json') ?: array() as $f) @unlink($f);
+    } catch (Throwable $e) {}
+}
+
+/* ==================== وضعیت سفارش ==================== */
+function siteOrderStatus()
+{
+    $code = strtoupper(trim((string)(isset($_GET['code']) ? $_GET['code'] : '')));
+    if ($code === '') siteOut(array('ok' => false, 'error' => 'کد پیگیری لازم است.'), 400);
+    ngRateLimit('site-status:' . ngClientIp(), 30, 60);
+
+    $db = getDb();
+    if ($code !== '' && preg_match('/^[A-Z0-9]{6,16}$/', $code) && ReceiptColumnExists($db, 'site_code')) {
+        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE site_code = ? LIMIT 1');
+        $st->execute(array($code));
+    } else {
+        siteOut(array('ok' => false, 'error' => 'کد پیگیری معتبر نیست.'), 400);
+    }
+    $o = $st->fetch();
+    if (!$o) siteOut(array('ok' => false, 'error' => 'سفارش پیدا نشد.'), 404);
+
+    siteOut(array(
+        'ok' => true,
+        'order' => array(
+            'id' => (int)$o['id'],
+            'status' => (string)$o['status'],
+            'status_fa' => $o['status'] === 'pending' ? 'در انتظار بررسی' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده'),
+            'gb' => (float)$o['traffic_gb'],
+            'days' => (int)$o['days'],
+            'amount' => (int)$o['amount_toman'],
+            'note' => (string)($o['admin_note'] ?? ''),
+            'created_at' => (string)$o['created_at'],
+        ),
+    ));
+}
+
+/* ==================== مسیر‌دهی ==================== */
+try {
+    if ($action === 'catalog') siteOut(siteCatalog());
+    elseif ($action === 'order') {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') siteOut(array('ok' => false, 'error' => 'متد نامعتبر'), 405);
+        siteOrder();
+    } elseif ($action === 'order-status') siteOrderStatus();
+    else siteOut(array('ok' => false, 'error' => 'اکشن نامعتبر', 'available' => array('catalog', 'order', 'order-status')), 400);
+} catch (Throwable $e) {
+    siteOut(array('ok' => false, 'error' => 'خطای سرور'), 500);
+}
