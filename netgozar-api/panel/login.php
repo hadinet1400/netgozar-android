@@ -17,6 +17,10 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+// بافر خروجی: اگر config.php یا هر فایلی خروجی ناخواسته (BOM/فاصله) تولید کند،
+// هدر Location همچنان ارسال می‌شود و صفحه سفید/بدون‌انتقال پیش نمی‌آید.
+ob_start();
+
 $NG_TTL = 604800;
 $DONE = false;
 
@@ -57,6 +61,20 @@ if ($CFG === null) {
 } else {
     try { require_once $CFG; } catch (Exception $e) { $FATAL = 'config.php: ' . $e->getMessage(); }
     catch (Error $e) { $FATAL = 'config.php: ' . $e->getMessage(); }
+}
+
+// همان توابع ساخت/بررسی توکن که پنل استفاده می‌کند؛ تضمین سازگاری امضا و کلید
+$ADMIN_LIB = false;
+if ($FATAL === '') {
+    $libPath = dirname(__DIR__) . '/routes/admin.php';
+    if (is_file($libPath)) {
+        try {
+            if (!defined('NG_LIB_ONLY')) define('NG_LIB_ONLY', 1);
+            require_once $libPath;      // با NG_LIB_ONLY روتر آن اجرا نمی‌شود
+            $ADMIN_LIB = function_exists('ngTokenMake') && function_exists('ngTokenRead');
+        } catch (Exception $e) { $ADMIN_LIB = false; }
+        catch (Error $e) { $ADMIN_LIB = false; }
+    }
 }
 
 /* ---------- دیتابیس ---------- */
@@ -112,6 +130,25 @@ function lgMask($s) {
     if ($len <= 1) return $s === '' ? '(خالی)' : $s;
     $f = function_exists('mb_substr') ? mb_substr($s, 0, 1, 'UTF-8') : substr($s, 0, 1);
     return $f . str_repeat('•', min(14, $len - 1));
+}
+
+/* ---------- انتقال مقاوم: هدر، و اگر هدر ممکن نبود HTML ---------- */
+function lgGo($target) {
+    while (ob_get_level() > 0) { ob_end_clean(); }
+    if (!headers_sent()) {
+        header('Location: ' . $target, true, 302);
+        exit;
+    }
+    $u = htmlspecialchars($target, ENT_QUOTES, 'UTF-8');
+    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
+       . '<meta http-equiv="refresh" content="0;url=' . $u . '">'
+       . '<title>انتقال به پنل</title></head>'
+       . '<body style="font:15px/1.9 Tahoma,sans-serif;background:#04080f;color:#e8ecf8;padding:24px">'
+       . '<p>ورود موفق بود.</p>'
+       . '<p><a href="' . $u . '" style="color:#22d3ee;font-weight:700">اگر منتقل نشدی، اینجا را بزن</a></p>'
+       . '<script>try{location.replace(' . json_encode($target) . ')}catch(e){}</script>'
+       . '</body></html>';
+    exit;
 }
 
 /* ---------- کلید امضای نشست (همان منطق admin.php) ---------- */
@@ -288,6 +325,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $FATAL === '') {
 
                         $secret = lgSecret($db);
                         $token = lgToken($name, (int)$row['id'], $secret);
+                        $tokenCheck = 'builtin';
+                        if ($ADMIN_LIB) {
+                            try {
+                                $t2 = ngTokenMake($name, (int)$row['id']);
+                                $d2 = ngTokenRead($t2);
+                                if (is_array($d2) && (string)$d2['u'] === (string)$name) { $token = $t2; $tokenCheck = 'ok'; }
+                                else { $tokenCheck = 'fail'; }
+                            } catch (Exception $e) { $tokenCheck = 'fail'; }
+                            catch (Error $e) { $tokenCheck = 'fail'; }
+                        }
                         lgSetCookie($token);
 
                         try { $db->prepare("INSERT INTO ng_logs (user_id, action, detail, ip_address) VALUES (?,?,?,?)")
@@ -297,8 +344,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $FATAL === '') {
                         $target = 'index.html';
                         if (isset($_GET['next']) && preg_match('/^[a-zA-Z0-9._-]+\.html$/', (string)$_GET['next'])) $target = (string)$_GET['next'];
                         $base = rtrim(dirname(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/panel/login.php'), '/');
-                        header('Location: ' . ($base === '' ? '' : $base) . '/' . $target, true, 302);
-                        exit;
+                        lgGo(($base === '' ? '' : $base) . '/' . $target . '?welcome=1');
                     }
                 }
             } catch (Exception $e) {
@@ -440,6 +486,10 @@ $hasCookie = !empty($_COOKIE['ng_token']);
 <b>https</b>     <?= lgIsHttps() ? 'yes' : 'no' ?>
 
 <b>error</b>     <?= $h($errorCode ?: '—') ?>
+
+<b>tokenCheck</b> <?= $h(isset($tokenCheck) ? $tokenCheck : '—') ?>
+
+<b>adminLib</b>  <?= $ADMIN_LIB ? 'loaded' : 'not loaded' ?>
 
     </div>
     <?php if ($admins): ?>
