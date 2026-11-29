@@ -127,15 +127,23 @@ function ngAdminSchema(): array {
         UNIQUE KEY uniq_ng_admin_user (username)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $cols = ngCols('ng_admins');
-    $user = 'username';
-    foreach (array('username','user','user_name','name','login') as $c) if (isset($cols[$c])) { $user = $c; break; }
-    $pass = null;
-    foreach (array('pass_hash','password_hash','password','passwd','pass') as $c) if (isset($cols[$c])) { $pass = $c; break; }
-    if ($pass === null) {
-        try { ngDb()->exec("ALTER TABLE ng_admins ADD COLUMN pass_hash VARCHAR(255) NOT NULL DEFAULT ''"); } catch (Throwable $e) {}
-        $pass = 'pass_hash';
+
+    // همهٔ ستون‌های ممکن را نگه می‌داریم؛ نسخه‌های قدیمی نام ستون‌ها را عوض کرده‌اند
+    $userCols = array();
+    foreach (array('username','user','user_name','name','login') as $c) if (isset($cols[$c])) $userCols[] = $c;
+    if (!$userCols) {
+        try { ngDb()->exec("ALTER TABLE ng_admins ADD COLUMN username VARCHAR(64) NOT NULL DEFAULT ''"); } catch (Throwable $e) {}
+        $userCols = array('username');
     }
-    $s = array('user' => $user, 'pass' => $pass);
+
+    $passCols = array();
+    foreach (array('pass_hash','password_hash','password','passwd','pass') as $c) if (isset($cols[$c])) $passCols[] = $c;
+    if (!$passCols) {
+        try { ngDb()->exec("ALTER TABLE ng_admins ADD COLUMN pass_hash VARCHAR(255) NOT NULL DEFAULT ''"); } catch (Throwable $e) {}
+        $passCols = array('pass_hash');
+    }
+
+    $s = array('user' => $userCols[0], 'pass' => $passCols[0], 'users' => $userCols, 'passes' => $passCols);
     return $s;
 }
 function ngAdminCount() {
@@ -144,7 +152,10 @@ function ngAdminCount() {
 }
 function ngAdminFind($u) {
     $sc = ngAdminSchema();
-    $r = ngQ('SELECT * FROM ng_admins WHERE `' . $sc['user'] . '`=? LIMIT 1', array($u))->fetch();
+    $w = array(); $p = array();
+    foreach ($sc['users'] as $c) { $w[] = '`' . $c . '`=?'; $p[] = $u; }
+    if (!$w) return null;
+    $r = ngQ('SELECT * FROM ng_admins WHERE ' . implode(' OR ', $w) . ' ORDER BY id ASC LIMIT 1', $p)->fetch();
     return $r ? $r : null;
 }
 function ngPassOk($plain, $stored) {
@@ -156,11 +167,33 @@ function ngPassOk($plain, $stored) {
     if (preg_match('/^[a-f0-9]{64}$/i', $stored) && hash_equals(strtolower($stored), hash('sha256', $plain))) return true;
     return hash_equals($stored, $plain);
 }
+/* رمز را در همهٔ ستون‌های ممکن امتحان می‌کند و نام ستون درست را برمی‌گرداند */
+function ngPassFindCol(array $row, $plain) {
+    $sc = ngAdminSchema();
+    foreach ($sc['passes'] as $c) {
+        if (!isset($row[$c])) continue;
+        if (ngPassOk($plain, $row[$c])) return $c;
+    }
+    return null;
+}
 function ngSeedAdmin($u, $p) {
     $sc = ngAdminSchema();
     $h = password_hash($p, PASSWORD_DEFAULT);
-    if (ngAdminFind($u)) ngQ('UPDATE ng_admins SET `' . $sc['pass'] . '`=? WHERE `' . $sc['user'] . '`=?', array($h, $u));
-    else ngQ('INSERT INTO ng_admins (`' . $sc['user'] . '`,`' . $sc['pass'] . '`) VALUES (?,?)', array($u, $h));
+    $row = ngAdminFind($u);
+    if ($row) {
+        // اگر رمز فعلی در ستون دیگری ذخیره شده، همان را به‌روز کن و ستون اصلی را هم پر کن
+        $target = $sc['pass'];
+        foreach ($sc['passes'] as $c) {
+            if (trim((string)(isset($row[$c]) ? $row[$c] : '')) !== '') { $target = $c; break; }
+        }
+        $id = ngInt(isset($row['id']) ? $row['id'] : 0);
+        ngQ('UPDATE ng_admins SET `' . $target . '`=? WHERE id=?', array($h, $id));
+        if ($target !== $sc['pass']) {
+            try { ngQ('UPDATE ng_admins SET `' . $sc['pass'] . '`=? WHERE id=?', array($h, $id)); } catch (Throwable $e) {}
+        }
+    } else {
+        ngQ('INSERT INTO ng_admins (`' . $sc['user'] . '`,`' . $sc['pass'] . '`) VALUES (?,?)', array($u, $h));
+    }
     return ngAdminFind($u);
 }
 
@@ -198,14 +231,21 @@ function ngTokenChannel() {
     if (!empty($_COOKIE['ng_token'])) return array('cookie', (string)$_COOKIE['ng_token']);
     return array('none', '');
 }
+function ngAdminName(array $row): string {
+    $sc = ngAdminSchema();
+    foreach ($sc['users'] as $c) {
+        $v = trim((string)(isset($row[$c]) ? $row[$c] : ''));
+        if ($v !== '') return $v;
+    }
+    return '';
+}
 function ngAuth() {
     $c = ngTokenChannel();
     $d = ngTokenRead($c[1]);
     if (!$d) return null;
     $row = ngAdminFind((string)$d['u']);
     if (!$row) return null;
-    $sc = ngAdminSchema();
-    return array('id' => ngInt(isset($row['id']) ? $row['id'] : 0), 'username' => (string)$row[$sc['user']]);
+    return array('id' => ngInt(isset($row['id']) ? $row['id'] : 0), 'username' => ngAdminName($row));
 }
 function ngRequire() {
     $a = ngAuth();
@@ -419,6 +459,7 @@ function ngBotProxy($method, $http) {
 }
 
 /* ================= router ================= */
+if (defined('NG_LIB_ONLY')) return;   // فقط توابع لازم است (مثلاً reset.php) — روتر اجرا نشود
 ngHead();
 if ((isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '') === 'OPTIONS') { http_response_code(204); exit; }
 $action = (string)(isset($_GET['action']) ? $_GET['action'] : '');
@@ -458,8 +499,20 @@ if ($action === 'diag') {
         $out['steps'][] = array('admins', $out['adminCount'] > 0 ? 'ok' : 'warn',
             $out['adminCount'] > 0 ? ($out['adminCount'] . ' حساب مدیر موجود است') : 'هیچ حساب مدیری وجود ندارد');
         $out['admins'] = array();
-        foreach (ngDb()->query('SELECT `' . $sc['user'] . '` u, last_login FROM ng_admins ORDER BY id ASC LIMIT 20')->fetchAll() as $r)
-            $out['admins'][] = array('username' => $r['u'], 'lastLogin' => $r['last_login']);
+        $out['adminColumns'] = array('userColumns' => $sc['users'], 'passColumns' => $sc['passes'],
+            'primaryUser' => $sc['user'], 'primaryPass' => $sc['pass']);
+        $sel = array('id');
+        foreach ($sc['users'] as $c) $sel[] = '`' . $c . '`';
+        foreach ($sc['passes'] as $c) $sel[] = '`' . $c . '`';
+        $sel[] = 'last_login';
+        foreach (ngDb()->query('SELECT ' . implode(',', $sel) . ' FROM ng_admins ORDER BY id ASC LIMIT 20')->fetchAll() as $r) {
+            $name = ngAdminName($r);
+            $masked = $name === '' ? '' : (mb_substr($name, 0, 1) . str_repeat('•', max(1, mb_strlen($name) - 1)));
+            $hasPass = array();
+            foreach ($sc['passes'] as $c) $hasPass[$c] = trim((string)(isset($r[$c]) ? $r[$c] : '')) !== '';
+            $out['admins'][] = array('id' => ngInt($r['id']), 'username' => $masked,
+                'nameLen' => mb_strlen($name), 'passwordColumnsFilled' => $hasPass, 'lastLogin' => $r['last_login']);
+        }
     } catch (Throwable $e) { $out['steps'][] = array('admins','fail',$e->getMessage()); }
     $si = ngSecretInfo();
     $out['secretSource'] = $si['source']; $out['secretStable'] = $si['stable'];
@@ -500,11 +553,12 @@ if ($action === 'login') {
     if (ngAdminCount() === 0) ngSeedAdmin('admin', 'admin');
     $sc = ngAdminSchema();
     $row = ngAdminFind($u);
-    if (!$row || !ngPassOk($p, $row[$sc['pass']])) { ngLog(null, 'login_failed', $u); ngJson(array('error' => 'نام کاربری یا رمز عبور اشتباه است.'), 401); }
-    $stored = trim((string)$row[$sc['pass']]);
+    $passCol = $row ? ngPassFindCol($row, $p) : null;
+    if (!$row || $passCol === null) { ngLog(null, 'login_failed', $u); ngJson(array('error' => 'نام کاربری یا رمز عبور اشتباه است.'), 401); }
+    $stored = trim((string)$row[$passCol]);
     if ($stored === '' || $stored[0] !== '$' || password_needs_rehash($stored, PASSWORD_DEFAULT))
-        ngQ('UPDATE ng_admins SET `' . $sc['pass'] . '`=? WHERE `' . $sc['user'] . '`=?', array(password_hash($p, PASSWORD_DEFAULT), $u));
-    try { ngQ('UPDATE ng_admins SET last_login=NOW() WHERE `' . $sc['user'] . '`=?', array($u)); } catch (Throwable $e) {}
+        ngQ('UPDATE ng_admins SET `' . $passCol . '`=? WHERE id=?', array(password_hash($p, PASSWORD_DEFAULT), ngInt($row['id'])));
+    try { ngQ('UPDATE ng_admins SET last_login=NOW() WHERE id=?', array(ngInt($row['id']))); } catch (Throwable $e) {}
     $id = ngInt(isset($row['id']) ? $row['id'] : 0);
     $tok = ngTokenMake($u, $id);
     @setcookie('ng_token', $tok, time() + NG_TTL, '/', '', ngHttps(), true);
@@ -528,8 +582,9 @@ try {
             $new = (string)(isset($in['password']) ? $in['password'] : '');
             if (strlen($new) < 6) ngJson(array('error' => 'رمز جدید باید حداقل ۶ کاراکتر باشد.'), 400);
             $sc = ngAdminSchema(); $row = ngAdminFind($admin['username']);
-            if (!$row || !ngPassOk($cur, $row[$sc['pass']])) ngJson(array('error' => 'رمز فعلی اشتباه است.'), 403);
-            ngQ('UPDATE ng_admins SET `' . $sc['pass'] . '`=? WHERE `' . $sc['user'] . '`=?', array(password_hash($new, PASSWORD_DEFAULT), $admin['username']));
+            $passCol = $row ? ngPassFindCol($row, $cur) : null;
+            if (!$row || $passCol === null) ngJson(array('error' => 'رمز فعلی اشتباه است.'), 403);
+            ngQ('UPDATE ng_admins SET `' . $passCol . '`=? WHERE id=?', array(password_hash($new, PASSWORD_DEFAULT), ngInt($row['id'])));
             ngLog($admin['id'], 'password_changed', $admin['username']);
             ngJson(array('success' => true));
         }
