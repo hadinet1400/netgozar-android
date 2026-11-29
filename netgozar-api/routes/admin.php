@@ -1,6 +1,7 @@
 <?php
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
+ob_start();   // خروجی ناخواسته (BOM، اخطار) نباید JSON را خراب کند
 require_once __DIR__ . '/../config.php';
 
 const NG_GB = 1073741824;
@@ -35,6 +36,7 @@ function ngHead() {
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 }
 function ngJson($d, $code = 200) {
+    while (ob_get_level() > 0) { ob_end_clean(); }   // هر خروجی ناخواسته حذف شود
     ngHead(); http_response_code((int)$code);
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -548,23 +550,55 @@ if ($action === 'setup-admin') {
 if ($action === 'login') {
     $in = ngBody();
     $u = ngStr($in, 'username'); $p = (string)(isset($in['password']) ? $in['password'] : '');
+    if ($u === '' && isset($_POST['username'])) $u = trim((string)$_POST['username']);
+    if ($p === '' && isset($_POST['password'])) $p = (string)$_POST['password'];
+
     if ($u === '' || $p === '') ngJson(array('error' => 'نام کاربری و رمز عبور لازم است.'), 400);
+
+    // محدودیت تلاش برای جلوگیری از حدس رمز
+    try {
+        require_once __DIR__ . '/ratelimit.php';
+        if (function_exists('ngRateLimit')) ngRateLimit('login:' . ngClientIp(), 12, 600);
+    } catch (Throwable $e) {}
+
     ngAdminSchema();
     if (ngAdminCount() === 0) ngSeedAdmin('admin', 'admin');
-    $sc = ngAdminSchema();
+
     $row = ngAdminFind($u);
-    $passCol = $row ? ngPassFindCol($row, $p) : null;
-    if (!$row || $passCol === null) { ngLog(null, 'login_failed', $u); ngJson(array('error' => 'نام کاربری یا رمز عبور اشتباه است.'), 401); }
+    if (!$row) {
+        // تطبیق بدون حساسیت به حروف بزرگ/کوچک، مستقل از collation دیتابیس
+        $sc0 = ngAdminSchema();
+        $w = array(); $a = array();
+        foreach ($sc0['users'] as $c) { $w[] = 'LOWER(`' . $c . '`)=LOWER(?)'; $a[] = $u; }
+        if ($w) {
+            $r = ngQ('SELECT * FROM ng_admins WHERE ' . implode(' OR ', $w) . ' ORDER BY id ASC LIMIT 1', $a)->fetch();
+            if ($r) $row = $r;
+        }
+    }
+    if (!$row) {
+        ngLog(null, 'login_failed_nouser', mb_substr($u, 0, 60));
+        ngJson(array('error' => 'نام کاربری «' . mb_substr($u, 0, 60) . '» وجود ندارد. نام کاربری را چک کنید یا از «فراموشی رمز؟» استفاده کنید.', 'code' => 'NO_USER'), 401);
+    }
+
+    $passCol = ngPassFindCol($row, $p);
+    if ($passCol === null) {
+        ngLog(ngInt($row['id']), 'login_failed_pass', mb_substr($u, 0, 60));
+        ngJson(array('error' => 'رمز عبور اشتباه است. اگر آن را فراموش کرده‌اید از «فراموشی رمز؟» استفاده کنید.', 'code' => 'BAD_PASS'), 401);
+    }
+
     $stored = trim((string)$row[$passCol]);
-    if ($stored === '' || $stored[0] !== '$' || password_needs_rehash($stored, PASSWORD_DEFAULT))
+    if ($stored === '' || $stored[0] !== '$' || password_needs_rehash($stored, PASSWORD_DEFAULT)) {
         ngQ('UPDATE ng_admins SET `' . $passCol . '`=? WHERE id=?', array(password_hash($p, PASSWORD_DEFAULT), ngInt($row['id'])));
+    }
     try { ngQ('UPDATE ng_admins SET last_login=NOW() WHERE id=?', array(ngInt($row['id']))); } catch (Throwable $e) {}
+
+    $name = ngAdminName($row); if ($name === '') $name = $u;
     $id = ngInt(isset($row['id']) ? $row['id'] : 0);
-    $tok = ngTokenMake($u, $id);
+    $tok = ngTokenMake($name, $id);
     @setcookie('ng_token', $tok, time() + NG_TTL, '/', '', ngHttps(), true);
-    ngLog($id, 'login_success', $u);
+    ngLog($id, 'login_success', $name);
     $si = ngSecretInfo();
-    ngJson(array('token' => $tok, 'admin' => array('id' => $id, 'username' => $u),
+    ngJson(array('token' => $tok, 'admin' => array('id' => $id, 'username' => $name),
                  'secretStable' => $si['stable'], 'secretSource' => $si['source']));
 }
 
