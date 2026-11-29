@@ -1,0 +1,698 @@
+<?php
+// api/services/BaleBotService.php
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/SerialService.php';
+
+class BaleBotService
+{
+    private $token;
+    private $apiBase = 'https://tapi.bale.ai/bot';
+
+    public function __construct()
+    {
+        $this->token = getSetting('bot_token', BALE_BOT_TOKEN_FALLBACK);
+    }
+
+    /* ==================== HELPERS ==================== */
+    private function siteUrl()      { return rtrim(getSetting('site_url', 'https://netgozar.top'), '/'); }
+    private function cardNumber()   { return getSetting('card_number', '---- ---- ---- ----'); }
+    private function cardHolder()   { return getSetting('card_holder', 'نام صاحب حساب'); }
+    private function pricePerGb()   { return (int)getSetting('price_per_gb', '50000'); }
+    private function minCustomGb()  { return (float)getSetting('min_custom_gb', '1'); }
+
+    private function fmtB($b)
+    {
+        $b = (float)$b;
+        if ($b < 1024) return round($b) . ' B';
+        if ($b < 1048576) return round($b / 1024, 1) . ' KB';
+        if ($b < 1073741824) return round($b / 1048576, 1) . ' MB';
+        return round($b / 1073741824, 2) . ' GB';
+    }
+
+    private function fmtToman($n) { return number_format((int)$n) . ' تومان'; }
+
+    private function bar($pct, $len = 14)
+    {
+        $f = (int)round(max(0, min(100, $pct)) / 100 * $len);
+        return str_repeat('█', $f) . str_repeat('░', $len - $f);
+    }
+
+    private function logErr($msg)
+    {
+        $dir = __DIR__ . '/../logs';
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        @file_put_contents($dir . '/bot-errors.log', date('Y-m-d H:i:s') . ' ' . $msg . "\n", FILE_APPEND);
+    }
+
+    /* ==================== API CALLS ==================== */
+    private function call($method, array $data)
+    {
+        if (!$this->token) { $this->logErr('No bot token set'); return null; }
+        $url = $this->apiBase . $this->token . '/' . $method;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode($data, JSON_UNESCAPED_UNICODE),
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => true,
+        ]);
+        $resp = curl_exec($ch);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        if ($resp === false) { $this->logErr("call {$method}: {$err}"); return null; }
+        $j = json_decode($resp, true);
+        if (!$j || empty($j['ok'])) { $this->logErr("call {$method} resp: " . substr($resp, 0, 300)); }
+        return $j;
+    }
+
+    private function text($chatId, $text, $keyboard = null)
+    {
+        $data = ['chat_id' => $chatId, 'text' => $text, 'parse_mode' => 'HTML'];
+        if ($keyboard) {
+            $data['reply_markup'] = json_encode([
+                'keyboard'          => $keyboard,
+                'resize_keyboard'   => true,
+                'one_time_keyboard' => false
+            ], JSON_UNESCAPED_UNICODE);
+        }
+        return $this->call('sendMessage', $data);
+    }
+
+    private function inline($chatId, $text, $buttons)
+    {
+        return $this->call('sendMessage', [
+            'chat_id'      => $chatId,
+            'text'         => $text,
+            'parse_mode'   => 'HTML',
+            'reply_markup' => json_encode(['inline_keyboard' => $buttons], JSON_UNESCAPED_UNICODE)
+        ]);
+    }
+
+    private function answerCb($id, $txt = '')
+    {
+        if (!$id) return;
+        $this->call('answerCallbackQuery', ['callback_query_id' => $id, 'text' => $txt]);
+    }
+
+    /* ==================== MAIN MENU KEYBOARD ==================== */
+    private function mainKeyboard()
+    {
+        return [
+            [['text' => '🔑 سریال من'], ['text' => '📊 وضعیت']],
+            [['text' => '🛒 فروشگاه'], ['text' => '📋 سفارش‌ها']],
+            [['text' => '⬇️ دانلود'], ['text' => '💬 پشتیبانی']],
+            [['text' => '❓ راهنما']]
+        ];
+    }
+
+    /* ==================== UPDATE HANDLER ==================== */
+    public function handleUpdate(array $update)
+    {
+        try {
+            if (isset($update['callback_query'])) {
+                $this->onCallback($update['callback_query']);
+                return;
+            }
+
+            $msg = isset($update['message']) ? $update['message'] : null;
+            if (!$msg) return;
+
+            $chatId = (string)(isset($msg['chat']['id']) ? $msg['chat']['id'] : '');
+            $fromId = (string)(isset($msg['from']['id']) ? $msg['from']['id'] : '');
+            $name   = isset($msg['from']['first_name']) ? $msg['from']['first_name'] : 'کاربر';
+            $text   = isset($msg['text']) ? trim($msg['text']) : '';
+
+            if (!$chatId) return;
+            if ($fromId) $this->touchUser($fromId, $name);
+
+            // رسید عکس
+            if (isset($msg['photo']) && is_array($msg['photo'])) {
+                $this->onReceipt($chatId, $fromId, $msg);
+                return;
+            }
+
+            // حالت انتظار عدد برای خرید دلخواه
+            if ($text !== '' && strlen($text) <= 8 && preg_match('/^\d+(\.\d+)?$/', $text)) {
+                if ($this->isWaitingCustom($fromId)) {
+                    $this->onCustomAmount($chatId, $fromId, (float)$text);
+                    return;
+                }
+            }
+
+            switch (true) {
+                case $text === '/start':
+                case $text === '🏠 منوی اصلی':
+                    $this->cmdStart($chatId, $fromId, $name); break;
+
+                case $text === '/serial':
+                case $text === '🔑 سریال من':
+                    $this->cmdSerial($chatId, $fromId); break;
+
+                case $text === '/status':
+                case $text === '📊 وضعیت':
+                    $this->cmdStatus($chatId, $fromId); break;
+
+                case $text === '/shop':
+                case $text === '🛒 فروشگاه':
+                    $this->cmdShop($chatId, $fromId); break;
+
+                case $text === '/orders':
+                case $text === '📋 سفارش‌ها':
+                    $this->cmdOrders($chatId, $fromId); break;
+
+                case $text === '/download':
+                case $text === '⬇️ دانلود':
+                    $this->cmdDownload($chatId); break;
+
+                case $text === '/support':
+                case $text === '💬 پشتیبانی':
+                    $this->cmdSupport($chatId); break;
+
+                case $text === '/help':
+                case $text === '❓ راهنما':
+                    $this->cmdHelp($chatId); break;
+
+                case $text === '/cancel':
+                    $this->clearWaiting($fromId);
+                    $this->text($chatId, '❌ لغو شد.', $this->mainKeyboard());
+                    break;
+
+                default:
+                    $this->text($chatId, "❓ متوجه نشدم.\nاز دکمه‌های زیر استفاده کنید 👇", $this->mainKeyboard());
+            }
+        } catch (Throwable $e) {
+            $this->logErr('handleUpdate: ' . $e->getMessage() . ' @ ' . $e->getLine());
+        }
+    }
+
+    private function onCallback(array $cq)
+    {
+        $chatId = (string)(isset($cq['message']['chat']['id']) ? $cq['message']['chat']['id'] : '');
+        $fromId = (string)(isset($cq['from']['id']) ? $cq['from']['id'] : '');
+        $data   = isset($cq['data']) ? $cq['data'] : '';
+        $cbId   = isset($cq['id']) ? $cq['id'] : '';
+
+        $this->answerCb($cbId);
+        if (!$chatId) return;
+
+        try {
+            if (strpos($data, 'buy_') === 0) {
+                $this->createPlanOrder($chatId, $fromId, (int)substr($data, 4), 'buy');
+                return;
+            }
+            if (strpos($data, 'renew_') === 0) {
+                $this->createPlanOrder($chatId, $fromId, (int)substr($data, 6), 'renew');
+                return;
+            }
+
+            switch ($data) {
+                case 'menu':      $this->cmdStart($chatId, $fromId, ''); break;
+                case 'serial':    $this->cmdSerial($chatId, $fromId); break;
+                case 'status':    $this->cmdStatus($chatId, $fromId); break;
+                case 'shop':      $this->cmdShop($chatId, $fromId); break;
+                case 'orders':    $this->cmdOrders($chatId, $fromId); break;
+                case 'download':  $this->cmdDownload($chatId); break;
+                case 'support':   $this->cmdSupport($chatId); break;
+                case 'help':      $this->cmdHelp($chatId); break;
+                case 'custom':    $this->askCustom($chatId, $fromId); break;
+                case 'renewmenu': $this->cmdRenewMenu($chatId, $fromId); break;
+                case 'cancel':    $this->cancelOrder($chatId, $fromId); break;
+            }
+        } catch (Throwable $e) {
+            $this->logErr('onCallback: ' . $e->getMessage());
+        }
+    }
+
+    /* ==================== USER HELPERS ==================== */
+    private function touchUser($baleId, $name)
+    {
+        if (!$baleId || $baleId === '0') return;
+        try {
+            $db = getDb();
+            $st = $db->prepare('SELECT id, username FROM ng_users WHERE bale_user_id = ? LIMIT 1');
+            $st->execute([$baleId]);
+            $u = $st->fetch();
+            if ($u && empty($u['username']) && $name) {
+                $db->prepare('UPDATE ng_users SET username = ? WHERE id = ?')->execute([$name, $u['id']]);
+            }
+        } catch (Throwable $e) {}
+    }
+
+    private function findUser($baleId)
+    {
+        $st = getDb()->prepare('SELECT * FROM ng_users WHERE bale_user_id = ? ORDER BY created_at DESC LIMIT 1');
+        $st->execute([$baleId]);
+        return $st->fetch();
+    }
+
+    private function ensureUser($baleId, $name = 'کاربر')
+    {
+        $u = $this->findUser($baleId);
+        if ($u) return $u;
+
+        $days = (int)getSetting('free_serial_days', '30');
+        $gb   = (float)getSetting('default_traffic_gb', '1');
+        $key  = SerialService::generate('free', $days, $gb);
+        getDb()->prepare('UPDATE ng_users SET bale_user_id = ?, username = ? WHERE serial_key = ?')
+               ->execute([$baleId, $name, $key]);
+        logAction(null, 'bot_register', "bale={$baleId}");
+        return $this->findUser($baleId);
+    }
+
+    /* ==================== WAITING STATE (خرید دلخواه) ==================== */
+    private function waitFile($baleId) { return __DIR__ . '/../logs/wait-' . preg_replace('/\D/', '', $baleId) . '.txt'; }
+    private function setWaiting($baleId)
+    {
+        $d = __DIR__ . '/../logs';
+        if (!is_dir($d)) { @mkdir($d, 0755, true); }
+        @file_put_contents($this->waitFile($baleId), time());
+    }
+    private function clearWaiting($baleId) { @unlink($this->waitFile($baleId)); }
+    private function isWaitingCustom($baleId)
+    {
+        $f = $this->waitFile($baleId);
+        if (!file_exists($f)) return false;
+        if (time() - (int)file_get_contents($f) > 600) { $this->clearWaiting($baleId); return false; }
+        return true;
+    }
+
+    /* ==================== COMMANDS ==================== */
+    private function cmdStart($chatId, $userId, $name)
+    {
+        $existing = $this->findUser($userId);
+        $isNew = !$existing;
+        $u = $this->ensureUser($userId, $name ?: 'کاربر');
+
+        $freeGb = (float)getSetting('default_traffic_gb', '1');
+        $freeDays = (int)getSetting('free_serial_days', '30');
+
+        $head = $isNew
+            ? "🎉 <b>خوش آمدی " . htmlspecialchars($name ?: 'کاربر') . "!</b>\n\n🎁 هدیه ورود: <b>{$freeGb} گیگابایت</b> ترافیک رایگان {$freeDays} روزه"
+            : "👋 <b>سلام مجدد!</b>";
+
+        $used = (float)$u['upload'] + (float)$u['download'];
+        $total = (float)$u['total_traffic'];
+        $left = max(0, $total - $used);
+
+        $text = $head . "\n\n"
+            . "🛡 <b>NetGozar</b> — تحریم‌شکن و DNS امن\n"
+            . "━━━━━━━━━━━━━━━━━━\n"
+            . "🔑 سریال: <code>{$u['serial_key']}</code>\n"
+            . "💾 باقی‌مانده: <b>" . $this->fmtB($left) . "</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "یکی از گزینه‌های زیر را انتخاب کنید 👇";
+
+        $this->text($chatId, $text, $this->mainKeyboard());
+    }
+
+    private function cmdSerial($chatId, $userId)
+    {
+        $u = $this->ensureUser($userId);
+        $exp = $u['expire_at'] ? date('Y/m/d', strtotime($u['expire_at'])) : '♾ نامحدود';
+        $typeL = $u['type'] === 'free' ? '🆓 رایگان' : ($u['type'] === 'trial' ? '🧪 آزمایشی' : '♾ دائمی');
+
+        $text = "🔑 <b>سریال اختصاصی شما</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "<code>{$u['serial_key']}</code>\n\n"
+            . "📌 نوع: {$typeL}\n"
+            . "📅 انقضا: {$exp}\n\n"
+            . "📋 <i>روی سریال بزنید تا کپی شود، سپس در نرم‌افزار وارد کنید.</i>";
+
+        $this->inline($chatId, $text, [
+            [['text' => '📊 وضعیت', 'callback_data' => 'status'], ['text' => '🛒 خرید حجم', 'callback_data' => 'shop']],
+            [['text' => '⬇️ دانلود نرم‌افزار', 'url' => $this->siteUrl()]],
+            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    private function cmdStatus($chatId, $userId)
+    {
+        $u = $this->ensureUser($userId);
+        $used = (float)$u['upload'] + (float)$u['download'];
+        $total = (float)$u['total_traffic'];
+        $left = max(0, $total - $used);
+        $pct = $total > 0 ? round($used / $total * 100, 1) : 0;
+        $exp = $u['expire_at'] ? date('Y/m/d', strtotime($u['expire_at'])) : '♾ نامحدود';
+        $days = $u['expire_at'] ? max(0, ceil((strtotime($u['expire_at']) - time()) / 86400)) : null;
+        $stIcon = $u['status'] === 'active' ? '✅ فعال' : ($u['status'] === 'expired' ? '⏰ منقضی' : '🚫 غیرفعال');
+
+        $warn = '';
+        if ($days !== null && $days <= 3) $warn .= "\n⚠️ <b>فقط {$days} روز مانده!</b>";
+        if ($total > 0 && $left <= 1073741824) $warn .= "\n⚠️ <b>حجم شما رو به اتمام است!</b>";
+
+        $text = "📊 <b>وضعیت اشتراک</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "🔑 <code>" . htmlspecialchars($u['serial_key']) . "</code>\n"
+            . "🔘 وضعیت: {$stIcon}\n\n"
+            . "💾 مصرف: <b>" . $this->fmtB($used) . "</b> از " . $this->fmtB($total) . "\n"
+            . "📦 باقی‌مانده: <b>" . $this->fmtB($left) . "</b>\n"
+            . $this->bar($pct) . " {$pct}%\n\n"
+            . "📅 انقضا: {$exp}" . ($days !== null ? " ({$days} روز)" : '')
+            . $warn;
+
+        $this->inline($chatId, $text, [
+            [['text' => '🛒 خرید حجم', 'callback_data' => 'shop'], ['text' => '🔄 تمدید', 'callback_data' => 'renewmenu']],
+            [['text' => '🔑 سریال', 'callback_data' => 'serial'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'status']],
+            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    private function getPlans()
+    {
+        try {
+            return getDb()->query('SELECT * FROM ng_plans WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll();
+        } catch (Throwable $e) { return []; }
+    }
+
+    private function cmdShop($chatId, $userId)
+    {
+        $plans = $this->getPlans();
+        $text = "🛒 <b>فروشگاه NetGozar</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "💎 پلن مورد نظر را انتخاب کنید:\n\n";
+
+        $buttons = [];
+        if ($plans) {
+            foreach ($plans as $p) {
+                $text .= htmlspecialchars($p['name']) . "\n"
+                    . "📦 " . rtrim(rtrim(number_format((float)$p['traffic_gb'], 2), '0'), '.') . " گیگ • ⏳ {$p['days']} روز\n"
+                    . "💰 <b>" . $this->fmtToman($p['price_toman']) . "</b>\n\n";
+                $label = $p['name'] . ' • ' . number_format((int)$p['price_toman'] / 1000) . ' هزار تومان';
+                $buttons[] = [['text' => $label, 'callback_data' => 'buy_' . $p['id']]];
+            }
+        } else {
+            $text .= "⚠️ پلنی ثبت نشده است.\nاز خرید حجم دلخواه استفاده کنید.\n\n";
+        }
+
+        $text .= "━━━━━━━━━━━━━━━━━━\n"
+            . "📦 یا حجم دلخواه: هر گیگ <b>" . $this->fmtToman($this->pricePerGb()) . "</b>";
+
+        $buttons[] = [['text' => '📦 خرید حجم دلخواه', 'callback_data' => 'custom']];
+        $buttons[] = [['text' => '🔄 تمدید اشتراک', 'callback_data' => 'renewmenu']];
+        $buttons[] = [['text' => '📋 سفارش‌های من', 'callback_data' => 'orders'], ['text' => '🏠 منو', 'callback_data' => 'menu']];
+
+        $this->inline($chatId, $text, $buttons);
+    }
+
+    private function cmdRenewMenu($chatId, $userId)
+    {
+        $plans = $this->getPlans();
+        if (!$plans) { $this->cmdShop($chatId, $userId); return; }
+
+        $text = "🔄 <b>تمدید اشتراک</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "با تمدید، هم حجم اضافه می‌شود و هم تاریخ انقضا جلو می‌رود.\n\n";
+
+        $buttons = [];
+        foreach ($plans as $p) {
+            $text .= htmlspecialchars($p['name']) . " — {$p['traffic_gb']} گیگ / {$p['days']} روز — " . $this->fmtToman($p['price_toman']) . "\n";
+            $buttons[] = [['text' => '🔄 ' . $p['name'], 'callback_data' => 'renew_' . $p['id']]];
+        }
+        $buttons[] = [['text' => '🔙 فروشگاه', 'callback_data' => 'shop']];
+
+        $this->inline($chatId, $text, $buttons);
+    }
+
+    private function askCustom($chatId, $userId)
+    {
+        $this->setWaiting($userId);
+        $text = "📦 <b>خرید حجم دلخواه</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "💰 قیمت هر گیگ: <b>" . $this->fmtToman($this->pricePerGb()) . "</b>\n"
+            . "📏 حداقل: <b>" . $this->minCustomGb() . " گیگ</b>\n\n"
+            . "✍️ مقدار مورد نظر را <b>به عدد</b> ارسال کنید.\n"
+            . "مثال: <code>5</code>\n\n"
+            . "برای لغو /cancel را بزنید.";
+        $this->inline($chatId, $text, [[['text' => '❌ لغو', 'callback_data' => 'shop']]]);
+    }
+
+    private function onCustomAmount($chatId, $userId, $gb)
+    {
+        $this->clearWaiting($userId);
+        $min = $this->minCustomGb();
+        if ($gb < $min) {
+            $this->text($chatId, "❌ حداقل مقدار {$min} گیگابایت است.\nدوباره عدد بفرستید یا /cancel.", $this->mainKeyboard());
+            $this->setWaiting($userId);
+            return;
+        }
+        if ($gb > 1000) {
+            $this->text($chatId, "❌ حداکثر ۱۰۰۰ گیگابایت.", $this->mainKeyboard());
+            return;
+        }
+        $u = $this->ensureUser($userId);
+        $amount = (int)round($gb * $this->pricePerGb());
+        try {
+            $db = getDb();
+            $st = $db->prepare('INSERT INTO ng_orders (user_id, plan_id, type, amount_toman, traffic_gb, days) VALUES (?, NULL, ?, ?, ?, ?)');
+            $st->execute([$u['id'], 'custom', $amount, $gb, 30]);
+            $orderId = (int)$db->lastInsertId();
+            $this->payInstructions($chatId, $orderId, $amount, $gb, 30, 'خرید حجم دلخواه');
+        } catch (Throwable $e) {
+            $this->logErr('order: ' . $e->getMessage());
+            $this->text($chatId, '❌ خطا در ثبت سفارش؛ بعداً دوباره تلاش کنید.', $this->mainKeyboard());
+        }
+    }
+
+    private function createPlanOrder($chatId, $userId, $planId, $type)
+    {
+        $u = $this->ensureUser($userId);
+        $st = getDb()->prepare('SELECT * FROM ng_plans WHERE id = ? AND enabled = 1');
+        $st->execute([$planId]);
+        $p = $st->fetch();
+        if (!$p) { $this->text($chatId, '❌ این پلن دیگر موجود نیست.', $this->mainKeyboard()); return; }
+
+        try {
+            $db = getDb();
+            $ins = $db->prepare('INSERT INTO ng_orders (user_id, plan_id, type, amount_toman, traffic_gb, days) VALUES (?, ?, ?, ?, ?, ?)');
+            $ins->execute([$u['id'], $planId, $type, (int)$p['price_toman'], (float)$p['traffic_gb'], (int)$p['days']]);
+            $orderId = (int)$db->lastInsertId();
+            $title = ($type === 'renew' ? 'تمدید — ' : 'خرید — ') . $p['name'];
+            $this->payInstructions($chatId, $orderId, (int)$p['price_toman'], (float)$p['traffic_gb'], (int)$p['days'], $title);
+        } catch (Throwable $e) {
+            $this->text($chatId, '❌ خطا در ثبت سفارش: ' . $e->getMessage(), $this->mainKeyboard());
+        }
+    }
+
+    private function payInstructions($chatId, $orderId, $amount, $gb, $days, $title)
+    {
+        $text = "💳 <b>{$title}</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "🧾 شماره سفارش: <code>#{$orderId}</code>\n"
+            . "📦 حجم: <b>{$gb} گیگابایت</b>\n"
+            . "⏳ مدت: <b>{$days} روز</b>\n"
+            . "💰 مبلغ: <b>" . $this->fmtToman($amount) . "</b>\n\n"
+            . "━━━━━━━━━━━━━━━━━━\n"
+            . "💳 <b>شماره کارت</b>\n"
+            . "<code>" . $this->cardNumber() . "</code>\n"
+            . "👤 به نام: <b>" . htmlspecialchars($this->cardHolder()) . "</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "1️⃣ مبلغ بالا را کارت‌به‌کارت کنید\n"
+            . "2️⃣ <b>عکس رسید</b> را همینجا بفرستید 📸\n\n"
+            . "⏳ پس از تأیید، حجم خودکار اضافه می‌شود.";
+
+        $this->inline($chatId, $text, [
+            [['text' => '📋 پیگیری سفارش', 'callback_data' => 'orders']],
+            [['text' => '❌ لغو سفارش', 'callback_data' => 'cancel'], ['text' => '🛒 فروشگاه', 'callback_data' => 'shop']]
+        ]);
+    }
+
+    private function onReceipt($chatId, $userId, array $msg)
+    {
+        $u = $this->findUser($userId);
+        if (!$u) { $this->text($chatId, '❌ اول /start را بزنید.', $this->mainKeyboard()); return; }
+
+        $st = getDb()->prepare("SELECT * FROM ng_orders WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1");
+        $st->execute([$u['id']]);
+        $order = $st->fetch();
+
+        if (!$order) {
+            $this->inline($chatId, "❌ <b>سفارش فعالی ندارید.</b>\n\nابتدا از فروشگاه یک پلن انتخاب کنید، بعد رسید را بفرستید.", [
+                [['text' => '🛒 فروشگاه', 'callback_data' => 'shop']]
+            ]);
+            return;
+        }
+
+        $photos = $msg['photo'];
+        $last = end($photos);
+        $fileId = isset($last['file_id']) ? $last['file_id'] : '';
+        $caption = isset($msg['caption']) ? trim($msg['caption']) : '';
+        $receipt = substr(preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$fileId), 0, 200) . ($caption ? (' | ' . mb_substr(strip_tags($caption), 0, 200)) : '');
+
+        getDb()->prepare('UPDATE ng_orders SET receipt_image = ? WHERE id = ?')->execute([$receipt, $order['id']]);
+        logAction($u['id'], 'receipt_submitted', "order={$order['id']}");
+
+        $text = "✅ <b>رسید دریافت شد!</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "🧾 سفارش: <code>#{$order['id']}</code>\n"
+            . "📦 حجم: {$order['traffic_gb']} گیگ\n"
+            . "💰 مبلغ: " . $this->fmtToman($order['amount_toman']) . "\n\n"
+            . "⏳ در صف بررسی قرار گرفت.\n"
+            . "🔔 نتیجه همینجا اطلاع داده می‌شود.";
+
+        $this->inline($chatId, $text, [
+            [['text' => '📋 پیگیری', 'callback_data' => 'orders'], ['text' => '🏠 منو', 'callback_data' => 'menu']]
+        ]);
+
+        $this->notifyAdmins($order, $u);
+    }
+
+    private function notifyAdmins($order, $u)
+    {
+        $adminIds = trim(getSetting('admin_bale_ids', ''));
+        if (!$adminIds) return;
+        $txt = "🔔 <b>سفارش جدید #{$order['id']}</b>\n\n"
+            . "👤 " . htmlspecialchars($u['username'] ?: '—') . "\n"
+            . "🔑 <code>{$u['serial_key']}</code>\n"
+            . "📦 {$order['traffic_gb']} گیگ\n"
+            . "💰 " . $this->fmtToman($order['amount_toman']) . "\n\n"
+            . "برای بررسی به پنل مراجعه کنید.";
+        foreach (preg_split('/[,\s]+/', $adminIds) as $aid) {
+            if ($aid !== '') $this->inline($aid, $txt, [[['text' => '🖥 پنل مدیریت', 'url' => $this->siteUrl() . '/api/panel/']]]);
+        }
+    }
+
+    private function cancelOrder($chatId, $userId)
+    {
+        $u = $this->findUser($userId);
+        if (!$u) return;
+        getDb()->prepare("UPDATE ng_orders SET status='rejected', admin_note='لغو توسط کاربر' WHERE user_id=? AND status='pending'")
+               ->execute([$u['id']]);
+        $this->inline($chatId, "❌ سفارش‌های در انتظار لغو شدند.", [
+            [['text' => '🛒 فروشگاه', 'callback_data' => 'shop'], ['text' => '🏠 منو', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    private function cmdOrders($chatId, $userId)
+    {
+        $u = $this->findUser($userId);
+        if (!$u) { $this->text($chatId, '❌ اول /start را بزنید.', $this->mainKeyboard()); return; }
+
+        $st = getDb()->prepare('SELECT * FROM ng_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 8');
+        $st->execute([$u['id']]);
+        $orders = $st->fetchAll();
+
+        if (!$orders) {
+            $this->inline($chatId, "📋 <b>سفارشی ندارید.</b>\n\nاز فروشگاه شروع کنید.", [
+                [['text' => '🛒 فروشگاه', 'callback_data' => 'shop']]
+            ]);
+            return;
+        }
+
+        $text = "📋 <b>سفارش‌های شما</b>\n━━━━━━━━━━━━━━━━━━\n\n";
+        foreach ($orders as $o) {
+            $icon = $o['status'] === 'pending' ? '⏳' : ($o['status'] === 'approved' ? '✅' : '❌');
+            $lbl  = $o['status'] === 'pending' ? 'در انتظار' : ($o['status'] === 'approved' ? 'تأیید شده' : 'رد شده');
+            $hasR = !empty($o['receipt_image']) ? ' 📸' : '';
+            $text .= "{$icon} <b>#{$o['id']}</b>{$hasR} — {$o['traffic_gb']} گیگ\n"
+                . "   💰 " . $this->fmtToman($o['amount_toman']) . " • {$lbl}\n"
+                . "   🕐 " . date('m/d H:i', strtotime($o['created_at'])) . "\n\n";
+        }
+
+        $this->inline($chatId, $text, [
+            [['text' => '🛒 فروشگاه', 'callback_data' => 'shop'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'orders']],
+            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    private function cmdDownload($chatId)
+    {
+        $ver = getSetting('app_version', '1.3.0');
+        $text = "⬇️ <b>دانلود NetGozar</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "📦 نسخه: <b>v{$ver}</b>\n"
+            . "💻 ویندوز ۱۰ و ۱۱ (۶۴ بیت)\n\n"
+            . "✨ <b>امکانات</b>\n"
+            . "• اتصال امن با هسته Xray\n"
+            . "• مدیریت اشتراک + حجم و انقضا\n"
+            . "• تست سرعت واقعی سرورها\n"
+            . "• DNS امن و ضد نشت\n"
+            . "• Kill Switch پیشرفته\n"
+            . "• حالت گیمینگ 🎮\n"
+            . "• نسخه پرتابل بدون نصب";
+
+        $this->inline($chatId, $text, [
+            [['text' => "⬇️ دانلود نسخه {$ver}", 'url' => $this->siteUrl()]],
+            [['text' => '🌐 وب‌سایت', 'url' => $this->siteUrl()], ['text' => '🔑 سریال من', 'callback_data' => 'serial']],
+            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    private function cmdSupport($chatId)
+    {
+        $tg = getSetting('support_telegram', 'https://t.me/movieq');
+        $em = getSetting('support_email', 'support@netgozar.top');
+        $text = "💬 <b>پشتیبانی NetGozar</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "🕐 پاسخگویی: ۹ صبح تا ۱۲ شب\n"
+            . "📧 <code>{$em}</code>\n\n"
+            . "💡 <i>قبل از تماس، بخش راهنما را ببینید.\n"
+            . "در صورت مشکل، از داخل نرم‌افزار «کپی اطلاعات عیب‌یابی» را بزنید و بفرستید.</i>";
+
+        $btns = [];
+        if ($tg) $btns[] = ['text' => '💬 تلگرام', 'url' => $tg];
+        if ($em) $btns[] = ['text' => '📧 ایمیل', 'url' => 'mailto:' . $em];
+        $rows = [];
+        if ($btns) $rows[] = $btns;
+        $rows[] = [['text' => '❓ راهنما', 'callback_data' => 'help'], ['text' => '🏠 منو', 'callback_data' => 'menu']];
+
+        $this->inline($chatId, $text, $rows);
+    }
+
+    private function cmdHelp($chatId)
+    {
+        $text = "❓ <b>راهنمای NetGozar</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n\n"
+            . "<b>🚀 شروع سریع</b>\n"
+            . "1️⃣ نرم‌افزار را دانلود و نصب کنید\n"
+            . "2️⃣ سریال خود را از «🔑 سریال من» کپی کنید\n"
+            . "3️⃣ در نرم‌افزار وارد کنید\n"
+            . "4️⃣ متصل شوید ✅\n\n"
+            . "<b>📋 دستورات</b>\n"
+            . "/start — منوی اصلی\n"
+            . "/serial — سریال من\n"
+            . "/status — وضعیت و حجم\n"
+            . "/shop — فروشگاه\n"
+            . "/orders — سفارش‌ها\n"
+            . "/download — دانلود\n"
+            . "/support — پشتیبانی\n\n"
+            . "<b>💳 خرید حجم</b>\n"
+            . "از فروشگاه پلن انتخاب کنید ← کارت‌به‌کارت ← عکس رسید را بفرستید ← تأیید خودکار\n\n"
+            . "🌐 " . $this->siteUrl();
+
+        $this->inline($chatId, $text, [
+            [['text' => '🔑 سریال من', 'callback_data' => 'serial'], ['text' => '🛒 فروشگاه', 'callback_data' => 'shop']],
+            [['text' => '⬇️ دانلود', 'callback_data' => 'download'], ['text' => '💬 پشتیبانی', 'callback_data' => 'support']],
+            [['text' => '🏠 منوی اصلی', 'callback_data' => 'menu']]
+        ]);
+    }
+
+    /* ==================== ADMIN NOTIFY ==================== */
+    public static function notifyOrderResult($baleUserId, $orderId, $status, $detail = '')
+    {
+        try {
+            $bot = new self();
+            if ($status === 'approved') {
+                $text = "✅ <b>سفارش #{$orderId} تأیید شد!</b>\n"
+                    . "━━━━━━━━━━━━━━━━━━\n\n"
+                    . "{$detail}\n\n"
+                    . "🎉 حالا می‌توانید متصل شوید.";
+                $btns = [
+                    [['text' => '📊 وضعیت جدید', 'callback_data' => 'status'], ['text' => '🔑 سریال', 'callback_data' => 'serial']],
+                    [['text' => '🏠 منو', 'callback_data' => 'menu']]
+                ];
+            } else {
+                $text = "❌ <b>سفارش #{$orderId} رد شد.</b>\n"
+                    . "━━━━━━━━━━━━━━━━━━\n\n"
+                    . "📝 دلیل: {$detail}\n\n"
+                    . "در صورت سؤال با پشتیبانی تماس بگیرید.";
+                $btns = [
+                    [['text' => '🛒 تلاش مجدد', 'callback_data' => 'shop'], ['text' => '💬 پشتیبانی', 'callback_data' => 'support']]
+                ];
+            }
+            $bot->inline((string)$baleUserId, $text, $btns);
+        } catch (Throwable $e) {}
+    }
+}
