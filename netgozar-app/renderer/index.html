@@ -275,7 +275,7 @@
 <section class="page" id="page-subs">
   <div class="card serial-card">
     <div class="card-head"><h3><svg class="ic"><use href="#i-key"/></svg> سریال تحریم‌شکن</h3><span class="tag" id="serialTag" data-i18n>مهمان</span></div>
-    <p class="muted">برنامه بدون سریال هم کار می‌کند. برای دریافت سرورهای تحریم‌شکن (رایگان یا پولی) سریال را از ربات بله بگیرید و اینجا وارد کنید.</p>
+    <p class="muted"><span data-i18n>برنامه بدون سریال هم کار می‌کند. برای دریافت سرورهای تحریم‌شکن (رایگان یا پولی) سریال را از ربات بله بگیرید و اینجا وارد کنید.</span></p>
     <div class="form-grid">
       <label class="f grow"><span data-i18n>سریال</span><input type="text" id="serialInput" class="serial-input" dir="ltr" maxlength="17" placeholder="NG-XXXX-XXXX-XXXX" spellcheck="false"></label>
       <button class="primary-btn" id="btnSerialActivate"><svg class="ic"><use href="#i-unlock"/></svg> فعال‌سازی</button>
@@ -367,7 +367,7 @@
       <h3><svg class="ic"><use href="#i-ban"/></svg> سایت‌های تحریمی</h3>
       <span class="tag info" id="sanCount" data-i18n>0 سایت</span>
     </div>
-    <p class="muted">هر سایتی که اینجا اضافه شود از تونل عبور می‌کند. آدرس را به هر شکلی وارد کنید — <code>https://site.com/path</code> · <code>www.site.com</code> · <code>site.com</code> — خودکار به قانون استاندارد تبدیل می‌شود و همه زیردامنه‌ها را هم پوشش می‌دهد.</p>
+    <p class="muted"><span data-i18n>هر سایتی که اینجا اضافه شود از تونل عبور می‌کند. آدرس را به هر شکلی وارد کنید —</span> <code>https://site.com/path</code> · <code>www.site.com</code> · <code>site.com</code> <span data-i18n>— خودکار به قانون استاندارد تبدیل می‌شود و همه زیردامنه‌ها را هم پوشش می‌دهد.</span></p>
 
     <label class="fld" style="margin-bottom:10px"><span data-i18n>افزودن گروهی — هر خط یک سایت (با کاما و فاصله هم جدا می‌شود)</span>
       <textarea id="sanBulk" rows="5" dir="ltr" placeholder="openai.com&#10;https://www.youtube.com/watch?v=...&#10;claude.ai, github.com; docker.io"></textarea>
@@ -424,7 +424,7 @@
         <button class="mini-btn" id="btnRulesExport"><svg class="ic ic14"><use href="#i-export"/></svg> خروج JSON</button>
       </div>
     </div>
-    <p class="muted">هر خط یک قانون — <code>domain:site.com</code> · <code>full:exact.com</code> · <code>regexp:\.ir$</code> · <code>geosite:google</code> · <code>10.0.0.0/8</code> — سایت‌های تحریمی بالا خودکار به بخش تونل اضافه می‌شوند.</p>
+    <p class="muted"><span data-i18n>هر خط یک قانون —</span> <code>domain:site.com</code> · <code>full:exact.com</code> · <code>regexp:\.ir$</code> · <code>geosite:google</code> · <code>10.0.0.0/8</code> <span data-i18n>— سایت‌های تحریمی بالا خودکار به بخش تونل اضافه می‌شوند.</span></p>
     <div class="rules-grid">
       <label class="f"><span class="lbl-direct" data-i18n>مستقیم</span><textarea id="rulesDirect" rows="7" dir="ltr"></textarea></label>
       <label class="f"><span class="lbl-proxy" data-i18n>تونل</span><textarea id="rulesProxy" rows="7" dir="ltr"></textarea></label>
@@ -751,7 +751,7 @@
       <button class="ghost-btn" id="btnDiagSave"><svg class="ic"><use href="#i-save"/></svg> ذخیره فایل</button>
       <button class="ghost-btn" id="btnDiagMail"><svg class="ic"><use href="#i-mail"/></svg> ارسال ایمیل</button>
     </div>
-    <pre class="diag-box" id="diagBox">برای تولید گزارش یکی از دکمه‌های بالا را بزنید.</pre>
+    <pre class="diag-box" id="diagBox" data-i18n>برای تولید گزارش یکی از دکمه‌های بالا را بزنید.</pre>
   </div>
 </section>
 
