@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qfgYtpGWicJnq0FulVYnmal3EX5zRZIlyySHgtRG/gQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>NetGozar — بازیابی ورود</title>
+<style>
+:root{
+--void:#03070d;--bg:#04080f;--bg2:#071120;--sf:#0b1728;--sf2:#102338;--sf3:#16304a;
+--ln:rgba(120,180,225,.13);--ln2:rgba(120,180,225,.27);--ln3:rgba(120,180,225,.45);
+--tx:#eaf4ff;--warm:#fdf6ec;--mu:#93aec8;--fa:#5f7c98;
+--te:#2dd4bf;--cy:#22d3ee;--bl:#4d8dff;--vi:#a879ff;--mg:#ff4fa3;--am:#ffb020;--ac:#a3e635;
+--ok:#31d68a;--wn:#ffb020;--dg:#ff5470;
+--r:15px;--rl:24px;--ez:cubic-bezier(.22,.9,.24,1);--fs:.15s;--md:.3s;
+--s1:0 2px 10px rgba(0,0,0,.35);--s2:0 16px 44px rgba(0,0,0,.45);--s3:0 34px 92px rgba(0,0,0,.62)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Vazirmatn","Segoe UI",Tahoma,system-ui,sans-serif;font-size:14px;line-height:1.75;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,pre{margin:0}ul{padding:0;list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+a{color:var(--cy)}
+code,pre,.mono{font-family:"Cascadia Mono",Consolas,monospace}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px;border-radius:7px}
+::selection{background:rgba(34,211,238,.3);color:#fff}
+.ic{width:18px;height:18px;flex:0 0 auto;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.ic14{width:14px;height:14px;stroke-width:2}.ic20{width:20px;height:20px}.ic28{width:28px;height:28px;stroke-width:1.6}
+*{scrollbar-width:thin;scrollbar-color:rgba(45,212,191,.6) rgba(120,180,225,.06)}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:rgba(120,180,225,.05);border-radius:99px;margin:2px}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--te),var(--bl));border-radius:99px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--cy),var(--vi));background-clip:padding-box}
+.fx{position:fixed;pointer-events:none;z-index:0;border-radius:50%;filter:blur(78px);contain:strict}
+.f1{width:560px;height:560px;top:-250px;inset-inline-start:-180px;background:radial-gradient(circle at 34% 34%,var(--cy),var(--vi) 62%,transparent 72%);opacity:.22;animation:da 30s var(--ez) infinite alternate}
+.f2{width:500px;height:500px;bottom:-240px;inset-inline-end:-90px;background:radial-gradient(circle at 60% 40%,var(--te),var(--bl) 58%,transparent 72%);opacity:.17;animation:db 36s var(--ez) infinite alternate}
+.f3{width:380px;height:380px;top:44%;inset-inline-start:52%;background:radial-gradient(circle,var(--mg),transparent 68%);opacity:.08;animation:dc 42s var(--ez) infinite alternate}
+@keyframes da{to{transform:translate3d(80px,54px,0) scale(1.13)}}
+@keyframes db{to{transform:translate3d(-66px,-44px,0) scale(1.09)}}
+@keyframes dc{to{transform:translate3d(50px,-60px,0) scale(1.2)}}
+.mesh{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(700px 400px at 12% 8%,rgba(45,212,191,.06),transparent 60%),radial-gradient(620px 380px at 88% 92%,rgba(168,121,255,.06),transparent 60%)}
+@media(prefers-reduced-motion:reduce){.fx{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.wrap{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:26px clamp(14px,3vw,28px) 70px}
+header.hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.mark{width:58px;height:58px;flex:0 0 auto;border-radius:19px;display:grid;place-items:center;font-size:21px;font-weight:900;color:#041820;background:linear-gradient(140deg,var(--te),var(--cy) 55%,var(--bl));box-shadow:0 14px 36px rgba(34,211,238,.3)}
+.htext{flex:1;min-width:220px}
+.htext .crumb{font-size:10px;font-weight:800;letter-spacing:1.6px;color:var(--te);font-family:Consolas,monospace}
+.htext h1{font-size:24px;font-weight:900;letter-spacing:-.4px}
+.htext p{font-size:12.5px;color:var(--mu)}
+.hact{display:flex;gap:8px;flex-wrap:wrap}
+.stage{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.panel{position:relative;background:linear-gradient(168deg,var(--sf),rgba(11,23,40,.74));border:1px solid var(--ln);border-radius:var(--rl);padding:20px;box-shadow:var(--s2);overflow:hidden}
+.panel::before{content:"";position:absolute;inset-inline:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--te),var(--cy),var(--vi),transparent)}
+.dial{position:relative;width:210px;height:210px;margin:6px auto 14px;display:grid;place-items:center}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.d-track{fill:none;stroke:rgba(120,180,225,.12);stroke-width:2}
+.d-ticks{fill:none;stroke:rgba(120,180,225,.28);stroke-width:7;stroke-dasharray:1.5 12.4;transform-origin:105px 105px;animation:spin 60s linear infinite}
+.d-arc{fill:none;stroke:url(#gA);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:96 534;transform-origin:105px 105px;animation:spin 7s linear infinite;filter:drop-shadow(0 0 6px rgba(34,211,238,.5))}
+.d-arc2{fill:none;stroke:rgba(168,121,255,.5);stroke-width:2;stroke-linecap:round;stroke-dasharray:56 452;transform-origin:105px 105px;animation:spinr 11s linear infinite}
+.d-meter{fill:none;stroke:url(#gA);stroke-width:6;stroke-linecap:round;stroke-dasharray:603;stroke-dashoffset:603;transform:rotate(-90deg);transform-origin:105px 105px;transition:stroke-dashoffset .7s var(--ez),stroke .4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+.dial.ok .d-arc{stroke:url(#gB);animation-duration:11s;filter:drop-shadow(0 0 8px rgba(49,214,138,.6))}
+.dial.ok .d-meter{stroke:url(#gB);stroke-dashoffset:0}
+.dial.ok .d-ticks{stroke:rgba(49,214,138,.35)}
+.dial.bad .d-arc{stroke:url(#gC);animation-duration:2.4s}
+.dial.bad .d-meter{stroke:url(#gC);stroke-dashoffset:300}
+.core{position:relative;width:118px;height:118px;border-radius:50%;display:grid;place-items:center;gap:3px;background:radial-gradient(circle at 34% 28%,var(--sf3),var(--void));border:2px solid var(--ln2);box-shadow:inset 0 4px 20px rgba(0,0,0,.7),var(--s1);z-index:2;transition:all var(--md)}
+.core .ci{color:var(--mu);transition:color var(--md)}
+.core b{font-size:22px;font-weight:900;font-family:Consolas,monospace;line-height:1}
+.core span{font-size:10px;color:var(--fa);font-weight:700}
+.dial.ok .core{border-color:rgba(49,214,138,.6);background:radial-gradient(circle at 34% 28%,rgba(49,214,138,.2),var(--void))}
+.dial.ok .core .ci,.dial.ok .core b{color:var(--ok)}
+.dial.bad .core{border-color:rgba(255,84,112,.55)}
+.dial.bad .core .ci,.dial.bad .core b{color:var(--dg)}
+.verdict{text-align:center;font-size:13px;font-weight:800;margin-bottom:4px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--dg)}.verdict.wn{color:var(--wn)}
+.vsub{text-align:center;font-size:11.5px;color:var(--mu);min-height:34px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+.stat{padding:10px;border-radius:12px;background:rgba(4,8,15,.5);border:1px solid var(--ln);text-align:center}
+.stat b{display:block;font-size:17px;font-weight:900;font-family:Consolas,monospace;color:var(--cy)}
+.stat span{display:block;font-size:10px;color:var(--mu)}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:11px;flex-wrap:wrap;margin-bottom:13px}
+.chead h3{display:flex;align-items:center;gap:9px;font-size:14.5px;font-weight:800}
+.chead h3::before{content:"";width:4px;height:17px;border-radius:4px;background:linear-gradient(180deg,var(--te),var(--cy))}
+.chead h3 .ic{color:var(--te)}
+.checks{display:grid;gap:8px;max-height:330px;overflow-y:auto;padding:3px}
+.chk{display:flex;align-items:flex-start;gap:11px;padding:11px 13px;border-radius:12px;background:linear-gradient(150deg,var(--sf2),rgba(4,8,15,.55));border:1px solid var(--ln);border-inline-start:3px solid var(--fa);animation:rowin .3s var(--ez) both}
+@keyframes rowin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.chk.ok{border-inline-start-color:var(--ok)}
+.chk.warn{border-inline-start-color:var(--wn)}
+.chk.fail{border-inline-start-color:var(--dg)}
+.chk .ci{width:28px;height:28px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center}
+.chk.ok .ci{background:rgba(49,214,138,.15);color:var(--ok)}
+.chk.warn .ci{background:rgba(255,176,32,.15);color:var(--wn)}
+.chk.fail .ci{background:rgba(255,84,112,.15);color:var(--dg)}
+.chk .cb{flex:1;min-width:0}
+.chk .cb b{display:block;font-size:12.5px;font-weight:800}
+.chk .cb span{display:block;font-size:11.5px;color:var(--mu);overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{position:relative;background:linear-gradient(168deg,var(--sf),rgba(11,23,40,.72));border:1px solid var(--ln);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--s2)}
+.card.hl{border-color:rgba(45,212,191,.32);background:linear-gradient(155deg,rgba(45,212,191,.08),var(--sf))}
+.card.am{border-color:rgba(255,176,32,.32);background:linear-gradient(155deg,rgba(255,176,32,.08),var(--sf))}
+.card.vi{border-color:rgba(168,121,255,.32);background:linear-gradient(155deg,rgba(168,121,255,.07),var(--sf))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:11px}
+.f{display:flex;flex-direction:column;gap:5px;flex:1 1 180px;min-width:0}
+.f.all{flex:1 1 100%}
+.f>span{font-size:11px;font-weight:700;color:var(--mu)}
+input{width:100%;padding:10px 13px;border-radius:11px;font-size:13px;background:rgba(4,8,15,.58);border:1px solid var(--ln2);outline:none;transition:border-color var(--fs),box-shadow var(--fs)}
+input:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.14)}
+input[dir=ltr]{direction:ltr;text-align:left}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 17px;border-radius:12px;font-size:13px;font-weight:800;white-space:nowrap;transition:all var(--fs)}
+.btn .ic{width:15px;height:15px}
+.btn.p{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy) 58%,var(--bl));box-shadow:0 9px 24px rgba(34,211,238,.24)}
+.btn.p:hover:not(:disabled){transform:translateY(-2px)}
+.btn.g{color:var(--tx);border:1px solid var(--ln2);background:rgba(120,180,225,.06)}
+.btn.g:hover:not(:disabled){border-color:var(--ln3);background:rgba(34,211,238,.12)}
+.btn.w{color:var(--wn);border:1px solid rgba(255,176,32,.36);background:rgba(255,176,32,.09)}
+.btn.sm{padding:7px 12px;font-size:11.5px;border-radius:10px}
+.btn.full{width:100%}
+.brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note{padding:11px 13px;border-radius:11px;font-size:11.5px;line-height:1.9;background:rgba(4,8,15,.5);border:1px solid var(--ln);color:var(--mu)}
+.note.wn{background:rgba(255,176,32,.09);border-color:rgba(255,176,32,.32);color:var(--wn)}
+.note.ok{background:rgba(49,214,138,.09);border-color:rgba(49,214,138,.32);color:var(--ok)}
+.note.dg{background:rgba(255,84,112,.09);border-color:rgba(255,84,112,.32);color:var(--dg)}
+.note code{background:rgba(4,8,15,.65);padding:1px 7px;border-radius:6px;color:var(--cy);font-size:11px}
+.msg{min-height:20px;margin-top:10px;font-size:12px;font-weight:700}
+.msg.ok{color:var(--ok)}.msg.dg{color:var(--dg)}.msg.in{color:var(--cy)}
+.console{margin-top:12px;padding:13px;border-radius:12px;background:rgba(2,5,10,.78);border:1px solid var(--ln);font-family:Consolas,monospace;font-size:11px;line-height:1.85;max-height:260px;overflow:auto;direction:ltr;text-align:left;color:var(--mu)}
+.console .l{display:flex;gap:9px;padding:2px 0}
+.console .l time{color:var(--fa);flex:0 0 auto}
+.console .l.ok span{color:var(--ok)}
+.console .l.dg span{color:var(--dg)}
+.console .l.wn span{color:var(--wn)}
+.console .l.in span{color:var(--cy)}
+.tbl{display:grid;gap:6px;margin-top:10px}
+.trow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(4,8,15,.45);border:1px solid var(--ln);font-size:12px;flex-wrap:wrap}
+.trow .tn{flex:1;min-width:0;font-family:Consolas,monospace;overflow-wrap:anywhere}
+.tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800;background:rgba(120,180,225,.12);color:var(--mu);border:1px solid var(--ln);white-space:nowrap}
+.tag.ok{background:rgba(49,214,138,.14);color:var(--ok);border-color:rgba(49,214,138,.3)}
+.tag.dg{background:rgba(255,84,112,.14);color:var(--dg);border-color:rgba(255,84,112,.3)}
+.tag.wn{background:rgba(255,176,32,.14);color:var(--wn);border-color:rgba(255,176,32,.3)}
+.steps{display:grid;gap:9px;counter-reset:s}
+.step{position:relative;padding:13px 14px;border-radius:12px;background:rgba(4,8,15,.5);border:1px solid var(--ln);overflow:hidden}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-12px;inset-inline-end:-4px;font-size:50px;font-weight:900;font-family:Consolas,monospace;color:rgba(120,180,225,.07);line-height:1}
+.step b{display:block;font-size:12.5px;font-weight:800;color:var(--am);margin-bottom:4px}
+.step p{font-size:11.5px;color:var(--mu);line-height:1.85}
+.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(4,24,32,.35);border-top-color:#041820;animation:sp .7s linear infinite}
+.btn.g .spin{border-color:rgba(147,174,200,.3);border-top-color:var(--cy)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toasts{position:fixed;bottom:16px;inset-inline-start:16px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:min(400px,calc(100vw - 32px))}
+.toast{display:flex;align-items:flex-start;gap:9px;padding:11px 14px;border-radius:12px;font-size:12.5px;font-weight:600;background:linear-gradient(150deg,#081422,var(--bg2));border:1px solid var(--ln2);box-shadow:var(--s2);overflow-wrap:anywhere;animation:tin .26s var(--ez) both}
+.toast .ic{margin-top:3px}
+.toast.ok{border-color:rgba(49,214,138,.5)}.toast.ok .ic{color:var(--ok)}
+.toast.dg{border-color:rgba(255,84,112,.5)}.toast.dg .ic{color:var(--dg)}
+.toast.wn{border-color:rgba(255,176,32,.5)}.toast.wn .ic{color:var(--wn)}
+.toast.in{border-color:rgba(34,211,238,.5)}.toast.in .ic{color:var(--cy)}
+.toast.out{opacity:0;transform:translateX(-16px);transition:all .25s}
+@keyframes tin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+footer{text-align:center;font-size:11px;color:var(--fa);margin-top:22px;font-family:Consolas,monospace}
+@media(max-width:880px){.stage{grid-template-columns:1fr}.dial{width:186px;height:186px}.core{width:104px;height:104px}}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}.row{flex-direction:column;align-items:stretch}.f{flex:1 1 auto}.brow>*{flex:1 1 auto}.stats{grid-template-columns:repeat(2,1fr)}.htext h1{font-size:20px}}
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 21s7.5-4 7.5-9.5V5.5L12 3 4.5 5.5v6C4.5 17 12 21 12 21z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.6h-4.6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5z"/><path d="M12 9.5v5M12 17.2h.01"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M17 12v3M19.5 12v2.5"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7.5" ry="3"/><path d="M4.5 6.5v11c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-11"/><path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h6l-1.5 8L19 10h-6z"/></symbol>
+<symbol id="i-login" viewBox="0 0 24 24"><path d="M10 4.5h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7"/><path d="M7 8.5 3.5 12 7 15.5M3.5 12h9"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3l1.7 4.4L17 9l-4.3 1.6L11 15l-1.7-4.4L5 9l4.3-1.6z"/><path d="M18 15l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.5h7.4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 10l2.5 2.5L7 15M12.5 15h4.5"/></symbol>
+</svg>
+
+<div class="fx f1"></div><div class="fx f2"></div><div class="fx f3"></div><div class="mesh"></div>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="mark">NG</div>
+    <div class="htext">
+      <div class="crumb">NETGOZAR · ACCESS RECOVERY</div>
+      <h1>بازیابی ورود به مرکز کنترل</h1>
+      <p>عیب‌یابی زندهٔ سرور، ساخت یا بازنشانی حساب مدیر و ورود مستقیم به پنل.</p>
+    </div>
+    <div class="hact">
+      <button class="btn g" id="btnScan" type="button"><svg class="ic"><use href="#i-refresh"/></svg> بررسی مجدد</button>
+      <a class="btn p" href="index.html"><svg class="ic"><use href="#i-grid"/></svg> ورود به پنل</a>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="panel">
+      <div class="dial" id="dial">
+        <svg viewBox="0 0 210 210" aria-hidden="true">
+          <defs>
+            <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2dd4bf"/><stop offset="55%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#4d8dff"/></linearGradient>
+            <linearGradient id="gB" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a3e635"/><stop offset="55%" stop-color="#31d68a"/><stop offset="100%" stop-color="#2dd4bf"/></linearGradient>
+            <linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffb020"/><stop offset="60%" stop-color="#ff4fa3"/><stop offset="100%" stop-color="#ff5470"/></linearGradient>
+          </defs>
+          <circle class="d-track" cx="105" cy="105" r="96"/>
+          <circle class="d-ticks" cx="105" cy="105" r="96"/>
+          <circle class="d-arc" cx="105" cy="105" r="96"/>
+          <circle class="d-arc2" cx="105" cy="105" r="80"/>
+          <circle class="d-meter" cx="105" cy="105" r="96"/>
+        </svg>
+        <div class="core">
+          <span class="ci" id="coreIcon"><svg class="ic ic28"><use href="#i-shield"/></svg></span>
+          <b id="coreScore">—</b>
+          <span id="coreLabel">در حال بررسی</span>
+        </div>
+      </div>
+      <div class="verdict" id="verdict">در حال اتصال به سرور…</div>
+      <div class="vsub" id="vsub">وضعیت پایگاه داده، حساب مدیر و تنظیمات بررسی می‌شود.</div>
+      <div class="stats">
+        <div class="stat"><b id="stAdmins">—</b><span>حساب مدیر</span></div>
+        <div class="stat"><b id="stTables">—</b><span>جدول سالم</span></div>
+        <div class="stat"><b id="stSettings">—</b><span>کلید تنظیمات</span></div>
+        <div class="stat"><b id="stMs">—</b><span>زمان پاسخ</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="chead">
+        <h3><svg class="ic"><use href="#i-terminal"/></svg> نتیجهٔ بررسی زنده</h3>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <button class="btn g sm" id="btnFixDb" type="button"><svg class="ic"><use href="#i-sparkle"/></svg> ترمیم دیتابیس</button>
+          <button class="btn g sm" id="btnCopyDiag" type="button"><svg class="ic"><use href="#i-copy"/></svg> کپی گزارش</button>
+        </div>
+      </div>
+      <div class="checks" id="checks"></div>
+      <div class="chead" style="margin-top:16px"><h3><svg class="ic"><use href="#i-db"/></svg> جدول‌های پایگاه داده</h3></div>
+      <div class="tbl" id="tables"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card hl">
+      <div class="chead"><h3><svg class="ic"><use href="#i-user"/></svg> ساخت / بازنشانی حساب مدیر</h3><span class="tag" id="setupTag">—</span></div>
+      <div class="note" id="setupNote">در حال بررسی وضعیت حساب‌ها…</div>
+      <div class="row" style="margin-top:12px">
+        <label class="f"><span>نام کاربری</span><input type="text" id="suUser" dir="ltr" value="admin" autocomplete="off" spellcheck="false"></label>
+        <label class="f"><span>رمز عبور جدید (حداقل ۶ کاراکتر)</span><input type="password" id="suPass" dir="ltr" autocomplete="new-password" placeholder="••••••••"></label>
+      </div>
+      <div class="row">
+        <label class="f"><span>تکرار رمز عبور</span><input type="password" id="suPass2" dir="ltr" autocomplete="new-password" placeholder="••••••••"></label>
+        <button class="btn g sm" id="btnGenPass" type="button"><svg class="ic"><use href="#i-sparkle"/></svg> ساخت رمز قوی</button>
+      </div>
+      <button class="btn p full" id="btnSetup" type="button"><svg class="ic"><use href="#i-key"/></svg> ذخیره حساب مدیر</button>
+      <div class="msg" id="setupMsg"></div>
+    </div>
+
+    <div class="card vi">
+      <div class="chead"><h3><svg class="ic"><use href="#i-login"/></svg> آزمایش ورود</h3><span class="tag" id="loginTag">آماده</span></div>
+      <div class="note">این آزمایش دقیقاً همان درخواستی را می‌فرستد که صفحهٔ ورود پنل می‌فرستد؛ اگر اینجا موفق شود، پنل هم باز می‌شود.</div>
+      <div class="row" style="margin-top:12px">
+        <label class="f"><span>نام کاربری</span><input type="text" id="tlUser" dir="ltr" value="admin" autocomplete="off" spellcheck="false"></label>
+        <label class="f"><span>رمز عبور</span><input type="password" id="tlPass" dir="ltr" autocomplete="off" placeholder="••••••••"></label>
+      </div>
+      <div class="brow">
+        <button class="btn p" id="btnTestLogin" type="button"><svg class="ic"><use href="#i-login"/></svg> آزمایش ورود</button>
+        <button class="btn g" id="btnEnter" type="button" hidden><svg class="ic"><use href="#i-grid"/></svg> ورود به پنل با همین نشست</button>
+      </div>
+      <div class="msg" id="loginMsg"></div>
+      <div class="console" id="console"></div>
+    </div>
+  </div>
+
+  <div class="card am">
+    <div class="chead"><h3><svg class="ic"><use href="#i-folder"/></svg> اگر هنوز وارد نمی‌شود</h3></div>
+    <div class="steps">
+      <div class="step"><b>فایل‌های سمت سرور را کامل جایگزین کنید</b><p>مطمئن شوید <code>api/routes/admin.php</code> نسخهٔ جدید است. این نسخه به <code>fastcore.php</code> و <code>middleware/auth.php</code> وابسته نیست و خودش جدول حساب مدیر را می‌سازد.</p></div>
+      <div class="step"><b>کش مرورگر و CDN را پاک کنید</b><p>صفحهٔ پنل را با <code>Ctrl+Shift+R</code> باز کنید. اگر از Cloudflare استفاده می‌کنید، برای مسیر <code>/api/*</code> حالت Bypass Cache فعال کنید.</p></div>
+      <div class="step"><b>بازنشانی رمز را مجاز کنید</b><p>اگر حساب مدیر وجود دارد ولی رمز را نمی‌دانید، یک فایل خالی به نام <code>RESET.flag</code> داخل پوشهٔ <code>api/</code> بسازید، سپس فرم بالا را ذخیره کنید. فایل پس از موفقیت خودکار حذف می‌شود.</p></div>
+      <div class="step"><b>دسترسی نوشتن پوشهٔ کش</b><p>پوشهٔ <code>api/cache/</code> باید قابل نوشتن باشد (permission 755 یا 775). کلید امضای نشست‌ها در همین پوشه ساخته می‌شود؛ اگر قابل نوشتن نباشد ورود کار نمی‌کند.</p></div>
+      <div class="step"><b>ترمیم ایندکس تنظیمات</b><p>دکمهٔ «ترمیم دیتابیس» رکوردهای تکراری تنظیمات را پاک و ایندکس یکتا را می‌سازد تا ذخیرهٔ توکن ربات و بقیهٔ تنظیمات پس از رفرش باقی بماند.</p></div>
+    </div>
+  </div>
+
+  <footer id="foot">NetGozar Access Recovery</footer>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+var API='../routes/admin.php';
+var $=function(i){return document.getElementById(i)};
+var E=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')};
+var I=function(n,c){return '<svg class="ic'+(c?' '+c:'')+'"><use href="#i-'+n+'"/></svg>'};
+var V=function(i){var e=$(i);return e?e.value:''};
+var SV=function(i,v){var e=$(i);if(e)e.value=v==null?'':v};
+var S={diag:null,busy:false,token:''};
+
+function toast(m,t){
+  var b=$('toasts'),e=document.createElement('div');
+  e.className='toast '+(t||'in');
+  e.innerHTML=I(t==='ok'?'check':(t==='dg'||t==='wn')?'warn':'info')+'<span style="flex:1;min-width:0">'+E(m)+'</span>';
+  b.appendChild(e);
+  setTimeout(function(){e.classList.add('out');setTimeout(function(){e.remove()},260)},4200);
+}
+function log(m,t){
+  var c=$('console'),d=document.createElement('div');
+  d.className='l '+(t||'in');
+  var now=new Date();
+  d.innerHTML='<time>'+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0')+'</time><span>'+E(m)+'</span>';
+  c.appendChild(d);c.scrollTop=c.scrollHeight;
+  while(c.children.length>200)c.removeChild(c.firstChild);
+}
+function msg(id,text,kind){var e=$(id);if(!e)return;e.textContent=text||'';e.className='msg '+(kind||'')}
+function busy(btn,on,label){
+  if(!btn)return;
+  btn.disabled=on;
+  if(on){btn._html=btn.innerHTML;btn.innerHTML='<span class="spin"></span> '+(label||'در حال انجام…')}
+  else if(btn._html){btn.innerHTML=btn._html;btn._html=null}
+}
+function call(action,body,method){
+  var url=API+'?action='+encodeURIComponent(action)+'&_ts='+Date.now();
+  var o={method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin'};
+  if(body)o.body=JSON.stringify(body);
+  var t0=performance.now();
+  return fetch(url,o).then(function(r){
+    var ms=Math.round(performance.now()-t0);
+    return r.text().then(function(txt){
+      var d=null,parseErr=null;
+      try{d=JSON.parse(txt)}catch(e){parseErr=txt.slice(0,300)}
+      if(parseErr!==null){
+        log('پاسخ JSON نیست (HTTP '+r.status+'): '+parseErr,'dg');
+        throw new Error('سرور به‌جای JSON خروجی دیگری داد — خطای PHP در admin.php یا config.php');
+      }
+      if(!r.ok||d.error){
+        log(action+' → HTTP '+r.status+' · '+(d.error||'خطا'),'dg');
+        throw new Error(d.error||('خطای '+r.status));
+      }
+      log(action+' → موفق ('+ms+' ms)','ok');
+      return {data:d,ms:ms};
+    });
+  }).catch(function(e){
+    if(/Failed to fetch|NetworkError/i.test(e.message)){
+      log('اتصال به سرور برقرار نشد — مسیر فایل یا اینترنت را بررسی کنید','dg');
+      throw new Error('ارتباط با سرور برقرار نشد');
+    }
+    throw e;
+  });
+}
+
+/* ---------------- diagnostics ---------------- */
+function renderChecks(rows){
+  var b=$('checks');
+  if(!rows||!rows.length){b.innerHTML='<div class="note">نتیجه‌ای دریافت نشد.</div>';return}
+  b.innerHTML=rows.map(function(r,i){
+    var st=r[1],title=r[0],detail=r[2];
+    var names={db:'پایگاه داده',tables:'جدول‌های اصلی',admins:'حساب مدیر',settings:'ایندکس تنظیمات',cache:'پوشهٔ کش',api:'دسترسی API',reset:'مجوز بازنشانی'};
+    return '<div class="chk '+E(st)+'" style="animation-delay:'+(i*45)+'ms"><span class="ci">'+I(st==='ok'?'check':st==='warn'?'warn':'x')+'</span>'+
+      '<span class="cb"><b>'+E(names[title]||title)+'</b><span>'+E(detail)+'</span></span></div>';
+  }).join('');
+}
+function renderTables(t){
+  var b=$('tables');
+  if(!t){b.innerHTML='<div class="note">اطلاعاتی نیست.</div>';return}
+  var need={ng_users:1,ng_servers:1,ng_settings:1,ng_admins:1};
+  b.innerHTML=Object.keys(t).map(function(k){
+    return '<div class="trow"><span class="tn">'+E(k)+'</span>'+
+      (t[k]?'<span class="tag ok">موجود</span>':'<span class="tag '+(need[k]?'dg':'wn')+'">'+(need[k]?'نیست — الزامی':'نیست — اختیاری')+'</span>')+'</div>';
+  }).join('');
+}
+function paintDial(score,state,label,verdict,vsub){
+  var d=$('dial');
+  d.classList.toggle('ok',state==='ok');
+  d.classList.toggle('bad',state==='bad');
+  $('coreScore').textContent=score;
+  $('coreLabel').textContent=label;
+  $('coreIcon').innerHTML=I(state==='ok'?'shield':state==='bad'?'warn':'refresh','ic28');
+  var v=$('verdict');v.textContent=verdict;v.className='verdict '+(state==='ok'?'ok':state==='bad'?'bad':'wn');
+  $('vsub').textContent=vsub;
+}
+function scan(){
+  if(S.busy)return;
+  S.busy=true;
+  var btn=$('btnScan');busy(btn,true,'در حال بررسی…');
+  paintDial('…','','بررسی','در حال اتصال به سرور…','وضعیت سرور و حساب مدیر بررسی می‌شود.');
+  log('شروع بررسی سرور…','in');
+  call('diag').then(function(r){
+    var d=r.data;S.diag=d;
+    $('stMs').textContent=r.ms+'ms';
+    $('stAdmins').textContent=d.adminCount==null?'—':d.adminCount;
+    $('stSettings').textContent=d.settingsCount==null?'—':d.settingsCount;
+    var tc=0,tt=0;
+    if(d.tables){Object.keys(d.tables).forEach(function(k){tt++;if(d.tables[k])tc++})}
+    $('stTables').textContent=tt?(tc+'/'+tt):'—';
+    var rows=(d.steps||[]).slice();
+    rows.unshift(['api','ok','admin.php پاسخ JSON سالم می‌دهد · PHP '+E(d.php||'—')]);
+    if(d.resetFlag)rows.push(['reset','warn','فایل RESET.flag موجود است — بازنشانی رمز مجاز است']);
+    renderChecks(rows);
+    renderTables(d.tables);
+    var total=rows.length,good=rows.filter(function(x){return x[1]==='ok'}).length;
+    var score=Math.round(good/Math.max(1,total)*100);
+    var fatal=rows.some(function(x){return x[1]==='fail'});
+    var noAdmin=(d.adminCount||0)===0;
+    if(fatal)paintDial(score+'٪','bad','خطای بحرانی','مشکلی مانع ورود است','مورد قرمز رنگ بالا را رفع کنید؛ سپس «بررسی مجدد» را بزنید.');
+    else if(noAdmin)paintDial(score+'٪','wn','بدون مدیر','حساب مدیری وجود ندارد','از فرم «ساخت حساب مدیر» یک حساب بسازید؛ سپس وارد پنل شوید.');
+    else paintDial(score+'٪','ok','آمادهٔ ورود','سرور آماده است','با فرم «آزمایش ورود» اعتبار نام کاربری و رمز را بسنجید.');
+    var tag=$('setupTag'),note=$('setupNote');
+    if(noAdmin){
+      tag.textContent='ساخت اولین حساب';tag.className='tag wn';
+      note.className='note wn';
+      note.innerHTML='هیچ حساب مدیری وجود ندارد. نام کاربری و رمز را وارد کنید تا اولین حساب ساخته شود. اگر سرور خالی باشد، حساب پیش‌فرض <code>admin / admin</code> هم خودکار ساخته می‌شود؛ بلافاصله رمز آن را عوض کنید.';
+    }else if(d.resetFlag){
+      tag.textContent='بازنشانی مجاز';tag.className='tag ok';
+      note.className='note ok';
+      note.innerHTML='فایل <code>RESET.flag</code> پیدا شد. می‌توانید رمز حساب موجود را بازنشانی کنید. پس از موفقیت، فایل خودکار حذف می‌شود.';
+    }else{
+      tag.textContent=(d.adminCount||0)+' حساب موجود';tag.className='tag';
+      note.className='note';
+      note.innerHTML='حساب مدیر موجود است. برای بازنشانی رمز، ابتدا فایل خالی <code>api/RESET.flag</code> را روی هاست بسازید. اگر رمز را می‌دانید، فقط «آزمایش ورود» را بزنید.';
+    }
+    if(d.admins&&d.admins.length){
+      var extra=d.admins.map(function(a){return ['admins','ok',a.username+(a.lastLogin?(' · آخرین ورود: '+a.lastLogin):' · هنوز وارد نشده')]});
+      renderChecks(rows.concat(extra));
+    }
+    $('foot').textContent='NetGozar Access Recovery · PHP '+(d.php||'—')+' · '+(d.https?'HTTPS':'HTTP')+' · '+new Date().toLocaleString('fa-IR');
+  }).catch(function(e){
+    paintDial('✕','bad','قطع ارتباط','سرور پاسخ سالم نمی‌دهد',e.message);
+    renderChecks([['api','fail',e.message]]);
+    renderTables(null);
+    $('stMs').textContent='—';$('stAdmins').textContent='—';$('stTables').textContent='—';$('stSettings').textContent='—';
+    $('setupNote').className='note dg';
+    $('setupNote').textContent='تا زمانی که admin.php پاسخ JSON سالم ندهد، ورود ممکن نیست. فایل api/routes/admin.php را با نسخهٔ جدید جایگزین کنید.';
+    toast(e.message,'dg');
+  }).then(function(){S.busy=false;busy(btn,false)});
+}
+
+/* ---------------- setup ---------------- */
+function genPass(){
+  var abc='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+  var a=new Uint32Array(14);
+  (window.crypto||window.msCrypto).getRandomValues(a);
+  var s='';for(var i=0;i<a.length;i++)s+=abc[a[i]%abc.length];
+  SV('suPass',s);SV('suPass2',s);
+  $('suPass').type='text';$('suPass2').type='text';
+  cp(s,'رمز ساخته و کپی شد');
+}
+function cp(t,m){
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(String(t)).then(function(){toast(m||'کپی شد','ok')}).catch(function(){toast('کپی ناموفق','dg')});
+  else toast('کپی در این مرورگر پشتیبانی نمی‌شود','wn');
+}
+function doSetup(){
+  var u=V('suUser').trim(),p=V('suPass'),p2=V('suPass2');
+  if(!/^[a-zA-Z0-9._-]{3,64}$/.test(u)){msg('setupMsg','نام کاربری باید ۳ تا ۶۴ کاراکتر انگلیسی، عدد، نقطه، خط تیره یا زیرخط باشد.','dg');return}
+  if(p.length<10){msg('setupMsg','رمز عبور باید حداقل ۱۰ کاراکتر باشد.','dg');return}
+  if(p!==p2){msg('setupMsg','تکرار رمز عبور مطابقت ندارد.','dg');return}
+  var btn=$('btnSetup');busy(btn,true,'در حال ذخیره…');
+  msg('setupMsg','در حال ذخیره روی سرور…','in');
+  call('setup-admin',{username:u,password:p}).then(function(r){
+    msg('setupMsg',r.data.created?'حساب مدیر ساخته شد. اکنون وارد پنل شوید.':'رمز حساب بازنشانی شد. اکنون وارد پنل شوید.','ok');
+    toast('حساب مدیر ذخیره شد','ok');
+    SV('tlUser',u);SV('tlPass',p);
+    SV('suPass','');SV('suPass2','');
+    $('suPass').type='password';$('suPass2').type='password';
+    scan();
+  }).catch(function(e){
+    msg('setupMsg',e.message,'dg');
+    if(/RESET\.flag/i.test(e.message))toast('ابتدا فایل api/RESET.flag را بسازید','wn');
+  }).then(function(){busy(btn,false)});
+}
+
+/* ---------------- login test ---------------- */
+function doLogin(){
+  var u=V('tlUser').trim(),p=V('tlPass');
+  if(!u||!p){msg('loginMsg','نام کاربری و رمز را وارد کنید.','dg');return}
+  var btn=$('btnTestLogin');busy(btn,true,'در حال ورود…');
+  $('btnEnter').hidden=true;S.token='';
+  msg('loginMsg','در حال ارسال درخواست ورود…','in');
+  $('loginTag').textContent='در حال بررسی';$('loginTag').className='tag wn';
+  call('login',{username:u,password:p}).then(function(r){
+    S.token=r.data.token;
+    localStorage.setItem('ng_admin_token',S.token);
+    localStorage.setItem('ng_admin_name',(r.data.admin&&r.data.admin.username)||u);
+    msg('loginMsg','ورود موفق بود — نشست ذخیره شد. حالا وارد پنل شوید.','ok');
+    $('loginTag').textContent='موفق';$('loginTag').className='tag ok';
+    $('btnEnter').hidden=false;
+    toast('ورود موفق — نشست ذخیره شد','ok');
+    log('توکن نشست در localStorage ذخیره شد (ng_admin_token)','ok');
+  }).catch(function(e){
+    msg('loginMsg',e.message,'dg');
+    $('loginTag').textContent='ناموفق';$('loginTag').className='tag dg';
+  }).then(function(){busy(btn,false)});
+}
+
+/* ---------------- db repair ---------------- */
+function fixDb(){
+  var token=S.token||localStorage.getItem('ng_admin_token')||'';
+  if(!token){toast('برای ترمیم دیتابیس ابتدا «آزمایش ورود» را موفق انجام دهید','wn');log('ترمیم دیتابیس نیاز به نشست معتبر دارد','wn');return}
+  var btn=$('btnFixDb');busy(btn,true,'در حال ترمیم…');
+  fetch(API+'?action=optimize&_ts='+Date.now(),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},cache:'no-store',body:'{}'})
+  .then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){throw new Error('پاسخ JSON نیست')}if(!r.ok||d.error)throw new Error(d.error||'خطای '+r.status);return d})})
+  .then(function(d){
+    toast('ترمیم انجام شد · '+((d.indexes||[]).length)+' ایندکس · یکتا: '+(d.unique?'بله':'خیر'),'ok');
+    log('بهینه‌سازی: '+((d.indexes||[]).join(' | ')||'تغییری نبود'),'ok');
+    if(d.errors&&d.errors.length)d.errors.forEach(function(x){log(x,'wn')});
+    scan();
+  }).catch(function(e){toast(e.message,'dg');log('ترمیم ناموفق: '+e.message,'dg')})
+  .then(function(){busy(btn,false)});
+}
+
+/* ---------------- wire ---------------- */
+$('btnScan').addEventListener('click',scan);
+$('btnSetup').addEventListener('click',doSetup);
+$('btnGenPass').addEventListener('click',genPass);
+$('btnTestLogin').addEventListener('click',doLogin);
+$('btnFixDb').addEventListener('click',fixDb);
+$('btnEnter').addEventListener('click',function(){location.href='index.html'});
+$('btnCopyDiag').addEventListener('click',function(){
+  var txt='NetGozar diagnostics\n'+location.href+'\n'+new Date().toISOString()+'\n\n'+JSON.stringify(S.diag||{error:'no data'},null,2);
+  cp(txt,'گزارش کامل کپی شد');
+});
+$('suPass2').addEventListener('keydown',function(e){if(e.key==='Enter')doSetup()});
+$('tlPass').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
+document.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='r')return;
+  if(e.key==='F5')return;
+});
+
+log('کنسول بازیابی آماده است','in');
+scan();
+</script>
+</body>
+</html>

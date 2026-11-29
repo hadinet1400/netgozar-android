@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lbG0A43HJ/lm42HxXbW8nBzp1171jSjjbFg//9PZ7Oc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>NetGozar — هستهٔ Xray</title>
+<style>
+:root{--bg:#04080f;--sf:#0b1728;--sf2:#102338;--ln:rgba(120,180,225,.14);--ln2:rgba(120,180,225,.28);--tx:#eaf4ff;--mu:#93aec8;--fa:#5f7c98;--te:#2dd4bf;--cy:#22d3ee;--bl:#4d8dff;--vi:#a879ff;--am:#ffb020;--ac:#a3e635;--ok:#31d68a;--dg:#ff5470;--r:14px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;font-size:14px;line-height:1.7}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(700px 420px at 12% -8%,rgba(34,211,238,.1),transparent 62%),radial-gradient(620px 380px at 88% 108%,rgba(168,121,255,.09),transparent 60%)}
+.w{position:relative;max-width:960px;margin:0 auto;padding:20px clamp(12px,3vw,24px) 60px}
+h1{font-size:21px;margin:0 0 4px;font-weight:900}h3{font-size:14px;margin:0 0 12px;display:flex;gap:8px;align-items:center}
+h3::before{content:"";width:4px;height:16px;border-radius:4px;background:linear-gradient(180deg,var(--te),var(--cy))}
+.sub{color:var(--mu);font-size:12px;margin-bottom:16px}
+.ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.card{background:linear-gradient(168deg,var(--sf),rgba(11,23,40,.72));border:1px solid var(--ln);border-radius:var(--r);padding:16px;margin-bottom:13px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.card.hl{border-color:rgba(45,212,191,.3);background:linear-gradient(155deg,rgba(45,212,191,.08),var(--sf))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:11px}
+.f{display:flex;flex-direction:column;gap:5px;flex:1 1 180px;min-width:0}.f.all{flex:1 1 100%}.f>span{font-size:11px;color:var(--mu);font-weight:700}
+input,select{width:100%;padding:11px 12px;border-radius:10px;background:rgba(4,8,15,.6);border:1px solid var(--ln2);color:var(--tx);font:inherit;outline:none;min-height:44px}
+input:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(34,211,238,.13)}input[dir=ltr]{direction:ltr;text-align:left}
+input[type=file]{padding:9px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;border-radius:11px;font-size:12.5px;font-weight:800;border:1px solid var(--ln2);background:rgba(120,180,225,.06);color:var(--tx);cursor:pointer;min-height:44px;text-decoration:none}
+.btn.p{color:#041820;background:linear-gradient(135deg,var(--te),var(--cy) 58%,var(--bl));border-color:transparent}
+.btn.d{color:var(--dg);border-color:rgba(255,84,112,.4);background:rgba(255,84,112,.1)}
+.btn.s{color:var(--ok);border-color:rgba(49,214,138,.4);background:rgba(49,214,138,.1)}
+.btn.sm{padding:7px 11px;font-size:11.5px;min-height:36px}.btn.full{width:100%}
+.btn:hover:not(:disabled){transform:translateY(-1px)}.btn:disabled{opacity:.5}
+.brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.sw{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:12.5px;font-weight:600;padding:10px 11px;border-radius:10px;background:rgba(120,180,225,.04);border:1px solid var(--ln)}
+.sw input{appearance:none;width:40px;height:23px;flex:0 0 auto;border-radius:99px;position:relative;cursor:pointer;background:rgba(120,180,225,.18);border:1px solid var(--ln2);min-height:0;padding:0}
+.sw input::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:17px;height:17px;border-radius:50%;background:var(--mu);transition:transform .26s}
+.sw input:checked{background:linear-gradient(90deg,var(--te),var(--cy));border-color:transparent}.sw input:checked::after{transform:translateX(-17px);background:#041820}
+.note{padding:11px 13px;border-radius:11px;font-size:11.5px;line-height:1.9;background:rgba(4,8,15,.5);border:1px solid var(--ln);color:var(--mu)}
+.note.ok{background:rgba(49,214,138,.09);border-color:rgba(49,214,138,.32);color:var(--ok)}
+.note.wn{background:rgba(255,176,32,.09);border-color:rgba(255,176,32,.32);color:var(--am)}
+.note.dg{background:rgba(255,84,112,.09);border-color:rgba(255,84,112,.32);color:var(--dg)}
+.note code{background:rgba(4,8,15,.6);padding:1px 6px;border-radius:5px;color:var(--cy);word-break:break-all}
+.tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800;background:rgba(120,180,225,.12);color:var(--mu);border:1px solid var(--ln)}
+.tag.ok{background:rgba(49,214,138,.14);color:var(--ok)}.tag.in{background:rgba(77,141,255,.14);color:var(--bl)}
+.kv{display:grid;gap:7px}.kv>div{display:flex;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:rgba(4,8,15,.45);border:1px solid var(--ln);font-size:12px;flex-wrap:wrap}
+.kv>div>span{color:var(--mu)}.kv>div>b,.kv>div>code{font-family:Consolas,monospace;font-weight:700;text-align:end;flex:1;min-width:0;word-break:break-all;direction:ltr}
+.core{display:flex;align-items:center;gap:11px;padding:12px;border-radius:12px;background:linear-gradient(150deg,var(--sf2),rgba(11,23,40,.6));border:1px solid var(--ln);margin-bottom:8px;flex-wrap:wrap}
+.core.active{border-color:rgba(49,214,138,.5);box-shadow:inset 3px 0 0 var(--ok)}
+.core .ci{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:rgba(4,8,15,.55);border:1px solid var(--ln);color:var(--cy)}
+.core .cm{flex:1;min-width:150px}.core .cm b{display:block;font-size:13px}.core .cm span{display:block;font-size:10.5px;color:var(--fa);font-family:Consolas,monospace;word-break:break-all}
+.bar{height:8px;border-radius:99px;background:rgba(120,180,225,.1);overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--te),var(--cy));transition:width .3s}
+.login{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:18px;background:linear-gradient(170deg,#071120,#04080f)}
+.lcard{width:min(400px,100%);background:linear-gradient(165deg,#102338,#081422);border:1px solid var(--ln2);border-radius:20px;padding:28px 22px}
+.llogo{width:60px;height:60px;margin:0 auto 12px;border-radius:19px;display:grid;place-items:center;font-size:22px;font-weight:900;color:#041820;background:linear-gradient(140deg,var(--te),var(--cy))}
+.lerr{color:var(--dg);font-size:12px;text-align:center;margin-top:10px;min-height:18px;font-weight:700}
+.toasts{position:fixed;bottom:14px;inset-inline:14px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:400px}
+.toast{padding:11px 13px;border-radius:12px;font-size:12.5px;font-weight:600;background:#081422;border:1px solid var(--ln2)}
+.toast.ok{border-color:rgba(49,214,138,.5);color:var(--ok)}.toast.dg{border-color:rgba(255,84,112,.5);color:var(--dg)}.toast.in{border-color:rgba(34,211,238,.5);color:var(--cy)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(4,24,32,.35);border-top-color:#041820;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+*{scrollbar-width:thin;scrollbar-color:rgba(45,212,191,.6) rgba(120,180,225,.06)}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--te),var(--bl));border-radius:99px;border:3px solid transparent;background-clip:padding-box}
+@media(max-width:620px){.row{flex-direction:column;align-items:stretch}.f{flex:1 1 auto}.brow>*{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5M4.5 4.5h15"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.6A4.45 4.45 0 0 0 7 18.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5z"/></symbol>
+</svg>
+
+<div class="login" id="login"><div class="lcard">
+<div class="llogo">NG</div>
+<h1 style="text-align:center">هستهٔ Xray</h1>
+<div class="sub" style="text-align:center">برای مدیریت هسته وارد شوید</div>
+<label class="f"><span>نام کاربری</span><input id="lu" value="admin" dir="ltr"></label>
+<label class="f" style="margin-top:10px"><span>رمز</span><input id="lp" type="password" dir="ltr"></label>
+<button class="btn p full" id="btnLogin" type="button" style="margin-top:12px">ورود</button>
+<div class="lerr" id="lerr"></div>
+<div class="brow" style="justify-content:center"><a class="btn sm" href="index.html">پنل اصلی</a></div>
+</div></div>
+
+<div class="w" id="app" hidden>
+<h1>هستهٔ Xray</h1>
+<div class="sub">فایل xray.exe را آپلود یا از لینک بگیرید؛ برنامهٔ کاربران خودکار دانلود و جایگزین می‌کند.</div>
+
+<div class="card hl"><h3><svg class="ic"><use href="#i-cpu"/></svg> هستهٔ فعال</h3><div id="activeBox"></div>
+<label class="sw" style="margin-top:11px"><input type="checkbox" id="autoTgl"><span>آپدیت خودکار در برنامهٔ کاربران</span></label>
+<div class="brow"><button class="btn sm" id="btnManifest"><svg class="ic"><use href="#i-copy"/></svg> کپی آدرس مانیفست</button><button class="btn d sm" id="btnClear">غیرفعال‌کردن هسته</button><a class="btn sm" href="index.html">پنل اصلی</a></div>
+</div>
+
+<div class="card"><h3><svg class="ic"><use href="#i-up"/></svg> آپلود xray.exe</h3>
+<div class="row"><label class="f"><span>فایل (حداکثر ۶۴MB)</span><input type="file" id="file" accept=".exe,application/octet-stream"></label><label class="f"><span>نسخه (اختیاری)</span><input id="upVer" dir="ltr" placeholder="1.8.24"></label></div>
+<div class="bar" id="upBarWrap" hidden><i id="upBar"></i></div>
+<div class="brow"><button class="btn p" id="btnUpload"><svg class="ic"><use href="#i-up"/></svg> آپلود و فعال‌سازی</button></div>
+<div class="note" id="upNote" style="margin-top:10px">فایل باید xray.exe معتبر ویندوز (PE) باشد.</div>
+</div>
+
+<div class="card"><h3><svg class="ic"><use href="#i-cloud"/></svg> دریافت از لینک</h3>
+<div class="row"><label class="f all"><span>آدرس مستقیم xray.exe</span><input id="url" dir="ltr" placeholder="https://github.com/XTLS/Xray-core/releases/download/v1.8.24/Xray-windows-64.zip"></label></div>
+<div class="row"><label class="f"><span>نسخه</span><input id="urlVer" dir="ltr" placeholder="1.8.24"></label><button class="btn p" id="btnFetch"><svg class="ic"><use href="#i-cloud"/></svg> دریافت و فعال‌سازی</button></div>
+<div class="note wn" style="margin-top:10px">لینک باید فایل خام <code>xray.exe</code> بدهد، نه ZIP. اگر ZIP است، ابتدا استخراج و آپلود کنید.</div>
+</div>
+
+<div class="card"><h3><svg class="ic"><use href="#i-cpu"/></svg> هسته‌های ذخیره‌شده</h3><div id="list"></div></div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+var API="../routes/core.php",TOKEN=localStorage.getItem("ng_admin_token")||"";
+function $(i){return document.getElementById(i)}
+function E(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function toast(m,t){var b=$("toasts"),e=document.createElement("div");e.className="toast "+(t||"in");e.textContent=m;b.appendChild(e);setTimeout(function(){e.remove()},4000)}
+function fmt(b){b=Number(b)||0;if(b<1048576)return (b/1024).toFixed(0)+" KB";return (b/1048576).toFixed(1)+" MB"}
+function req(action,body,method){
+  var m=method||(body?"POST":"GET"),url=API+"?action="+encodeURIComponent(action),b=body?Object.assign({},body):null;
+  if(m==="GET"){if(TOKEN)url+="&token="+encodeURIComponent(TOKEN);url+="&_ts="+Date.now()}else{b=b||{};if(TOKEN)b.token=TOKEN}
+  var h={"Content-Type":"application/json"};if(TOKEN){h["X-NG-Token"]=TOKEN;h.Authorization="Bearer "+TOKEN}
+  var o={method:m,headers:h,cache:"no-store",credentials:"same-origin"};if(m!=="GET")o.body=JSON.stringify(b);
+  return fetch(url,o).then(function(r){return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){throw new Error("پاسخ JSON نیست")}if(!r.ok||d.error)throw new Error(d.error||"خطا");return d})});
+}
+function login(){
+  var u=$("lu").value.trim(),p=$("lp").value;if(!u||!p){$("lerr").textContent="لازم است";return}
+  var b=$("btnLogin");b.disabled=true;b.innerHTML='<span class="spin"></span>';
+  fetch("../routes/admin.php?action=login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:p})})
+  .then(function(r){return r.json()}).then(function(d){if(!d.token)throw new Error(d.error||"ناموفق");TOKEN=d.token;localStorage.setItem("ng_admin_token",TOKEN);enter()})
+  .catch(function(e){$("lerr").textContent=e.message}).then(function(){b.disabled=false;b.textContent="ورود"});
+}
+function enter(){$("login").hidden=true;$("app").hidden=false;load()}
+function load(){
+  req("status").then(function(d){
+    $("autoTgl").checked=!!d.auto;
+    var a=d.active;
+    $("activeBox").innerHTML=a&&a.sha256?('<div class="kv"><div><span>نسخه</span><b>'+E(a.version||"—")+'</b></div><div><span>حجم</span><b>'+fmt(a.size)+'</b></div><div><span>SHA256</span><code>'+E(a.sha256)+'</code></div><div><span>آدرس دانلود</span><code>'+E(a.url||"")+'</code></div></div>'):'<div class="note wn">هسته‌ای فعال نیست. آپلود یا از لینک دریافت کنید.</div>';
+    window._manifest=d.manifestUrl;
+    var l=d.cores||[];
+    $("list").innerHTML=l.length?l.map(function(c){var on=a&&a.sha256===c.sha256;
+      return '<div class="core'+(on?" active":"")+'"><div class="ci"><svg class="ic"><use href="#i-cpu"/></svg></div><div class="cm"><b>'+E(c.version||"unknown")+' <span class="tag '+(on?"ok":"in")+'">'+(on?"فعال":"ذخیره")+'</span></b><span>'+E(c.sha256.slice(0,32))+'… · '+fmt(c.size)+'</span></div><div class="brow" style="margin:0">'+(on?"":'<button class="btn s sm" data-act="activate" data-sha="'+E(c.sha256)+'"><svg class="ic"><use href="#i-play"/></svg> فعال</button>')+'<button class="btn sm" data-act="copy" data-sha="'+E(c.sha256)+'"><svg class="ic"><use href="#i-copy"/></svg></button>'+(on?"":'<button class="btn d sm" data-act="del" data-sha="'+E(c.sha256)+'"><svg class="ic"><use href="#i-trash"/></svg></button>')+'</div></div>'}).join(""):'<div class="note">هسته‌ای ذخیره نشده.</div>';
+  }).catch(function(e){toast(e.message,"dg");if(/ورود|AUTH/i.test(e.message)){$("app").hidden=true;$("login").hidden=false}});
+}
+$("btnLogin").onclick=login;
+$("lp").onkeydown=function(e){if(e.key==="Enter")login()};
+$("autoTgl").onchange=function(){req("auto",{enabled:$("autoTgl").checked}).then(function(){toast("ذخیره شد","ok")}).catch(function(e){toast(e.message,"dg")})};
+$("btnManifest").onclick=function(){if(window._manifest)navigator.clipboard.writeText(window._manifest).then(function(){toast("کپی شد","ok")})};
+$("btnClear").onclick=function(){if(!confirm("هستهٔ فعال غیرفعال شود؟"))return;req("clear-active",{}).then(function(){toast("غیرفعال شد","ok");load()}).catch(function(e){toast(e.message,"dg")})};
+$("btnUpload").onclick=function(){
+  var f=$("file").files[0];if(!f){toast("فایل انتخاب نشده","dg");return}
+  if(f.size>64*1024*1024){toast("بزرگ‌تر از ۶۴MB","dg");return}
+  var b=$("btnUpload");b.disabled=true;b.innerHTML='<span class="spin"></span> در حال آپلود…';$("upBarWrap").hidden=false;$("upBar").style.width="0%";
+  var rd=new FileReader();
+  rd.onprogress=function(e){if(e.lengthComputable)$("upBar").style.width=Math.round(e.loaded/e.total*100)+"%"};
+  rd.onload=function(){
+    req("upload",{data:rd.result,version:$("upVer").value.trim(),activate:true}).then(function(d){toast("آپلود و فعال شد: "+(d.core.version||"")+" · "+fmt(d.core.size),"ok");$("file").value="";$("upVer").value="";load()})
+    .catch(function(e){toast(e.message,"dg")}).then(function(){b.disabled=false;b.innerHTML='<svg class="ic"><use href="#i-up"/></svg> آپلود و فعال‌سازی';$("upBarWrap").hidden=true});
+  };
+  rd.onerror=function(){toast("خواندن فایل ناموفق","dg");b.disabled=false;b.textContent="آپلود و فعال‌سازی"};
+  rd.readAsDataURL(f);
+};
+$("btnFetch").onclick=function(){
+  var u=$("url").value.trim();if(!u){toast("آدرس لازم است","dg");return}
+  var b=$("btnFetch");b.disabled=true;b.innerHTML='<span class="spin"></span> در حال دریافت…';
+  req("fetch-url",{url:u,version:$("urlVer").value.trim(),activate:true}).then(function(d){toast("دریافت و فعال شد: "+fmt(d.core.size),"ok");$("url").value="";load()})
+  .catch(function(e){toast(e.message,"dg")}).then(function(){b.disabled=false;b.innerHTML='<svg class="ic"><use href="#i-cloud"/></svg> دریافت و فعال‌سازی'});
+};
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-act]");if(!el)return;var sha=el.dataset.sha;
+  if(el.dataset.act==="activate")req("activate",{sha256:sha}).then(function(){toast("فعال شد","ok");load()}).catch(function(x){toast(x.message,"dg")});
+  else if(el.dataset.act==="del"){if(!confirm("حذف شود؟"))return;req("delete",{sha256:sha}).then(function(){toast("حذف شد","ok");load()}).catch(function(x){toast(x.message,"dg")})}
+  else if(el.dataset.act==="copy")navigator.clipboard.writeText(sha).then(function(){toast("SHA کپی شد","ok")});
+});
+if(TOKEN){req("status").then(enter).catch(function(){$("lu").focus()})}else $("lu").focus();
+</script>
+</body>
+</html>
