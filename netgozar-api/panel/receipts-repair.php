@@ -45,17 +45,49 @@ $run = isset($_GET['run']) && $_GET['run'] === '1';
 $rows = array();
 $stats = array('total' => 0, 'fixed' => 0, 'already' => 0, 'failed' => 0, 'noreceipt' => 0);
 
+$hasPath = ReceiptService::hasCol('receipt_path');
 try {
-    $list = getDb()->query("SELECT id, receipt_image, status FROM ng_orders
-                            WHERE receipt_image IS NOT NULL AND receipt_image <> ''
-                            ORDER BY id DESC LIMIT 200")->fetchAll();
+    $sql = $hasPath
+        ? "SELECT id, receipt_image, receipt_path, status FROM ng_orders
+           WHERE (receipt_image IS NOT NULL AND receipt_image <> '')
+              OR (receipt_path IS NOT NULL AND receipt_path <> '')
+           ORDER BY id DESC LIMIT 300"
+        : "SELECT id, receipt_image, NULL AS receipt_path, status FROM ng_orders
+           WHERE receipt_image IS NOT NULL AND receipt_image <> ''
+           ORDER BY id DESC LIMIT 300";
+    $list = getDb()->query($sql)->fetchAll();
 } catch (Throwable $e) { $list = array(); }
+
+// سفارش‌هایی که فایل روی سرور دارند ولی ستون‌هایشان خالی است (رسید سایت)
+$known = array();
+foreach ($list as $o) $known[(int)$o['id']] = true;
+$dir = ReceiptService::dir();
+foreach (glob($dir . '/*') ?: array() as $fp) {
+    $bn = basename($fp);
+    if (!preg_match('/^[rsu](\d+)-/', $bn, $m)) continue;
+    $oid = (int)$m[1];
+    if ($oid <= 0 || isset($known[$oid])) continue;
+    $known[$oid] = true;
+    $list[] = array('id' => $oid, 'receipt_image' => '', 'receipt_path' => '', 'status' => '?');
+}
 
 foreach ($list as $o) {
     $stats['total']++;
     $id = (int)$o['id'];
     $local = ReceiptService::localFile($o);
-    if ($local !== '') { $stats['already']++; $rows[] = array($id, 'ok', 'از قبل ذخیره شده'); continue; }
+    if ($local !== '') {
+        // فایل هست ولی ممکن است ستون receipt_path خالی باشد؛ ثبتش کن تا پنل مستقیم بخواند
+        $linked = trim((string)($o['receipt_path'] ?? '')) !== '';
+        if (!$linked && $run) {
+            ReceiptService::storePath($id, basename($local));
+            $stats['fixed']++;
+            $rows[] = array($id, 'ok', 'فایل پیدا و به سفارش پیوند شد: ' . basename($local));
+        } else {
+            $stats['already']++;
+            $rows[] = array($id, 'ok', 'از قبل ذخیره شده: ' . basename($local));
+        }
+        continue;
+    }
 
     $fileId = OrderService::receiptFileId($o['receipt_image']);
     if ($fileId === '') {

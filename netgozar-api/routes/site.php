@@ -109,11 +109,24 @@ function siteEnsureSchema()
     if ($done) return;
     $done = true;
     try {
-        if (!ReceiptColumnExists(getDb(), 'site_code')) {
-            getDb()->exec("ALTER TABLE ng_orders ADD COLUMN `site_code` VARCHAR(16) NULL");
-            getDb()->exec("ALTER TABLE ng_orders ADD INDEX `idx_site_code` (`site_code`)");
+        $db = getDb();
+        if (!ReceiptColumnExists($db, 'site_code')) {
+            $db->exec("ALTER TABLE ng_orders ADD COLUMN `site_code` VARCHAR(16) NULL");
+            try { $db->exec("ALTER TABLE ng_orders ADD INDEX `idx_site_code` (`site_code`)"); } catch (Throwable $e) {}
+        }
+        if (!ReceiptColumnExists($db, 'receipt_path')) {
+            $db->exec("ALTER TABLE ng_orders ADD COLUMN `receipt_path` VARCHAR(255) NULL");
+        }
+        if (!ReceiptColumnExists($db, 'receipt_note')) {
+            $db->exec("ALTER TABLE ng_orders ADD COLUMN `receipt_note` VARCHAR(255) NULL");
         }
     } catch (Throwable $e) {}
+}
+
+/* کد پیگیری: ۸ کاراکتر، فقط از شناسهٔ سفارش — پس همیشه قابل بازسازی است */
+function siteCodeFor($orderId)
+{
+    return strtoupper(substr(hash('sha256', 'ng-site-order-' . (int)$orderId), 0, 8));
 }
 
 /* ==================== ثبت سفارش ==================== */
@@ -171,9 +184,9 @@ function siteOrder()
     $st->execute(array((int)$user['id'], $planId > 0 ? $planId : null, $type, $amount, $gb, $days));
     $orderId = (int)$db->lastInsertId();
 
-    // کد پیگیری قطعی: از شناسهٔ سفارش و سریال، تا بعداً قابل بازسازی باشد
+    // کد پیگیری قطعی و مستقل از ستون‌های دیتابیس: فقط از شناسهٔ سفارش ساخته می‌شود
     siteEnsureSchema();
-    $code = strtoupper(substr(hash('sha256', $orderId . '|' . $user['serial_key']), 0, 8));
+    $code = siteCodeFor($orderId);
     if (ReceiptColumnExists($db, 'site_code')) {
         try { $db->prepare('UPDATE ng_orders SET site_code = ? WHERE id = ?')->execute(array($code, $orderId)); } catch (Throwable $e) {}
     }
@@ -188,6 +201,7 @@ function siteOrder()
         'ok'        => true,
         'order_id'  => $orderId,
         'code'      => $code,
+        'order_id'  => $orderId,
         'amount'    => $amount,
         'gb'        => $gb,
         'days'      => $days,
@@ -224,12 +238,31 @@ function siteOrderStatus()
     ngRateLimit('site-status:' . ngClientIp(), 30, 60);
 
     $db = getDb();
-    if ($code !== '' && preg_match('/^[A-Z0-9]{6,16}$/', $code) && ReceiptColumnExists($db, 'site_code')) {
-        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE site_code = ? LIMIT 1');
-        $st->execute(array($code));
-    } else {
+    if ($code === '' || !preg_match('/^[A-Z0-9]{6,16}$/', $code)) {
         siteOut(array('ok' => false, 'error' => 'کد پیگیری معتبر نیست.'), 400);
     }
+    $orderIdIn = (int)(isset($_GET['order_id']) ? $_GET['order_id'] : 0);
+    $order = null;
+    if ($orderIdIn > 0 && hash_equals(siteCodeFor($orderIdIn), $code)) {
+        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE id = ? LIMIT 1');
+        $st->execute(array($orderIdIn));
+        $order = $st->fetch() ?: null;
+    }
+    if (!$order && ReceiptColumnExists($db, 'site_code')) {
+        $st = $db->prepare('SELECT id, status, traffic_gb, days, amount_toman, created_at, admin_note FROM ng_orders WHERE site_code = ? LIMIT 1');
+        $st->execute(array($code));
+        $order = $st->fetch() ?: null;
+    }
+    if (!$order) {
+        // بازسازی با روش قدیمی
+        foreach ($db->query("SELECT o.id, o.status, o.traffic_gb, o.days, o.amount_toman, o.created_at, o.admin_note, u.serial_key
+                             FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT 500")->fetchAll() as $cand) {
+            $legacy = strtoupper(substr(hash('sha256', (int)$cand['id'] . '|' . (string)($cand['serial_key'] ?? '')), 0, 8));
+            if (hash_equals($legacy, $code) || hash_equals(siteCodeFor((int)$cand['id']), $code)) { $order = $cand; break; }
+        }
+    }
+    $st = null;
+    if (!$order) siteOut(array('ok' => false, 'error' => 'سفارش پیدا نشد.'), 404);
     $o = $st->fetch();
     if (!$o) siteOut(array('ok' => false, 'error' => 'سفارش پیدا نشد.'), 404);
 
@@ -317,14 +350,30 @@ function siteReceipt()
 
     siteEnsureSchema();
     $db = getDb();
-    if (!ReceiptColumnExists($db, 'site_code')) {
-        siteOut(array('ok' => false, 'error' => 'سامانهٔ سفارش سایت آماده نیست؛ با پشتیبانی تماس بگیرید.'), 503);
+    $orderIdIn = (int)($in['order_id'] ?? 0);
+
+    // مسیر اصلی: کد از روی شناسهٔ سفارش بازسازی و مقایسه می‌شود (بدون وابستگی به ستون)
+    if ($orderIdIn > 0 && hash_equals(siteCodeFor($orderIdIn), $code)) {
+        $st = $db->prepare('SELECT * FROM ng_orders WHERE id = ? LIMIT 1');
+        $st->execute(array($orderIdIn));
+        $order = $st->fetch() ?: null;
+    } else {
+        $order = null;
+        if (ReceiptColumnExists($db, 'site_code')) {
+            $st = $db->prepare('SELECT * FROM ng_orders WHERE site_code = ? LIMIT 1');
+            $st->execute(array($code));
+            $order = $st->fetch() ?: null;
+        }
+        // آخرین تلاش: کد با روش قدیمی (شناسه + سریال)
+        if (!$order) {
+            foreach ($db->query("SELECT * FROM ng_orders WHERE status='pending' ORDER BY id DESC LIMIT 300")->fetchAll() as $cand) {
+                $legacy = strtoupper(substr(hash('sha256', (int)$cand['id'] . '|' . (string)($cand['serial_key'] ?? '')), 0, 8));
+                if (hash_equals($legacy, $code) || hash_equals(siteCodeFor((int)$cand['id']), $code)) { $order = $cand; break; }
+            }
+        }
     }
 
-    $st = $db->prepare('SELECT * FROM ng_orders WHERE site_code = ? LIMIT 1');
-    $st->execute(array($code));
-    $order = $st->fetch();
-    if (!$order) siteOut(array('ok' => false, 'error' => 'سفارشی با این کد پیدا نشد.'), 404);
+    if (!$order) siteOut(array('ok' => false, 'error' => 'سفارشی با این کد پیدا نشد. کد را از صفحهٔ خرید دوباره بگیر.'), 404);
     if ($order['status'] !== 'pending') {
         siteOut(array('ok' => false, 'error' => 'این سفارش قبلاً بررسی شده است.'), 400);
     }
@@ -350,9 +399,27 @@ function siteReceipt()
         siteOut(array('ok' => false, 'error' => 'ذخیرهٔ رسید روی سرور ناموفق بود. با پشتیبانی تماس بگیرید.'), 500);
     }
     @chmod($path, 0644);
-    ReceiptService::storePath((int)$order['id'], $name);
 
-    logAction((int)$order['user_id'], 'receipt_submitted_site', 'order=' . (int)$order['id']);
+    // مسیر را مستقیم در همین جا بنویس تا پنل بتواند فایل را پیدا کند
+    $saved = false;
+    try {
+        if (ReceiptService::hasCol('receipt_path')) {
+            $up = $db->prepare('UPDATE ng_orders SET receipt_path = ? WHERE id = ?');
+            $up->execute(array($name, (int)$order['id']));
+            $saved = $up->rowCount() > 0;
+        }
+    } catch (Throwable $e) {}
+    if (!$saved) ReceiptService::storePath((int)$order['id'], $name);
+
+    // اگر ستون receipt_path نبود، تلاش برای ساختش و ذخیرهٔ دوباره
+    if (!ReceiptService::hasCol('receipt_path')) {
+        try {
+            $db->exec("ALTER TABLE ng_orders ADD COLUMN `receipt_path` VARCHAR(255) NULL");
+            $db->prepare('UPDATE ng_orders SET receipt_path = ? WHERE id = ?')->execute(array($name, (int)$order['id']));
+        } catch (Throwable $e) {}
+    }
+
+    logAction((int)$order['user_id'], 'receipt_submitted_site', 'order=' . (int)$order['id'] . ' file=' . $name);
 
     // اطلاع به مدیران در بله تا همان‌جا تأیید کنند
     try {

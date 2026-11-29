@@ -892,8 +892,11 @@ try {
             require_once __DIR__.'/../services/OrderService.php';
             foreach ($rows as &$r) {
                 $r['receipt_file_id'] = OrderService::receiptFileId($r['receipt_image'] ?? '');
-                $r['has_receipt'] = $r['receipt_file_id'] !== '' ? 1 : 0;
-                unset($r['receipt_image']);
+                // رسید سایت/آپلود دستی شناسهٔ بله ندارند و فقط فایل محلی دارند
+                $r['has_local'] = ReceiptService::localFile($r) !== '' ? 1 : 0;
+                $r['has_receipt'] = ($r['receipt_file_id'] !== '' || $r['has_local']) ? 1 : 0;
+                $r['source'] = $r['has_local'] ? 'site' : ($r['receipt_file_id'] !== '' ? 'bot' : '');
+                unset($r['receipt_image'], $r['receipt_path']);
             }
             unset($r);
             ngJson($rows);
