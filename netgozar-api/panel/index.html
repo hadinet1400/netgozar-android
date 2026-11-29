@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hOhFVsu0HlH8BWDJ0P9MTmIMtD+69ijZe+YFhanVUQI=' 'sha256-xZAhK38yJ8j1eua3IOf+h/89p5RMJjhoM6vhHcviDhg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hOhFVsu0HlH8BWDJ0P9MTmIMtD+69ijZe+YFhanVUQI=' 'sha256-sUG91/GVwA/vdHxkru78pXKRFjHRLHU2rLXE0T6ld44='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -384,6 +384,39 @@ td .bar{flex:1 1 100%}
 .big-ver{font-size:27px}
 .core-item .ca{width:100%}.core-item .ca .mini{flex:1 1 auto}
 .pv-frame{height:440px}
+}
+/* ---------- ریسپانسیو و بهینه‌سازی موبایل ---------- */
+@media(max-width:719px){
+  html{-webkit-text-size-adjust:100%}
+  input,select,textarea{font-size:16px}                 /* جلوگیری از زوم خودکار iOS */
+  .mini{min-width:38px;min-height:38px;display:inline-flex;align-items:center;justify-content:center}
+  .btn.sm{min-height:40px;padding-left:12px;padding-right:12px}
+  .btn{min-height:44px}
+  .tacts .ibtn{width:38px;height:38px}
+  .bn button{min-height:52px;padding:5px 2px;gap:3px}
+  .bn button .ic{width:19px;height:19px}
+  .modal{padding:0;place-items:end center}
+  .mbox{width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+  .toasts{left:10px;right:10px;max-width:none;bottom:calc(10px + var(--bn) + env(safe-area-inset-bottom))}
+  .card{padding:13px;border-radius:14px}
+  .chead h3{font-size:13.5px}
+  .tw table{width:100%}
+  td{font-size:12.5px}
+  td .mut{font-size:11px}
+  .kpi b{font-size:19px}
+  .dhead{position:sticky}
+  #dBody img{max-width:100%;height:auto}
+  .pal .pbox{max-height:86vh}
+}
+@media(max-width:419px){
+  .tacts .ibtn{width:34px;height:34px}
+  .bn button{font-size:8.5px}
+  .grid{grid-template-columns:1fr}
+  .kpi b{font-size:18px}
+}
+/* موبایل‌های کم‌توان: افکت‌های سنگین خاموش */
+@media(max-width:719px) and (prefers-reduced-motion:no-preference){
+  .fx{filter:blur(48px);opacity:.12}
 }
 @media(max-width:419px){.grid{grid-template-columns:1fr}.pe.plan,.pe.step,.pe.link,.pe.cl,.rep.feat,.rep.sup{grid-template-columns:1fr}.ttl h2{font-size:15px}.ibtn{width:36px;height:36px}.bn button{font-size:9px}.card{padding:13px}}
 </style>
@@ -975,7 +1008,8 @@ function plansVisible(){var l=PLANS.slice();if(PQ){var qq=PQ.toLowerCase();l=l.f
 function planCard(p){var per=p.traffic_gb>0?Math.round(p.price_toman/p.traffic_gb):0;return '<div class="pc'+(p.enabled?"":" off")+'" draggable="true" data-pid="'+E(p.id)+'"><div class="pc-top"><div class="pc-name" style="padding:0">'+E(p.name)+"</div>"+(p.badge?'<span class="pc-badge">'+E(p.badge)+"</span>":"")+'</div><div class="pc-vol">'+E(p.traffic_gb)+'<small> GB</small></div><div class="pc-days">'+I("clock","ic14")+" "+E(p.days)+' روز</div><div class="pc-price">'+num(p.price_toman)+' <small>تومان</small></div>'+(per?'<div class="pc-per">'+num(per)+' ت/گیگ</div>':'')+'<div class="pc-acts"><button class="mini" data-act="pl-edit" data-id="'+E(p.id)+'" type="button">'+I("edit")+' ویرایش</button><button class="mini'+(p.enabled?" s":"")+'" data-act="pl-tog" data-id="'+E(p.id)+'" type="button">'+(p.enabled?I("pause"):I("play"))+'</button><button class="mini d" data-act="pl-del" data-id="'+E(p.id)+'" type="button">'+I("trash")+"</button></div></div>"}
 function plReorder(f,t){var l=plansVisible().map(function(p){return String(p.id)}),i=l.indexOf(String(f)),j=l.indexOf(String(t));if(i<0||j<0)return;l.splice(j,0,l.splice(i,1)[0]);l.forEach(function(id,k){var p=pfind(id);if(p)p.sort_order=k*10});W.shop.paint();Promise.all(l.map(function(id){var p=pfind(id);return upPlan({id:p.id,name:p.name,traffic_gb:p.traffic_gb,price_toman:p.price_toman,days:p.days,sort_order:p.sort_order,enabled:p.enabled}).catch(function(){})})).then(function(){toast("ترتیب ذخیره شد","ok");return req("plans",{method:"GET"})}).then(function(r){PLANS=(r||[]).map(normPlan);W.shop.paint()})}
 function paintPresets(){var b=q('[data-slot="presets"]');if(!b)return;if(PLANS.length){b.innerHTML="";return}b.innerHTML='<div class="brow" style="margin-top:0">'+PRESETS.map(function(p,i){return '<button class="btn sm" data-act="pl-preset" data-i="'+i+'" type="button">'+I("sparkle")+" "+E(p.name)+"</button>"}).join("")+"</div>"}
-function paintOrders(){var w=q('[data-slot="ordWrap"]');if(!w)return;if(!ORDERS.length){w.innerHTML='<div class="empty"><b>سفارش بازی نیست</b></div>';return}var h='<div class="tw"><table><thead><tr><th>#</th><th>کاربر</th><th>حجم</th><th>مبلغ</th><th></th></tr></thead><tbody>';ORDERS.forEach(function(o){h+="<tr>"+TD("#",o.id)+TD("کاربر",E(o.username||"—"))+TD("حجم",E(o.traffic_gb)+"GB")+TD("مبلغ",num(o.amount_toman))+TD("",'<button class="mini s" data-act="ord-ok" data-id="'+E(o.id)+'" type="button">'+I("check")+'</button> <button class="mini d" data-act="ord-no" data-id="'+E(o.id)+'" type="button">'+I("x")+"</button>","acts")+"</tr>"});w.innerHTML=h+"</tbody></table></div>"}
+function paintOrders(){var w=q('[data-slot="ordWrap"]');if(!w)return;if(!ORDERS.length){w.innerHTML='<div class="empty"><b>سفارش بازی نیست</b></div>';return}var h='<div class="tw"><table><thead><tr><th>#</th><th>کاربر</th><th>حجم</th><th>مبلغ</th><th>رسید</th><th></th></tr></thead><tbody>';ORDERS.forEach(function(o){var rid=E(o.id),has=Number(o.has_receipt)===1;h+="<tr>"+TD("#",rid)+TD("کاربر",E(o.username||"—")+(o.bale_user_id?'<div class="mut" style="font-size:11px;direction:ltr">'+E(o.bale_user_id)+'</div>':""))+TD("حجم",E(o.traffic_gb)+"GB")+TD("مبلغ",num(o.amount_toman))+TD("رسید",has?'<button class="mini" data-act="ord-receipt" data-id="'+rid+'" type="button">'+I("eye")+' مشاهده</button>':'<span class="mut">—</span>')+TD("",'<button class="mini s" data-act="ord-ok" data-id="'+rid+'" type="button" title="تأیید">'+I("check")+'</button> <button class="mini d" data-act="ord-no" data-id="'+rid+'" type="button" title="رد">'+I("x")+"</button>","acts")+"</tr>"});w.innerHTML=h+"</tbody></table></div>"}
+function showReceipt(id){var url=A.routes+"bale-bot.php?action=receipt&id="+encodeURIComponent(id)+"&_ts="+Date.now();openDrawer(I("eye")+" <span>رسید سفارش #"+E(id)+"</span>",'<div class="empty"><span class="nga-spin" style="border-color:rgba(255,255,255,.25);border-top-color:var(--cy)"></span></div>');fetch(url,{headers:{"X-NG-Token":A.token,"Authorization":"Bearer "+A.token},cache:"no-store",credentials:"same-origin"}).then(function(r){if(!r.ok)throw new Error("رسید در دسترس نیست ("+r.status+")");return r.blob()}).then(function(b){var u=URL.createObjectURL(b);var body=q("#dBody");if(!body)return;body.innerHTML='<img alt="رسید" src="'+u+'" style="width:100%;border-radius:12px;border:1px solid var(--ln2);background:#000" onload="setTimeout(function(){URL.revokeObjectURL(\''+u+'\')},60000)"><div class="brow" style="margin-top:10px"><button class="btn p sm" data-act="ord-ok" data-id="'+E(id)+'" type="button">'+I("check")+' تأیید سفارش</button><button class="btn d sm" data-act="ord-no" data-id="'+E(id)+'" type="button">'+I("x")+' رد</button><a class="btn sm" href="'+u+'" download="receipt-'+E(id)+'.jpg">'+I("export")+' دانلود</a></div>'}).catch(function(e){var body=q("#dBody");if(body)body.innerHTML='<div class="note dg">'+E(e.message)+'</div>'})}
 function createPlan(d){if(!d.name||!(d.traffic_gb>0)||!(d.price_toman>0)){toast("نام، حجم و قیمت لازم است","wn");return Promise.resolve(null)}return req("create-plan",{body:{name:d.name,traffic_gb:d.traffic_gb,price_toman:d.price_toman,days:d.days||30,sort_order:d.sort_order||0}}).then(function(r){PLANS.push(normPlan({id:r.id,name:d.name,traffic_gb:d.traffic_gb,price_toman:d.price_toman,days:d.days||30,enabled:1,badge:d.badge||"",features:d.features||[]}));W.shop.paint();paintPresets();toast("پلن ساخته شد","ok")}).catch(function(e){toast(e.message,"dg");return null})}
 function openPlan(id){var p=pfind(id);if(!p)return;var h='<div class="sub"><h4>مشخصات</h4><div class="row"><label class="f wide"><span>نام</span><input id="epName" value="'+E(p.name)+'"></label></div><div class="row"><label class="f"><span>حجم GB</span><input id="epGb" type="number" dir="ltr" value="'+E(p.traffic_gb)+'"></label><label class="f"><span>قیمت</span><input id="epPrice" type="number" dir="ltr" value="'+E(p.price_toman)+'"></label><label class="f"><span>روز</span><input id="epDays" type="number" dir="ltr" value="'+E(p.days)+'"></label><label class="f"><span>ترتیب</span><input id="epSort" type="number" dir="ltr" value="'+E(p.sort_order)+'"></label></div><div class="row"><label class="f wide"><span>نشان</span><input id="epBadge" value="'+E(p.badge)+'"></label></div><label class="f all"><span>ویژگی‌ها</span><textarea id="epFeat" rows="4">'+E((p.features||[]).join("\n"))+'</textarea></label><label class="sw" style="margin-top:10px"><input type="checkbox" id="epOn"'+(p.enabled?" checked":"")+'><span>فعال</span></label></div><div class="brow"><button class="btn p" data-act="pl-saveedit" data-id="'+E(p.id)+'" type="button">'+I("save")+' ذخیره</button></div>';openDrawer(I("edit")+" <span>ویرایش پلن</span>",h)}
 
@@ -1153,6 +1187,7 @@ var ACT={
  "pl-del":function(el){var p=pfind(el.getAttribute("data-id"));if(!p)return;confirmDlg({title:"حذف پلن",text:p.name,danger:true,ok:"حذف"}).then(function(o){if(!o)return;var snap=JSON.parse(JSON.stringify(p)),i=PLANS.indexOf(p);PLANS.splice(i,1);W.shop.paint();paintPresets();req("delete-plan",{body:{id:p.id}}).then(function(){toast("حذف شد","ok",{label:"بازگردانی",fn:function(){createPlan(snap)}})}).catch(function(e){PLANS.splice(i,0,snap);W.shop.paint();toast(e.message,"dg")})})},
  "pl-sync":function(){var arr=PLANS.filter(function(p){return p.enabled}).map(function(p){return{id:p.id,name:p.name,traffic_gb:p.traffic_gb,days:p.days,price_toman:p.price_toman,badge:p.badge,features:p.features}});req("save-settings",{body:{app_plans_override:JSON.stringify(arr)}}).then(function(r){setApply(r.values||{});toast("به اپ و سایت ارسال شد","ok")}).catch(function(e){toast(e.message,"dg")})},
  "pl-export":function(){dl("plans.json",{count:PLANS.length,plans:PLANS})},
+ "ord-receipt":function(el){showReceipt(el.getAttribute("data-id"))},
  "ord-ok":function(el){var id=parseInt(el.getAttribute("data-id"));confirmDlg({title:"تأیید",text:"حجم اضافه می‌شود.",ok:"تأیید"}).then(function(o){if(!o)return;req("approve-order",{body:{id:id}}).then(function(){toast("تأیید شد","ok");W.shop.load()}).catch(function(e){toast(e.message,"dg")})})},
  "ord-no":function(el){var r=prompt("دلیل رد:","رسید نامعتبر");if(r===null)return;req("reject-order",{body:{id:parseInt(el.getAttribute("data-id")),reason:r}}).then(function(){W.shop.load()}).catch(function(e){toast(e.message,"dg")})},
  "san-add":function(){var arr=parseBulk(V("sanBulk"));if(!arr.length){toast("آدرسی نیست","wn");return}var seen={};CT.san.forEach(function(s){seen[s]=1});arr.forEach(function(s){if(!seen[s]){seen[s]=1;CT.san.push(s)}});SV("sanBulk","");W.content.paintSan();ctCommit("ذخیره شد")},

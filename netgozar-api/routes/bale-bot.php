@@ -23,8 +23,58 @@ switch ($action) {
     case 'get-me':           proxyBale('getMe', 'GET'); break;
     case 'send-message':     proxyBale('sendMessage', 'POST'); break;
     case 'get-free-serial':  handleGetFreeSerial(); break;
+    case 'receipt':          handleReceiptImage(); break;
     default:
         jsonResponse(['error' => 'اکشن نامعتبر: ' . $action], 400);
+}
+
+/* ==================== RECEIPT IMAGE (فقط مدیر) ==================== */
+/**
+ * GET ?action=receipt&id=<orderId>
+ * عکس رسید را از سرور بله می‌گیرد و به‌صورت تصویر برمی‌گرداند تا پنل نمایش دهد.
+ */
+function handleReceiptImage() {
+    $id = (int)(isset($_GET['id']) ? $_GET['id'] : 0);
+    if ($id <= 0) { http_response_code(400); echo 'bad request'; exit; }
+
+    require_once __DIR__ . '/../services/OrderService.php';
+    $order = OrderService::get($id);
+    if (!$order) { http_response_code(404); echo 'not found'; exit; }
+
+    $fileId = OrderService::receiptFileId($order['receipt_image'] ?? '');
+    if ($fileId === '') { http_response_code(404); echo 'no receipt'; exit; }
+
+    $token = getSetting('bot_token', BALE_BOT_TOKEN_FALLBACK);
+    if (!$token) { http_response_code(503); echo 'bot token missing'; exit; }
+    if (!function_exists('curl_init')) { http_response_code(503); echo 'curl missing'; exit; }
+
+    $api = 'https://tapi.bale.ai/bot' . $token;
+
+    // ۱) گرفتن مسیر فایل
+    $ch = curl_init($api . '/getFile?file_id=' . rawurlencode($fileId));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_SSL_VERIFYPEER => true]);
+    $resp = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $j = $resp !== false ? json_decode($resp, true) : null;
+    $path = is_array($j) && !empty($j['result']['file_path']) ? (string)$j['result']['file_path'] : '';
+    if ($path === '') { http_response_code(404); echo 'file path unavailable'; exit; }
+
+    // ۲) دانلود فایل و ارسال به مرورگر
+    $ch = curl_init('https://tapi.bale.ai/file/bot' . $token . '/' . ltrim($path, '/'));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+    ]);
+    $bin = curl_exec($ch); $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE); $code2 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($bin === false || $code2 >= 400) { http_response_code(502); echo 'download failed'; exit; }
+
+    if ($ctype === '' || stripos($ctype, 'image') === false) $ctype = 'image/jpeg';
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: ' . $ctype);
+    header('Content-Length: ' . strlen($bin));
+    header('Cache-Control: private, max-age=3600');
+    header('X-Content-Type-Options: nosniff');
+    echo $bin;
+    exit;
 }
 
 /* ==================== WEBHOOK ==================== */

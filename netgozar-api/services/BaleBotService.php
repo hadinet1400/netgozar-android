@@ -109,6 +109,32 @@ class BaleBotService
         ];
     }
 
+    private function sendPhoto($chatId, $fileId, $caption = '', $buttons = null)
+    {
+        $data = ['chat_id' => $chatId, 'photo' => $fileId];
+        if ($caption !== '') { $data['caption'] = $caption; $data['parse_mode'] = 'HTML'; }
+        if ($buttons) $data['reply_markup'] = json_encode(['inline_keyboard' => $buttons], JSON_UNESCAPED_UNICODE);
+        return $this->call('sendPhoto', $data);
+    }
+
+    private function editText($chatId, $messageId, $text, $buttons = null)
+    {
+        if (!$chatId || !$messageId) return null;
+        $data = ['chat_id' => $chatId, 'message_id' => $messageId, 'text' => $text, 'parse_mode' => 'HTML'];
+        if ($buttons) $data['reply_markup'] = json_encode(['inline_keyboard' => $buttons], JSON_UNESCAPED_UNICODE);
+        return $this->call('editMessageText', $data);
+    }
+
+    private function isAdminId($id)
+    {
+        $ids = trim((string)getSetting('admin_bale_ids', ''));
+        if ($ids === '') return false;
+        foreach (preg_split('/[,\s]+/', $ids) as $a) {
+            if ($a !== '' && trim((string)$a) === trim((string)$id)) return true;
+        }
+        return false;
+    }
+
     /* ==================== UPDATE HANDLER ==================== */
     public function handleUpdate(array $update)
     {
@@ -196,10 +222,15 @@ class BaleBotService
         $data   = isset($cq['data']) ? $cq['data'] : '';
         $cbId   = isset($cq['id']) ? $cq['id'] : '';
 
-        $this->answerCb($cbId);
+        $isAdminAction = (strpos($data, 'ordok_') === 0 || strpos($data, 'ordno_') === 0);
+        if (!$isAdminAction) $this->answerCb($cbId);
         if (!$chatId) return;
 
         try {
+            if (strpos($data, 'ordok_') === 0 || strpos($data, 'ordno_') === 0) {
+                $this->onAdminOrderAction($chatId, $fromId, $data, isset($cq['message']['message_id']) ? $cq['message']['message_id'] : 0, $cbId);
+                return;
+            }
             if (strpos($data, 'buy_') === 0) {
                 $this->createPlanOrder($chatId, $fromId, (int)substr($data, 4), 'buy');
                 return;
@@ -224,6 +255,47 @@ class BaleBotService
             }
         } catch (Throwable $e) {
             $this->logErr('onCallback: ' . $e->getMessage());
+        }
+    }
+
+
+    /* ==================== ADMIN ORDER ACTION ==================== */
+    private function onAdminOrderAction($chatId, $fromId, $data, $messageId, $cbId)
+    {
+        if (!$this->isAdminId($fromId)) {
+            $this->answerCb($cbId, 'این دکمه فقط برای مدیر است.');
+            return;
+        }
+        require_once __DIR__ . '/OrderService.php';
+
+        $isOk = strpos($data, 'ordok_') === 0;
+        $orderId = (int)substr($data, $isOk ? 6 : 6);
+
+        try {
+            if ($isOk) {
+                $r = OrderService::approve($orderId, 'تأیید از ربات');
+                $this->answerCb($cbId, 'سفارش تأیید شد.');
+                $this->editText($chatId, $messageId,
+                    "✅ <b>سفارش #{$orderId} تأیید شد</b>\n\n📦 {$r['gb']} گیگ • {$r['days']} روز"
+                    . ($r['provisioned'] ? "\n🖥 سرور نیز تخصیص داده شد." : ""),
+                    [[['text' => '🖥 پنل مدیریت', 'url' => $this->siteUrl() . '/panel/']]]);
+                if (!empty($r['bale_user_id'])) {
+                    self::notifyOrderResult($r['bale_user_id'], $orderId, 'approved',
+                        "📦 {$r['gb']} گیگابایت • {$r['days']} روز");
+                }
+            } else {
+                $r = OrderService::reject($orderId, 'رد از ربات');
+                $this->answerCb($cbId, 'سفارش رد شد.');
+                $this->editText($chatId, $messageId,
+                    "❌ <b>سفارش #{$orderId} رد شد</b>",
+                    [[['text' => '🖥 پنل مدیریت', 'url' => $this->siteUrl() . '/panel/']]]);
+                if (!empty($r['bale_user_id'])) {
+                    self::notifyOrderResult($r['bale_user_id'], $orderId, 'rejected', $r['reason']);
+                }
+            }
+        } catch (Throwable $e) {
+            $this->answerCb($cbId, 'خطا: ' . mb_substr($e->getMessage(), 0, 120));
+            $this->logErr('admin order action: ' . $e->getMessage());
         }
     }
 
@@ -558,7 +630,8 @@ class BaleBotService
         $last = end($photos);
         $fileId = isset($last['file_id']) ? $last['file_id'] : '';
         $caption = isset($msg['caption']) ? trim($msg['caption']) : '';
-        $receipt = substr(preg_replace('/[^A-Za-z0-9_\-]/', '', (string)$fileId), 0, 200) . ($caption ? (' | ' . mb_substr(strip_tags($caption), 0, 200)) : '');
+        $cleanId = preg_replace('/[\s|]+/', '', (string)$fileId);
+        $receipt = substr((string)$cleanId, 0, 300) . ($caption ? (' | ' . mb_substr(strip_tags($caption), 0, 200)) : '');
 
         getDb()->prepare('UPDATE ng_orders SET receipt_image = ? WHERE id = ?')->execute([$receipt, $order['id']]);
         logAction($u['id'], 'receipt_submitted', "order={$order['id']}");
@@ -580,16 +653,47 @@ class BaleBotService
 
     private function notifyAdmins($order, $u)
     {
-        $adminIds = trim(getSetting('admin_bale_ids', ''));
-        if (!$adminIds) return;
-        $txt = "🔔 <b>سفارش جدید #{$order['id']}</b>\n\n"
-            . "👤 " . htmlspecialchars($u['username'] ?: '—') . "\n"
-            . "🔑 <code>{$u['serial_key']}</code>\n"
-            . "📦 {$order['traffic_gb']} گیگ\n"
-            . "💰 " . $this->fmtToman($order['amount_toman']) . "\n\n"
-            . "برای بررسی به پنل مراجعه کنید.";
+        $adminIds = trim((string)getSetting('admin_bale_ids', ''));
+        if ($adminIds === '') {
+            $this->logErr('notifyAdmins: admin_bale_ids خالی است');
+            return;
+        }
+
+        $orderId = (int)$order['id'];
+        $userName = htmlspecialchars((string)($u['username'] ?? '') !== '' ? $u['username'] : 'کاربر');
+        $gb = rtrim(rtrim(number_format((float)$order['traffic_gb'], 2), '0'), '.');
+        $days = (int)($order['days'] ?? 30);
+
+        $caption = "🔔 <b>سفارش جدید #{$orderId}</b>\n"
+            . "━━━━━━━━━━━━━━━━━━\n"
+            . "👤 " . $userName . "\n"
+            . "🆔 <code>" . htmlspecialchars((string)$u['bale_user_id']) . "</code>\n"
+            . "🔑 <code>" . htmlspecialchars((string)$u['serial_key']) . "</code>\n"
+            . "📦 {$gb} گیگ • {$days} روز\n"
+            . "💰 <b>" . $this->fmtToman((int)$order['amount_toman']) . "</b>\n"
+            . "🧾 " . htmlspecialchars((string)($order['type'] ?? 'buy')) . "\n"
+            . "━━━━━━━━━━━━━━━━━━\n"
+            . "📸 رسید بالا — تأیید می‌کنی؟";
+
+        $buttons = [[
+            ['text' => '✅ تأیید سفارش', 'callback_data' => 'ordok_' . $orderId],
+            ['text' => '❌ رد', 'callback_data' => 'ordno_' . $orderId],
+        ]];
+
+        require_once __DIR__ . '/OrderService.php';
+        $fileId = OrderService::receiptFileId($order['receipt_image'] ?? '');
+
         foreach (preg_split('/[,\s]+/', $adminIds) as $aid) {
-            if ($aid !== '') $this->inline($aid, $txt, [[['text' => '🖥 پنل مدیریت', 'url' => $this->siteUrl() . '/api/panel/']]]);
+            $aid = trim((string)$aid);
+            if ($aid === '') continue;
+            $ok = false;
+            if ($fileId !== '') {
+                $r = $this->sendPhoto($aid, $fileId, $caption, $buttons);
+                $ok = is_array($r) && !empty($r['ok']);
+            }
+            if (!$ok) {
+                $this->inline($aid, $caption, $buttons);
+            }
         }
     }
 

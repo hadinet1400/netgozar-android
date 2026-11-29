@@ -886,45 +886,50 @@ try {
         case 'delete-plan': ngQ('DELETE FROM ng_plans WHERE id=?', array(ngInt(ngBody()['id'] ?? 0))); ngCacheFlush(); ngJson(array('success'=>true));
         case 'pending-orders': {
             if(!ngTable('ng_orders')) ngJson(array());
-            ngJson(ngDb()->query("SELECT o.*,u.serial_key,u.username,u.bale_user_id FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.status='pending' ORDER BY o.created_at ASC LIMIT 300")->fetchAll());
+            $rows = ngDb()->query("SELECT o.*,u.serial_key,u.username,u.bale_user_id FROM ng_orders o LEFT JOIN ng_users u ON u.id=o.user_id WHERE o.status='pending' ORDER BY o.created_at ASC LIMIT 300")->fetchAll();
+            require_once __DIR__.'/../services/OrderService.php';
+            foreach ($rows as &$r) {
+                $r['receipt_file_id'] = OrderService::receiptFileId($r['receipt_image'] ?? '');
+                $r['has_receipt'] = $r['receipt_file_id'] !== '' ? 1 : 0;
+                unset($r['receipt_image']);
+            }
+            unset($r);
+            ngJson($rows);
         }
         case 'approve-order': {
             $i=ngBody(); $id=ngInt($i['id'] ?? 0);
-            $o=ngQ('SELECT * FROM ng_orders WHERE id=?', array($id))->fetch();
-            if(!$o) ngJson(array('error'=>'سفارش یافت نشد.'),404);
-            if($o['status']!=='pending') ngJson(array('error'=>'این سفارش قبلاً بررسی شده است.'),400);
-            $gb=(float)$o['traffic_gb']; $days=ngInt($o['days'] ?? 30,30);
-
-            // تخصیص واقعی روی پنل، قبل از نهایی‌کردن سفارش؛ اگر شکست بخورد سفارش pending می‌ماند
-            $prov = null;
+            if(!$id) ngJson(array('error'=>'شناسه سفارش لازم است.'),400);
+            require_once __DIR__.'/../services/OrderService.php';
             try {
-                $hasPanel = (int)ngQ("SELECT COUNT(*) FROM ng_servers WHERE enabled=1 AND panel_type IN ('marzban','marzneshin','xui','x-ui','3x-ui')")->fetchColumn() > 0;
-                if ($hasPanel) {
-                    require_once __DIR__.'/../services/TrialService.php';
-                    $prov = TrialService::provision((int)$o['user_id'], $gb, $days, 'order');
+                $r = OrderService::approve($id, ngStr($i,'note') ?: null);
+                ngLog((int)$r['user_id'],'order_approved',"#$id {$r['gb']}GB");
+                ngCacheFlush();
+                if (!empty($r['bale_user_id'])) {
+                    require_once __DIR__.'/../services/BaleBotService.php';
+                    BaleBotService::notifyOrderResult($r['bale_user_id'], $id, 'approved',
+                        "📦 {$r['gb']} گیگابایت • {$r['days']} روز");
                 }
+                ngJson(array('success'=>true,'gb'=>$r['gb'],'user_id'=>$r['user_id'],'provisioned'=>$r['provisioned']));
             } catch(Throwable $e) {
-                ngLog((int)$o['user_id'],'provision_failed',"order=$id ".mb_substr($e->getMessage(),0,200));
-                ngJson(array('error'=>'تخصیص سرور ناموفق بود: '.$e->getMessage(),'code'=>'PROVISION'),400);
+                ngJson(array('error'=>$e->getMessage(),'code'=>'APPROVE'),400);
             }
-
-            $db=ngDb(); $db->beginTransaction();
-            try {
-                ngQ("UPDATE ng_users SET total_traffic=total_traffic+?, expire_at=DATE_ADD(GREATEST(COALESCE(expire_at,NOW()),NOW()), INTERVAL ? DAY), status='active' WHERE id=?", array((int)round($gb*NG_GB),$days,(int)$o['user_id']));
-                $hn=ngCol('ng_orders','admin_note'); $hu=ngCol('ng_orders','updated_at');
-                ngQ("UPDATE ng_orders SET status='approved'".($hn?', admin_note=?':'').($hu?', updated_at=NOW()':'').' WHERE id=?', $hn?array(ngStr($i,'note')?:'تأیید شد',$id):array($id));
-                $db->commit();
-            } catch(Throwable $e){ $db->rollBack(); throw $e; }
-            ngLog((int)$o['user_id'],'order_approved',"#$id {$gb}GB"); ngCacheFlush();
-            ngJson(array('success'=>true,'gb'=>$gb,'user_id'=>(int)$o['user_id']));
         }
         case 'reject-order': {
-            $i=ngBody(); $id=ngInt($i['id'] ?? 0); $rs=ngStr($i,'reason')?:'تأیید نشد.';
-            $o=ngQ('SELECT * FROM ng_orders WHERE id=?', array($id))->fetch();
-            if(!$o) ngJson(array('error'=>'سفارش یافت نشد.'),404);
-            $hn=ngCol('ng_orders','admin_note'); $hu=ngCol('ng_orders','updated_at');
-            ngQ("UPDATE ng_orders SET status='rejected'".($hn?', admin_note=?':'').($hu?', updated_at=NOW()':'').' WHERE id=?', $hn?array($rs,$id):array($id));
-            ngLog((int)$o['user_id'],'order_rejected',"#$id $rs"); ngCacheFlush(); ngJson(array('success'=>true));
+            $i=ngBody(); $id=ngInt($i['id'] ?? 0);
+            if(!$id) ngJson(array('error'=>'شناسه سفارش لازم است.'),400);
+            require_once __DIR__.'/../services/OrderService.php';
+            try {
+                $r = OrderService::reject($id, ngStr($i,'reason'));
+                ngLog((int)$r['user_id'],'order_rejected',"#$id");
+                ngCacheFlush();
+                if (!empty($r['bale_user_id'])) {
+                    require_once __DIR__.'/../services/BaleBotService.php';
+                    BaleBotService::notifyOrderResult($r['bale_user_id'], $id, 'rejected', $r['reason']);
+                }
+                ngJson(array('success'=>true));
+            } catch(Throwable $e) {
+                ngJson(array('error'=>$e->getMessage()),400);
+            }
         }
         case 'payment-settings': { $o=array(); foreach(array('card_number','card_holder','price_per_gb','min_custom_gb','auto_approve_under') as $k) $o[$k]=ngGet($k,''); ngJson($o); }
 
