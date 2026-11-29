@@ -150,6 +150,10 @@
           <button class="primary-btn" id="btnConnect"><svg class="ic"><use href="#i-power"/></svg> اتصال</button>
           <button class="ghost-btn" id="btnBest"><svg class="ic"><use href="#i-bolt"/></svg> سریع‌ترین</button>
           <button class="ghost-btn" id="btnSpeed"><svg class="ic"><use href="#i-gauge"/></svg> تست سرعت</button>
+          <button class="ghost-btn" id="btnSmart" title="تغییر حالت مسیریابی" data-i18n-title><svg class="ic"><use href="#i-route"/></svg> <span id="smartLabel">هوشمند</span></button>
+        </div>
+        <div class="smart-row">
+          <span class="smart-hint" id="smartHint">حالت هوشمند: فقط سایت‌های تحریمی از تونل رد می‌شوند.</span>
         </div>
       </div>
     </div>
@@ -198,6 +202,7 @@
         <div class="quota-row muted"><span id="quotaTotal" data-i18n>از —</span><span id="quotaPercent">0%</span></div>
         <div class="quota-row"><span data-i18n>انقضا</span><b id="quotaExpire">—</b></div>
         <div class="quota-row"><span data-i18n>منبع مصرف</span><b id="quotaSource" style="font-size:11px;font-weight:600;color:var(--muted)">—</b></div>
+        <div class="quota-row"><span data-i18n>مصرف امروز (این دستگاه)</span><b id="quotaToday">—</b></div>
         <div class="quota-warn" id="quotaWarn" hidden></div>
         <div class="quota-btns">
           <button class="ghost-btn sm" id="btnBuyTraffic"><svg class="ic ic14"><use href="#i-cart"/></svg> خرید حجم</button>
@@ -206,7 +211,7 @@
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h3 data-i18n>کیفیت اتصال</h3></div>
+      <div class="card-head"><h3 data-i18n>کیفیت اتصال</h3><button class="mini-btn" id="btnQuality"><svg class="ic ic14"><use href="#i-gauge"/></svg> تست</button></div>
       <div class="speed-body">
         <div class="speed-item"><span data-i18n>تأخیر</span><b id="spDelay">—</b></div>
         <div class="speed-item"><span data-i18n>دانلود</span><b id="spDown">—</b></div>
