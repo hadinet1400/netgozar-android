@@ -807,6 +807,55 @@ class BaleBotService
     }
 
     /** درخواست ارسال دوبارهٔ رسید از کاربر (از پنل) */
+    /**
+     * اطلاع به مدیران دربارهٔ سفارش تازه از سایت (رسید روی سرور ذخیره شده است).
+     * از سایت صدا زده می‌شود تا مدیر همان‌جا در بله تأیید کند.
+     */
+    public static function notifyAdminsSiteOrder($orderId)
+    {
+        try {
+            $order = null;
+            try {
+                require_once __DIR__ . '/OrderService.php';
+                $order = OrderService::get((int)$orderId);
+            } catch (Throwable $e) { return false; }
+            if (!$order) return false;
+
+            $adminIds = trim((string)getSetting('admin_bale_ids', ''));
+            if ($adminIds === '') return false;
+
+            $bot = new self();
+            $gb = rtrim(rtrim(number_format((float)$order['traffic_gb'], 2), '0'), '.');
+            $days = (int)($order['days'] ?? 30);
+            $code = (string)($order['site_code'] ?? '');
+            $uName = (string)($order['username'] ?? '');
+            if ($uName === '') $uName = 'کاربر سایت';
+
+            $txt = "🌐 <b>سفارش تازه از سایت #" . (int)$orderId . "</b>\n"
+                . "━━━━━━━━━━━━━━━━━━\n"
+                . "👤 " . htmlspecialchars($uName) . "\n"
+                . "🔑 <code>" . htmlspecialchars((string)$order['serial_key']) . "</code>\n"
+                . ($code !== '' ? "🏷 کد پیگیری: <code>" . htmlspecialchars($code) . "</code>\n" : '')
+                . "📦 {$gb} گیگ • {$days} روز\n"
+                . "💰 <b>" . $bot->fmtToman((int)$order['amount_toman']) . "</b>\n"
+                . "━━━━━━━━━━━━━━━━━━\n"
+                . "📸 رسید در پنل (فروشگاه ← رسید) قابل مشاهده است.";
+
+            $buttons = array(array(
+                array('text' => '✅ تأیید سفارش', 'callback_data' => 'ordok_' . (int)$orderId),
+                array('text' => '❌ رد', 'callback_data' => 'ordno_' . (int)$orderId),
+            ));
+
+            foreach (preg_split('/[,\s]+/', $adminIds) as $aid) {
+                $aid = trim((string)$aid);
+                if ($aid !== '') $bot->inline($aid, $txt, $buttons);
+            }
+            return true;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     public static function requestReceiptAgain($baleUserId, $orderId)
     {
         try {
