@@ -1,0 +1,8 @@
+.noqte/
+uploads/
+outputs/
+netgozar-api/config.php
+netgozar-api/cache/*
+!netgozar-api/cache/.htaccess
+netgozar-api/logs/*
+!netgozar-api/logs/.htaccess
