@@ -1,8 +1,31 @@
 #!/usr/bin/env python3
-"""بررسی ساختاری سادهٔ فایل‌های PHP: توازن آکولاد/پرانتز/براکت بیرون از رشته و کامنت."""
+"""بررسی ساختاری سادهٔ فایل‌های PHP: فقط داخل تگ‌های <?php ... ?> آکولاد/پرانتز/براکت را می‌سنجد."""
 import sys, re
 
-def strip(src: str) -> str:
+def strip_php_code(src: str) -> str:
+    """فقط محتوای بلوک‌های PHP را برمی‌گرداند (HTML بیرون نادیده گرفته می‌شود)."""
+    out = []
+    i, n = 0, len(src)
+    in_php = False
+    while i < n:
+        if not in_php:
+            m = re.compile(r'<\?(php\b|=)?').search(src, i)
+            if not m:
+                break
+            in_php = True
+            i = m.end()
+            if m.group(1) == '=':
+                out.append('echo ')
+            continue
+        j = src.find('?>', i)
+        end = n if j < 0 else j
+        out.append(src[i:end])
+        out.append('\n')
+        i = n if j < 0 else j + 2
+        in_php = False
+    return ''.join(out)
+
+def strip_literals(src: str) -> str:
     out = []
     i, n = 0, len(src)
     while i < n:
@@ -12,11 +35,7 @@ def strip(src: str) -> str:
             j = src.find('*/', i+2)
             i = n if j < 0 else j+2
             continue
-        if c == '/' and nxt == '/':
-            j = src.find('\n', i)
-            i = n if j < 0 else j
-            continue
-        if c == '#':
+        if (c == '/' and nxt == '/') or c == '#':
             j = src.find('\n', i)
             i = n if j < 0 else j
             continue
@@ -48,12 +67,10 @@ def strip(src: str) -> str:
 
 def check(path: str) -> list:
     src = open(path, encoding='utf-8', errors='replace').read()
-    s = strip(src)
+    code = strip_literals(strip_php_code(src))
     pairs = {')': '(', '}': '{', ']': '['}
-    stack = []
-    line = 1
-    errs = []
-    for ch in s:
+    stack, errs, line = [], [], 1
+    for ch in code:
         if ch == '\n':
             line += 1
         elif ch in '({[':
