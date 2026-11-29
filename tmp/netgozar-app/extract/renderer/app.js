@@ -1,0 +1,1546 @@
+'use strict';
+
+const NG = window.NetGozar;
+const $ = function (i) { return document.getElementById(i); };
+const $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+const on = function (i, e, f) { const el = $(i); if (el) el.addEventListener(e, f); };
+const ck = function (i, f) { on(i, 'click', f); };
+const V = function (i) { const e = $(i); return e ? e.value : ''; };
+const SV = function (i, v) { const e = $(i); if (e) e.value = (v == null ? '' : v); };
+const CH = function (i) { const e = $(i); return e ? !!e.checked : false; };
+const SC = function (i, v) { const e = $(i); if (e) e.checked = !!v; };
+const T = function (i, v) { const e = $(i); if (e) e.textContent = (v == null ? '—' : String(v)); };
+const SH = function (i, v) { const e = $(i); if (e) e.hidden = !v; };
+const E = function (s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+const ic = function (n, c) { return '<svg class="ic' + (c ? ' ' + c : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+const GB = 1073741824;
+
+const S = {
+  cfg: null, st: { connected: false }, lic: null, info: null, remote: null, assets: null, admin: true,
+  logs: [], ping: {}, spd: {}, dns: {}, page: 'home', ut: null,
+  gk: 'pubg', gsel: 0, eid: null, busy: false, dnsBusy: false,
+  mon: null, pingHist: [], ipDirect: null, ipTunnel: null, ipBusy: false,
+  san: [], sanQ: '', sanCap: 200
+};
+
+/* ---------- sanctioned-site packs ---------- */
+const SAN_PACKS = [
+  { id: 'ai', name: 'هوش مصنوعی', icon: 'sparkle', sites: ['openai.com','chatgpt.com','anthropic.com','claude.ai','gemini.google.com','copilot.microsoft.com','perplexity.ai','huggingface.co','midjourney.com','stability.ai','poe.com','character.ai','deepseek.com','x.ai','grok.com','mistral.ai','cohere.com','replicate.com'] },
+  { id: 'dev', name: 'توسعه‌دهنده', icon: 'terminal', sites: ['docker.io','docker.com','registry-1.docker.io','gcr.io','ghcr.io','quay.io','npmjs.com','npmjs.org','pypi.org','pythonhosted.org','maven.org','gradle.org','nuget.org','packagist.org','gitlab.com','bitbucket.org','sourceforge.net','jetbrains.com','visualstudio.com','azure.com','aws.amazon.com','cloud.google.com','developers.google.com','tensorflow.org','pytorch.org','kaggle.com','colab.research.google.com','stackoverflow.com','readthedocs.io','rubygems.org','crates.io','pkg.go.dev'] },
+  { id: 'media', name: 'رسانه', icon: 'play', sites: ['youtube.com','youtu.be','googlevideo.com','ytimg.com','netflix.com','spotify.com','soundcloud.com','twitch.tv','vimeo.com','dailymotion.com','bbc.com','cnn.com','reuters.com','apnews.com','theguardian.com','nytimes.com','medium.com','substack.com'] },
+  { id: 'social', name: 'شبکه اجتماعی', icon: 'support', sites: ['instagram.com','facebook.com','fbcdn.net','twitter.com','x.com','t.co','threads.net','tiktok.com','linkedin.com','reddit.com','discord.com','discordapp.com','telegram.org','whatsapp.com','snapchat.com','pinterest.com','tumblr.com','quora.com'] },
+  { id: 'game', name: 'بازی', icon: 'game', sites: ['steampowered.com','steamcommunity.com','epicgames.com','unrealengine.com','riotgames.com','leagueoflegends.com','playvalorant.com','ea.com','origin.com','ubisoft.com','battle.net','blizzard.com','activision.com','callofduty.com','pubgmobile.com','krafton.com','rockstargames.com','nvidia.com','geforce.com','xbox.com','playstation.com','nintendo.com'] },
+  { id: 'tools', name: 'ابزار و ابری', icon: 'cloud', sites: ['notion.so','figma.com','canva.com','dropbox.com','mega.nz','mediafire.com','zoho.com','slack.com','atlassian.com','trello.com','asana.com','zoom.us','meet.google.com','teams.microsoft.com','grammarly.com','deepl.com','archive.org','wikipedia.org'] }
+];
+
+const BUILTIN_GAMES = {
+pubg: { n: 'PUBG Mobile', e: '🪂', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Cloudflare ۲', host: '1.0.0.1', port: 443 },
+{ name: 'Google ۱', host: '8.8.8.8', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS امارات', host: 'dynamodb.me-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS مومبای', host: 'dynamodb.ap-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS سئول', host: 'dynamodb.ap-northeast-2.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 }] },
+cod: { n: 'Call of Duty Mobile', e: '🎯', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Google ۱', host: '8.8.8.8', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS امارات', host: 'dynamodb.me-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'Activision', host: 'callofduty.com', port: 443 }] },
+valorant: { n: 'Valorant', e: '🔫', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Riot', host: 'riotgames.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ایرلند', host: 'dynamodb.eu-west-1.amazonaws.com', port: 443 },
+{ name: 'AWS لندن', host: 'dynamodb.eu-west-2.amazonaws.com', port: 443 },
+{ name: 'AWS پاریس', host: 'dynamodb.eu-west-3.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS سئول', host: 'dynamodb.ap-northeast-2.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 }] },
+cs2: { n: 'Counter-Strike 2', e: '💣', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Steam', host: 'steamcommunity.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ایرلند', host: 'dynamodb.eu-west-1.amazonaws.com', port: 443 },
+{ name: 'AWS لندن', host: 'dynamodb.eu-west-2.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 },
+{ name: 'AWS اورگان', host: 'dynamodb.us-west-2.amazonaws.com', port: 443 },
+{ name: 'AWS سیدنی', host: 'dynamodb.ap-southeast-2.amazonaws.com', port: 443 }] },
+fortnite: { n: 'Fortnite', e: '🏗', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Epic', host: 'epicgames.com', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 },
+{ name: 'AWS اورگان', host: 'dynamodb.us-west-2.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 }] },
+dota2: { n: 'Dota 2', e: '🛡', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Steam', host: 'steamcommunity.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS سیدنی', host: 'dynamodb.ap-southeast-2.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 }] },
+lol: { n: 'League of Legends', e: '⚔️', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Riot', host: 'riotgames.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ایرلند', host: 'dynamodb.eu-west-1.amazonaws.com', port: 443 },
+{ name: 'AWS لندن', host: 'dynamodb.eu-west-2.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 },
+{ name: 'AWS سئول', host: 'dynamodb.ap-northeast-2.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 }] },
+apex: { n: 'Apex Legends', e: '🚀', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'EA', host: 'ea.com', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 }] },
+warzone: { n: 'Warzone', e: '🎖', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'Activision', host: 'callofduty.com', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 }] },
+fifa: { n: 'EA FC / FIFA', e: '⚽', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'EA', host: 'ea.com', port: 443 },
+{ name: 'AWS بحرین', host: 'dynamodb.me-south-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS لندن', host: 'dynamodb.eu-west-2.amazonaws.com', port: 443 }] },
+genshin: { n: 'Genshin Impact', e: '🌸', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS توکیو', host: 'dynamodb.ap-northeast-1.amazonaws.com', port: 443 },
+{ name: 'AWS سئول', host: 'dynamodb.ap-northeast-2.amazonaws.com', port: 443 }] },
+roblox: { n: 'Roblox', e: '🧱', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS سنگاپور', host: 'dynamodb.ap-southeast-1.amazonaws.com', port: 443 }] },
+minecraft: { n: 'Minecraft', e: '⛏', servers: [
+{ name: 'Cloudflare ۱', host: '1.1.1.1', port: 443 },
+{ name: 'AWS فرانکفورت', host: 'dynamodb.eu-central-1.amazonaws.com', port: 443 },
+{ name: 'AWS ایرلند', host: 'dynamodb.eu-west-1.amazonaws.com', port: 443 },
+{ name: 'AWS ویرجینیا', host: 'dynamodb.us-east-1.amazonaws.com', port: 443 }] },
+iran: { n: 'مرجع ایران', e: '🇮🇷', servers: [
+{ name: 'رادار', host: '10.202.10.10', port: 53 },
+{ name: 'شکن', host: '178.22.122.100', port: 53 },
+{ name: 'شاتل', host: '85.15.1.14', port: 53 },
+{ name: 'الکترو', host: '78.157.42.100', port: 53 }] }
+};
+
+/* ---------- utils ---------- */
+function fb(b) { b = Number(b) || 0; if (b < 1024) return Math.round(b) + ' B'; if (b < 1048576) return Math.round(b / 1024) + ' KB'; if (b < GB) return Math.round(b / 1048576) + ' MB'; var g = b / GB; return (g >= 10 ? Math.round(g) : Math.round(g * 10) / 10) + ' GB'; }
+function fr(b) { return fb(b) + '/s'; }
+function fdur(ms) { if (!ms || ms < 0) return '—'; const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function fdate(d) { if (!d) return '—'; try { return new Date(typeof d === 'number' ? d : String(d).replace(' ', 'T')).toLocaleDateString('fa-IR'); } catch (e) { return String(d); } }
+function ftime(d) { try { return new Date(d).toLocaleTimeString('fa-IR', { hour12: false }); } catch (e) { return ''; } }
+function money(n) { return (Number(n) || 0).toLocaleString('en-US'); }
+function flag(c) { c = String(c || '').trim().toUpperCase(); if (!/^[A-Z]{2}$/.test(c)) return '🌐'; try { return String.fromCodePoint.apply(null, c.split('').map(function (x) { return 127462 + x.charCodeAt(0) - 65; })); } catch (e) { return '🌐'; } }
+function lc(ms) { if (ms == null) return 'none'; return ms < 60 ? 'good' : ms < 120 ? 'ok' : ms < 250 ? 'warn' : 'bad'; }
+function lp(ms) { return ms == null ? 0 : Math.max(4, Math.min(100, 100 - ms / 4)); }
+function lcol(c) { return c === 'good' ? 'var(--ok)' : c === 'ok' ? 'var(--acid)' : c === 'warn' ? 'var(--warn)' : 'var(--danger)'; }
+function toast(m, t) {
+  const b = $('toasts'); if (!b) return;
+  const kind = t || 'info';
+  const glyph = kind === 'success' ? 'check' : kind === 'error' ? 'warn' : kind === 'warn' ? 'warn' : 'about';
+  const e = document.createElement('div');
+  e.className = 'toast ' + kind;
+  e.innerHTML = ic(glyph) + '<span style="flex:1;min-width:0">' + E(m) + '</span>';
+  b.appendChild(e);
+  setTimeout(function () { e.classList.add('out'); setTimeout(function () { e.remove(); }, 320); }, 4200);
+}
+async function G(fn, ok) { try { const r = await fn(); if (ok) toast(ok, 'success'); return r; } catch (e) { toast((e && e.message) || String(e), 'error'); return null; } }
+async function cp(t, m) { try { await navigator.clipboard.writeText(String(t)); toast(m || 'کپی شد', 'success'); } catch (e) { toast('کپی ناموفق', 'error'); } }
+function dbz(f, ms) { let t; return function () { clearTimeout(t); t = setTimeout(f, ms); }; }
+function bar(el, p) { if (!el) return; p = Math.max(0, Math.min(100, Number(p) || 0)); const i = el.querySelector('i') || el; i.style.width = p + '%'; el.classList.toggle('warn', p >= 80 && p < 95); el.classList.toggle('bad', p >= 95); }
+function om(i) { const e = $(i); if (e) e.classList.add('show'); }
+function cm(i) { const e = $(i); if (e) e.classList.remove('show'); }
+function uniq(a) { const seen = {}, out = []; (a || []).forEach(function (x) { const k = String(x || '').trim(); if (!k || seen[k]) return; seen[k] = 1; out.push(k); }); return out; }
+function pickFile(accept, cb) {
+  const i = document.createElement('input');
+  i.type = 'file'; i.accept = accept;
+  i.onchange = function () { const f = i.files && i.files[0]; if (!f) return; f.text().then(cb).catch(function (e) { toast('خواندن فایل ناموفق: ' + e.message, 'error'); }); };
+  i.click();
+}
+function download(name, text, mime) {
+  const b = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+  toast('فایل ذخیره شد', 'success');
+}
+
+function brand() {
+  const r = (S.remote && S.remote.brand) || {};
+  return {
+    name: r.name || 'NetGozar', tagline: r.tagline || '',
+    website: r.website || '', bot: r.bot || '',
+    botLink: r.botLink || (r.bot ? 'https://ble.ir/' + String(r.bot).replace(/^@/, '') : ''),
+    telegram: r.telegram || '', email: r.email || '',
+    cloudId: r.cloudId || 'cloud-netgozar'
+  };
+}
+function botUrl() { const b = brand(); if (b.botLink) return b.botLink; if (b.bot) return /^https?:/i.test(b.bot) ? b.bot : 'https://ble.ir/' + String(b.bot).replace(/^@/, ''); return ''; }
+function openBot() { const u = botUrl(); if (u) return G(function () { return NG.openExternal(u); }, 'ربات بله باز شد'); return G(function () { return NG.licenseOpenBot(); }, 'ربات بله باز شد'); }
+
+async function loadCfg() {
+  try { S.cfg = await NG.getConfig(); } catch (e) { toast('خواندن تنظیمات ناموفق', 'error'); }
+  if (S.cfg) {
+    if (!Array.isArray(S.cfg.customGames)) S.cfg.customGames = [];
+    if (!Array.isArray(S.cfg.sanctionSites)) S.cfg.sanctionSites = [];
+  }
+  S.san = uniq((S.cfg && S.cfg.sanctionSites) || []);
+  return S.cfg;
+}
+async function saveCfg(p, quiet) {
+  const base = S.cfg || await loadCfg() || {};
+  const next = Object.assign({}, base, p || {});
+  try { await NG.saveConfig(next); S.cfg = next; if (!quiet) toast('ذخیره شد', 'success'); return next; }
+  catch (e) { toast('خطا در ذخیره: ' + e.message, 'error'); throw e; }
+}
+async function pullRemote(force) {
+  try { const d = await NG.appConfig(!!force); if (d) { S.remote = d; applyBrand(); } return d; } catch (e) { return null; }
+}
+function applyBrand() {
+  const b = brand();
+  T('brandName', b.name); document.title = b.name;
+  if (S.page === 'support') renderSupport();
+  if (S.page === 'settings') renderReadonly();
+}
+async function loadAssets() {
+  try { S.assets = await NG.appAssets(); } catch (e) { S.assets = null; }
+  const u = S.assets && (S.assets.logo || S.assets.icon);
+  if (!u) return;
+  [['aboutLogo', 'aboutFallback'], ['brandLogo', 'brandFallback']].forEach(function (p) {
+    const im = $(p[0]), f = $(p[1]);
+    if (im) { im.src = u; im.hidden = false; im.onerror = function () { im.hidden = true; if (f) f.hidden = false; }; }
+    if (f) f.hidden = true;
+  });
+}
+
+/* ---------- router ---------- */
+const TITLES = {
+  home: ['خانه', 'DASHBOARD'], servers: ['سرورها', 'SERVERS'], subs: ['اشتراک‌ها', 'SUBSCRIPTIONS'],
+  dns: ['DNS', 'NETWORK'], routing: ['مسیریابی', 'ROUTING'], gaming: ['حالت بازی', 'GAME MODE'],
+  license: ['اشتراک من', 'MY LICENSE'], doctor: ['عیب‌یابی', 'DIAGNOSTICS'], logs: ['گزارش‌ها', 'LOGS'],
+  settings: ['تنظیمات', 'SETTINGS'], support: ['پشتیبانی', 'SUPPORT'], about: ['درباره ما', 'ABOUT']
+};
+const LOAD = {
+  home: renderHome, servers: renderServers, subs: renderSubs, dns: renderDnsPage,
+  routing: renderRouting, gaming: renderGaming, license: renderLic, doctor: function () {},
+  logs: renderLogs, settings: renderSettings, support: renderSupport, about: renderAbout
+};
+function go(pg) {
+  if (!TITLES[pg]) pg = 'home';
+  S.page = pg;
+  $$('.page').forEach(function (p) { p.classList.remove('active'); });
+  const p = $('page-' + pg); if (p) p.classList.add('active');
+  $$('.nav-item').forEach(function (b) { b.classList.toggle('active', b.dataset.page === pg); });
+  T('pageTitle', TITLES[pg][0]); T('pageCrumb', TITLES[pg][1]);
+  document.body.classList.remove('nav-open');
+  const m = document.querySelector('.main'); if (m) m.scrollTop = 0;
+  if (LOAD[pg]) { try { LOAD[pg](); } catch (e) { console.error(e); toast('خطای رندر: ' + e.message, 'error'); } }
+}
+
+/* ---------- connection ---------- */
+async function poll() { try { S.st = await NG.status(); } catch (e) {} renderConn(); return S.st; }
+function renderConn() {
+  const st = S.st || {}, c = !!st.connected, bu = !!st.connecting || S.busy;
+  const o = $('orbit');
+  if (o) { o.classList.toggle('online', c && !bu); o.classList.toggle('connecting', bu); o.classList.toggle('idle', !c && !bu); }
+  const s = $('heroState');
+  if (s) { s.textContent = bu ? 'در حال اتصال…' : (c ? (st.unhealthy ? 'متصل (ناپایدار)' : 'محافظت فعال') : 'قطع'); s.className = 'hero-state' + (bu ? ' busy' : (c ? ' on' : '')); }
+  T('orbitLabel', bu ? 'صبر کنید' : (c ? 'قطع' : 'اتصال'));
+  const cfg = S.cfg || {};
+  const sv = st.server || (cfg.servers || []).find(function (x) { return x.id === cfg.activeServerId; });
+  T('heroServer', sv ? ((sv.country ? flag(sv.country) + ' ' : '') + (sv.name || sv.address)) : 'سروری انتخاب نشده');
+  const b = $('btnConnect'); if (b) b.innerHTML = ic('power') + (c ? ' قطع اتصال' : ' اتصال');
+  const pw = $('btnPower'); if (pw) pw.disabled = bu;
+  const ss = $('sideStatus');
+  if (ss) ss.innerHTML = '<span class="dot ' + (bu ? 'busy' : c ? 'on' : 'off') + '"></span><span>' + (bu ? 'اتصال…' : c ? 'متصل' : 'قطع') + '</span>';
+  T('navServerCount', (cfg.servers || []).length);
+  SH('navGameDot', !!(cfg.gameMode && cfg.gameMode.enabled));
+  const nb = $('navSanCount'); if (nb) { nb.textContent = String(S.san.length); nb.hidden = !S.san.length; }
+  const sb = $('shieldBar');
+  if (sb) {
+    sb.classList.toggle('on', c);
+    sb.innerHTML = c
+      ? ic('shield', 'ic18') + '<span class="sb-text">ترافیک شما رمزنگاری و محافظت می‌شود — IP واقعی شما پنهان است.</span>'
+      : ic('unlock', 'ic18') + '<span class="sb-text">ترافیک شما رمزنگاری نشده است — برای محافظت، متصل شوید.</span>';
+  }
+  const tc = $('ipTunnelCard');
+  if (tc) { tc.classList.toggle('live', c); tc.classList.toggle('locked', !c); }
+  T('ipTunnelState', c ? 'فعال' : 'خاموش');
+  if (!c) { T('ipTunnelFlag', '🔒'); T('ipTunnelAddr', 'محافظت غیرفعال'); T('ipTunnelGeo', 'برای دیدن IP جدید وصل شوید'); T('ipTunnelIsp', '—'); }
+  else if (S.ipTunnel) paintIp('Tunnel', S.ipTunnel);
+  if (S.ut) clearInterval(S.ut);
+  const tick = function () { T('heroUptime', S.st.connected && S.st.startedAt ? fdur(Date.now() - S.st.startedAt) : '—'); };
+  tick(); S.ut = setInterval(tick, 1000);
+}
+async function toggle() {
+  if (S.busy) return;
+  S.busy = true; renderConn();
+  const b = $('btnConnect'); if (b) b.disabled = true;
+  try {
+    if (S.st.connected) { await NG.disconnect(); toast('اتصال قطع شد', 'info'); S.ipTunnel = null; }
+    else {
+      const c = S.cfg || await loadCfg();
+      const s = (c.servers || []).find(function (x) { return x.id === c.activeServerId; }) || (c.servers || [])[0];
+      if (!s) { toast('اول سرور اضافه یا اشتراک را همگام‌سازی کن.', 'warn'); go('servers'); return; }
+      toast('در حال اتصال به ' + (s.name || s.address) + '…', 'info');
+      await NG.connect(s);
+      setTimeout(function () { refreshIp(true); }, 1800);
+    }
+  } catch (e) { toast(e.message, 'error'); }
+  finally { S.busy = false; if (b) b.disabled = false; await poll(); refreshIp(false); }
+}
+function normIp(d) {
+  if (!d || typeof d !== 'object') return null;
+  const ip = d.ip || d.query || d.addr || ''; if (!ip) return null;
+  return { ip: ip, cc: d.country_code || d.countryCode || d.cc || '', country: d.country || d.country_name || d.cc || '', city: d.city || d.region || '', isp: d.isp || d.org || d.as || d.asn || '' };
+}
+function paintIp(which, d) {
+  if (!d) return;
+  T('ip' + which + 'Flag', d.cc ? flag(d.cc) : '🌐');
+  T('ip' + which + 'Addr', d.ip);
+  T('ip' + which + 'Geo', [d.country, d.city].filter(Boolean).join(' · ') || 'نامشخص');
+  T('ip' + which + 'Isp', d.isp || '—');
+  if (which === 'Direct') T('ipDirectState', 'شناسایی شد');
+}
+async function refreshIp(alsoTunnel) {
+  if (S.ipBusy) return;
+  S.ipBusy = true; T('ipDirectState', 'در حال بررسی');
+  try { const d = normIp(await NG.getIPInfo(false)); if (d) { S.ipDirect = d; paintIp('Direct', d); } else { T('ipDirectAddr', 'نامشخص'); T('ipDirectState', 'خطا'); } }
+  catch (e) { T('ipDirectAddr', 'عدم دسترسی'); T('ipDirectState', 'خطا'); }
+  if (alsoTunnel || (S.st && S.st.connected)) {
+    try { const t = normIp(await NG.getIPInfo(true)); if (t) { S.ipTunnel = t; if (S.st.connected) paintIp('Tunnel', t); } } catch (e) {}
+  }
+  S.ipBusy = false;
+}
+function renderHome() { renderConn(); renderQuota(); }
+function renderQuota() {
+  const l = S.lic || {}, u = Number(l.used || 0), t = Number(l.total || 0);
+  const p = t > 0 ? Math.min(100, Math.round(u / t * 100)) : 0;
+  T('quotaUsed', fb(u)); T('quotaTotal', 'از ' + (t > 0 ? fb(t) : 'نامحدود')); T('quotaPercent', p + '%');
+  bar($('quotaBar'), p);
+  T('quotaExpire', l.expiresAt ? fdate(l.expiresAt) + (l.daysLeft != null ? ' (' + l.daysLeft + ' روز)' : '') : '♾ نامحدود');
+  T('statQuota', t > 0 ? fb(Math.max(0, t - u)) : '∞');
+  T('dashSrvCount', ((S.cfg && S.cfg.servers) || []).length);
+  T('dashDays', l.daysLeft != null ? l.daysLeft : '∞');
+  const gm = (S.cfg && S.cfg.gameMode) || {}, gi = gameInfo(gm.game);
+  T('dashGame', gm.enabled ? (gi ? gi.n : 'فعال') : 'خاموش');
+  const w = $('quotaWarn');
+  if (w) {
+    let m = '', bad = false;
+    if (l.exhausted) { m = 'حجم تمام شده. برای ادامه خرید کنید.'; bad = true; }
+    else if (t > 0 && p >= 90) m = 'بیش از ۹۰٪ حجم مصرف شده!';
+    else if (l.daysLeft != null && l.daysLeft <= 3) m = 'فقط ' + l.daysLeft + ' روز باقی مانده!';
+    w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
+  }
+  const ch = $('chipLicense');
+  if (ch) {
+    const lb = l.active ? (t > 0 ? fb(Math.max(0, t - u)) : 'فعال') : 'مهمان';
+    ch.innerHTML = ic('key', 'ic14') + ' <span>' + E(lb) + '</span>';
+    ch.className = 'chip ' + (!l.active ? 'warn' : (l.exhausted ? 'bad' : p >= 90 ? 'warn' : 'good'));
+  }
+}
+function renderSpeed(r) {
+  T('spDelay', r.delay != null ? r.delay + ' ms' : '—');
+  T('spDown', r.download != null ? r.download + ' Mbps' : '—');
+  T('spUp', r.upload != null ? r.upload + ' Mbps' : '—');
+  const h = $('dashHint');
+  if (h) h.textContent = r.download != null ? (r.download >= 20 ? 'کیفیت عالی برای استریم و بازی' : r.download >= 5 ? 'کیفیت مناسب' : 'سرعت پایین — سرور دیگری امتحان کنید') : 'سرور پاسخ نداد.';
+  const c = $('chipPing');
+  if (c && r.delay != null) { c.innerHTML = ic('ping', 'ic14') + ' <span>' + r.delay + ' ms</span>'; c.className = 'chip ' + (r.delay < 120 ? 'good' : r.delay < 300 ? 'warn' : 'bad'); }
+  toast('تست سرعت انجام شد', 'success');
+}
+function spark(v) {
+  const b = $('sparkBox'); if (!b) return;
+  const a = b._v = b._v || []; a.push(Number(v) || 0); if (a.length > 28) a.shift();
+  const m = Math.max.apply(null, [1].concat(a));
+  b.innerHTML = a.map(function (x) { return '<i style="height:' + Math.max(4, x / m * 100) + '%"></i>'; }).join('');
+}
+
+/* ---------- games ---------- */
+function allGames() {
+  const out = {};
+  Object.keys(BUILTIN_GAMES).forEach(function (k) { out[k] = { n: BUILTIN_GAMES[k].n, e: BUILTIN_GAMES[k].e, servers: BUILTIN_GAMES[k].servers.slice(), builtin: true }; });
+  ((S.cfg && S.cfg.customGames) || []).forEach(function (g) { if (!g || !g.id) return; out[g.id] = { n: g.name || g.id, e: g.emoji || '🎯', servers: (g.servers || []).slice(), builtin: false }; });
+  const gs = (S.cfg && S.cfg.gameServers) || {};
+  Object.keys(gs).forEach(function (k) { if (out[k] && Array.isArray(gs[k])) out[k].servers = out[k].servers.concat(gs[k]); });
+  return out;
+}
+function gameInfo(k) { const g = allGames(); return g[k] || null; }
+
+/* ---------- servers ---------- */
+function sortedSrv() {
+  let l = ((S.cfg && S.cfg.servers) || []).filter(function (s) { return s && typeof s === 'object'; });
+  const q = String(V('serverSearch') || '').trim().toLowerCase();
+  if (q) l = l.filter(function (s) { return [s.name, s.address, s.group, s.country, s.type].map(function (x) { return String(x == null ? '' : x); }).join(' ').toLowerCase().indexOf(q) >= 0; });
+  const gf = V('serverGroupFilter');
+  if (gf === '__none') l = l.filter(function (s) { return !s.subId; });
+  else if (gf) l = l.filter(function (s) { return String(s.subId || '') === gf; });
+  const m = V('serverSort');
+  const pOf = function (s) { const h = S.ping[s.id]; return (h && h.last != null) ? h.last : 9e9; };
+  const sOf = function (s) { const r = S.spd[s.id]; return (r && r.download != null) ? r.download : -1; };
+  try {
+    if (m === 'ping') l.sort(function (a, b) { return pOf(a) - pOf(b); });
+    else if (m === 'speed') l.sort(function (a, b) { return sOf(b) - sOf(a); });
+    else if (m === 'name') l.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'fa'); });
+    else l.sort(function (a, b) { return (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0); });
+  } catch (e) {}
+  return l;
+}
+function fillGroupFilter() {
+  const sel = $('serverGroupFilter'); if (!sel) return;
+  const cur = V('serverGroupFilter');
+  let h = '<option value="">همه گروه‌ها</option><option value="__none">دستی (بدون اشتراک)</option>';
+  ((S.cfg && S.cfg.subscriptions) || []).forEach(function (s) { h += '<option value="' + E(s.id) + '">' + E(s.name || s.id) + '</option>'; });
+  sel.innerHTML = h; SV('serverGroupFilter', cur);
+}
+function renderServers() {
+  const box = $('serverList'); if (!box) return;
+  fillGroupFilter();
+  const all = (S.cfg && S.cfg.servers) || [];
+  T('navServerCount', all.length);
+  const l = sortedSrv();
+  if (!l.length) { box.innerHTML = '<div class="empty">' + (all.length ? 'هیچ سروری با این فیلتر مطابقت ندارد.' : 'سروری نیست. لینک اضافه کن یا از «اشتراک‌ها» دریافت کن.') + '</div>'; return; }
+  const act = String((S.cfg && S.cfg.activeServerId) || ''), cloudId = brand().cloudId;
+  const rows = []; let errs = 0;
+  for (let i = 0; i < l.length; i++) {
+    try {
+      const s = l[i], sid = String(s.id == null ? 'idx' + i : s.id);
+      const h = S.ping[s.id] || {}, p = (h.last != null ? h.last : null), sp = S.spd[s.id];
+      const hi = Array.isArray(h.hist) ? h.hist : [], mx = Math.max.apply(null, [1].concat(hi));
+      const sk = hi.length ? '<div class="srv-spark">' + hi.slice(-16).map(function (x) { return '<i style="height:' + Math.max(8, (Number(x) || 0) / mx * 100) + '%"></i>'; }).join('') + '</div>' : '';
+      rows.push('<div class="srv' + (act === sid ? ' active' : '') + '">' +
+        '<div class="srv-flag">' + flag(s.country) + '</div>' +
+        '<div class="srv-main"><div class="srv-name">' + (s.favorite ? '<span class="star">' + ic('star') + '</span>' : '') + E(s.name || s.address || 'سرور') +
+        (String(s.subId || '') === cloudId ? ' <span class="tag cloud">تحریم‌شکن</span>' : '') + '</div>' +
+        '<div class="srv-sub"><span>' + E(s.type || '?') + '</span><span>•</span><span dir="ltr">' + E(s.address || '—') + ':' + E(s.port || '—') + '</span>' +
+        (s.group ? '<span>•</span><span>' + E(s.group) + '</span>' : '') + '</div></div>' + sk +
+        '<div class="srv-metrics"><span class="metric ' + (p != null ? lc(p) : '') + '">' + (p != null ? p + ' ms' : '— ms') + '</span>' +
+        (sp && sp.download != null ? '<span class="metric ok">' + sp.download + ' Mb</span>' : '') + '</div>' +
+        '<div class="srv-actions">' +
+        '<button class="mini-btn" data-a="connect" data-id="' + E(sid) + '">' + ic('play') + ' اتصال</button>' +
+        '<button class="mini-btn" data-a="ping" data-id="' + E(sid) + '" title="پینگ">' + ic('ping') + '</button>' +
+        '<button class="mini-btn" data-a="speed" data-id="' + E(sid) + '" title="تست سرعت">' + ic('gauge') + '</button>' +
+        '<button class="mini-btn" data-a="fav" data-id="' + E(sid) + '" title="علاقه‌مندی">' + ic('star') + '</button>' +
+        '<button class="mini-btn" data-a="copy" data-id="' + E(sid) + '" title="کپی لینک">' + ic('copy') + '</button>' +
+        '<button class="mini-btn" data-a="edit" data-id="' + E(sid) + '" title="ویرایش">' + ic('edit') + '</button>' +
+        '<button class="mini-btn" data-a="del" data-id="' + E(sid) + '" title="حذف">' + ic('trash') + '</button>' +
+        '</div></div>');
+    } catch (e) { errs++; }
+  }
+  box.innerHTML = rows.join('') + (errs ? '<div class="empty-mini">' + errs + ' ردیف ناقص بود.</div>' : '');
+  box.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { srvAct(b.dataset.a, b.dataset.id); }); });
+}
+function findSrv(id) { return ((S.cfg && S.cfg.servers) || []).find(function (x) { return String(x.id) === String(id); }); }
+async function srvAct(a, id) {
+  const c = S.cfg || await loadCfg(), s = findSrv(id);
+  if (!s) { toast('سرور یافت نشد.', 'error'); return; }
+  if (a === 'connect') {
+    await saveCfg({ activeServerId: s.id }, true); S.busy = true; renderConn();
+    try { await NG.connect(s); toast('متصل شدی', 'success'); setTimeout(function () { refreshIp(true); }, 1800); }
+    catch (e) { toast(e.message, 'error'); }
+    finally { S.busy = false; await poll(); renderServers(); }
+  } else if (a === 'ping') {
+    const ms = await G(function () { return NG.pingServer(s); });
+    const h = S.ping[s.id] = S.ping[s.id] || { hist: [] };
+    h.last = ms; if (ms != null) { h.hist.push(ms); if (h.hist.length > 20) h.hist.shift(); }
+    renderServers();
+  } else if (a === 'speed') {
+    toast('تست سرعت…', 'info');
+    const r = await G(function () { return NG.speedTestServer(s); });
+    if (r) { S.spd[s.id] = r; renderServers(); toast('دانلود: ' + (r.download == null ? '—' : r.download) + ' Mbps', 'success'); }
+  } else if (a === 'fav') { s.favorite = !s.favorite; await saveCfg({ servers: c.servers }, true); renderServers(); }
+  else if (a === 'copy') { if (s.raw) cp(s.raw, 'لینک سرور کپی شد'); else toast('لینک خام موجود نیست', 'warn'); }
+  else if (a === 'edit') openEdit(s);
+  else if (a === 'del') {
+    if (!confirm('سرور «' + (s.name || s.address) + '» حذف شود؟')) return;
+    c.servers = c.servers.filter(function (x) { return String(x.id) !== String(s.id); });
+    if (String(c.activeServerId) === String(s.id)) c.activeServerId = (c.servers[0] && c.servers[0].id) || null;
+    await saveCfg({ servers: c.servers, activeServerId: c.activeServerId }, true);
+    renderServers(); toast('حذف شد', 'info');
+  }
+}
+const EMAP = { edName: 'name', edCountry: 'country', edGroup: 'group', edAddress: 'address', edType: 'type', edUuid: 'uuid', edNetwork: 'network', edSecurity: 'security', edSni: 'sni', edHost: 'host', edPath: 'path', edFp: 'fp', edFlow: 'flow', edAlpn: 'alpn', edPbk: 'pbk', edSid: 'sid', edSpx: 'spx', edMethod: 'method' };
+function openEdit(s) { S.eid = s.id; Object.keys(EMAP).forEach(function (k) { SV(k, s[EMAP[k]]); }); SV('edPort', s.port); SV('edAlterId', s.alterId); SC('edInsecure', s.allowInsecure); SC('edFavorite', s.favorite); om('serverModal'); }
+
+/* ---------- subscriptions ---------- */
+async function addSubFlow(testOnly) {
+  const url = V('subUrl').trim(), out = $('subAddResult');
+  if (!url) { toast('آدرس اشتراک لازم است.', 'warn'); return; }
+  if (out) out.textContent = 'در حال دریافت…';
+  let info = null;
+  try { info = await NG.subInfo(url); } catch (e) { if (out) out.textContent = 'خطا: ' + e.message; toast('دریافت ناموفق: ' + e.message, 'error'); return; }
+  const count = (info && (info.count != null ? info.count : (info.links || []).length)) || 0;
+  if (testOnly) { if (out) out.textContent = 'لینک سالم — ' + count + ' سرور' + (info.title ? ' · ' + info.title : ''); toast('لینک سالم (' + count + ' سرور)', 'success'); return; }
+  const c = S.cfg || await loadCfg(), id = 'sub-' + Date.now().toString(36);
+  const subs = (c.subscriptions || []).slice();
+  subs.push({ id: id, name: V('subName').trim() || (info && info.title) || 'اشتراک', url: url, auto: true, intervalHours: parseInt(V('subInterval')) || 12, lastUpdate: 0, count: count, info: (info && info.info) || {} });
+  await saveCfg({ subscriptions: subs }, true);
+  SV('subUrl', ''); SV('subName', '');
+  try { const r = await NG.updateSub(id); if (out) out.textContent = ((r && r.count) || count) + ' سرور اضافه شد'; toast('اشتراک اضافه شد', 'success'); }
+  catch (e) { if (out) out.textContent = 'ذخیره شد ولی دریافت سرور ناموفق: ' + e.message; }
+  await loadCfg(); renderSubs(); renderServers();
+}
+async function cloudSync() {
+  if (!(S.lic && S.lic.serial)) { toast('اول سریال را در «اشتراک‌ها» وارد کن.', 'warn'); go('subs'); return; }
+  toast('همگام‌سازی با سرور…', 'info');
+  const r = await G(function () { return NG.cloudSync(); });
+  if (r) { await loadCfg(); renderSubs(); renderServers(); toast((r.count || 0) + ' سرور دریافت شد', 'success'); }
+  await refreshLic(true);
+}
+function renderSubs() {
+  const c = S.cfg || {}, l = S.lic || {};
+  const tag = $('serialTag');
+  if (tag) { tag.textContent = l.active ? (l.type === 'free' ? 'رایگان' : l.type === 'permanent' ? 'دائمی' : 'فعال') : 'مهمان'; tag.className = 'tag ' + (l.active ? 'ok' : 'warn'); }
+  const si = $('serialInfo');
+  if (si) si.innerHTML = l.serial
+    ? '<div class="kv"><div><span>سریال</span><code>' + E(l.serial) + '</code></div><div><span>حجم باقی‌مانده</span><b>' + (Number(l.total) > 0 ? fb(Math.max(0, l.total - l.used)) : '∞') + '</b></div><div><span>انقضا</span><b>' + (l.expiresAt ? fdate(l.expiresAt) : '♾') + '</b></div></div>'
+    : '<div class="empty-mini">سریالی وارد نشده — برنامه بدون سریال هم کار می‌کند.</div>';
+  const cloudId = brand().cloudId;
+  const cl = (c.subscriptions || []).find(function (s) { return s.id === cloudId || s.cloud; });
+  const ct = $('cloudTag');
+  if (ct) { ct.textContent = cl ? 'فعال' : (l.serial ? 'همگام نشده' : 'نیاز به سریال'); ct.className = 'tag ' + (cl ? 'ok' : 'warn'); }
+  NG.licenseSubUrl().then(function (u) { T('cloudUrl', u || '—'); }).catch(function () { T('cloudUrl', '—'); });
+  T('cloudLast', cl && cl.lastUpdate ? ftime(cl.lastUpdate) : '—');
+  T('cloudCount', cl ? cl.count : '—');
+  const box = $('subList'); if (!box) return;
+  const list = (c.subscriptions || []).filter(function (s) { return s.id !== cloudId && !s.cloud; });
+  if (!list.length) { box.innerHTML = '<div class="empty">اشتراک شخصی ندارید.</div>'; return; }
+  box.innerHTML = list.map(function (s) {
+    const i = s.info || {}, u = (i.upload || 0) + (i.download || 0), t = i.total || 0, p = t > 0 ? Math.round(u / t * 100) : 0;
+    const cnt = ((c.servers || []).filter(function (x) { return x.subId === s.id; })).length;
+    return '<div class="sub"><div class="sub-main"><div class="srv-name">' + E(s.name || 'اشتراک') + ' <span class="tag info">' + cnt + ' سرور</span></div>' +
+      '<div class="srv-sub"><span dir="ltr" class="wrap">' + E(s.url) + '</span></div>' +
+      '<div class="srv-sub"><span>' + (s.lastUpdate ? ftime(s.lastUpdate) : 'بروز نشده') + '</span>' +
+      (t ? '<span>•</span><span>' + fb(u) + ' / ' + fb(t) + '</span>' : '') + (i.expire ? '<span>•</span><span>' + fdate(i.expire * 1000) + '</span>' : '') + '</div>' +
+      (t ? '<div class="progress sub-bar"><i style="width:' + p + '%"></i></div>' : '') + '</div>' +
+      '<div class="srv-actions">' +
+      '<button class="mini-btn" data-s="upd" data-id="' + E(s.id) + '">' + ic('refresh') + ' بروز</button>' +
+      '<button class="mini-btn" data-s="show" data-id="' + E(s.id) + '">' + ic('eye') + ' سرورها</button>' +
+      '<button class="mini-btn" data-s="copy" data-id="' + E(s.id) + '">' + ic('copy') + '</button>' +
+      '<button class="mini-btn" data-s="del" data-id="' + E(s.id) + '">' + ic('trash') + '</button></div></div>';
+  }).join('');
+  box.querySelectorAll('[data-s]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      const id = b.dataset.id, act = b.dataset.s, cc = S.cfg || await loadCfg();
+      const sub = (cc.subscriptions || []).find(function (x) { return x.id === id; }); if (!sub) return;
+      if (act === 'upd') { await G(function () { return NG.updateSub(id); }, 'بروزرسانی شد'); await loadCfg(); renderSubs(); renderServers(); }
+      else if (act === 'show') { go('servers'); SV('serverGroupFilter', id); renderServers(); }
+      else if (act === 'copy') cp(sub.url, 'لینک اشتراک کپی شد');
+      else if (act === 'del') {
+        if (!confirm('اشتراک و سرورهایش حذف شود؟')) return;
+        cc.subscriptions = cc.subscriptions.filter(function (x) { return x.id !== id; });
+        cc.servers = (cc.servers || []).filter(function (x) { return x.subId !== id; });
+        await saveCfg({ subscriptions: cc.subscriptions, servers: cc.servers }, true);
+        renderSubs(); renderServers(); toast('حذف شد', 'info');
+      }
+    });
+  });
+}
+function fmtSerial(raw) {
+  let v = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (v.indexOf('NG') === 0) v = v.slice(2);
+  v = v.slice(0, 12);
+  const p = v.match(/.{1,4}/g) || [];
+  return 'NG' + (p.length ? '-' + p.join('-') : (raw ? '-' : ''));
+}
+async function activateSerial(inputId, msgId) {
+  const raw = V(inputId).trim().toUpperCase(), msg = $(msgId);
+  if (!/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(raw)) {
+    if (msg) { msg.textContent = 'فرمت درست: NG-A1B2-C3D4-E5F6'; msg.className = 'serial-msg err'; }
+    toast('فرمت سریال درست نیست.', 'error'); return;
+  }
+  if (msg) { msg.textContent = 'در حال اعتبارسنجی…'; msg.className = 'serial-msg info'; }
+  try {
+    await NG.licenseActivate(raw);
+    if (msg) { msg.textContent = 'فعال شد — سرورها دریافت شدند'; msg.className = 'serial-msg ok'; }
+    toast('سریال فعال شد', 'success'); SV(inputId, '');
+    await loadCfg(); await refreshLic(true); renderSubs(); renderServers();
+  } catch (e) { if (msg) { msg.textContent = e.message; msg.className = 'serial-msg err'; } toast(e.message, 'error'); }
+}
+async function refreshLic(force) {
+  try { S.lic = await NG.licenseStatus(!!force); } catch (e) { S.lic = { active: false, reason: 'خطا در بررسی' }; }
+  renderQuota();
+  if (S.page === 'license') renderLic();
+  if (S.page === 'subs') renderSubs();
+  return S.lic;
+}
+
+/* ---------- DNS ---------- */
+const DCAT = { gaming: { l: 'گیمینگ', i: 'game', o: 1 }, sanction: { l: 'ضدتحریم', i: 'shield', o: 2 }, isp: { l: 'اپراتور', i: 'ping', o: 3 }, public: { l: 'عمومی', i: 'globe', o: 4 }, secure: { l: 'امن', i: 'lock', o: 5 }, family: { l: 'خانوادگی', i: 'user', o: 6 } };
+function jit(a) { if (a.length < 2) return 0; let s = 0; for (let i = 1; i < a.length; i++) s += Math.abs(a[i] - a[i - 1]); return Math.round(s / (a.length - 1)); }
+function dsc(r) { if (!r || r.latency == null) return 9999; return Math.round(r.latency + (r.jitter || 0) * 2.5 + (r.loss || 0) * 40); }
+function renderDnsPage() {
+  const c = S.cfg || {}, d = c.dns || {};
+  T('dnsCurrent', 'DNS فعلی: ' + (d.primary ? d.primary + (d.secondary ? ' / ' + d.secondary : '') + ' — ' + (d.name || '') : 'پیش‌فرض شبکه'));
+  SV('dnsP1', d.primary || ''); SV('dnsP2', d.secondary || '');
+  NG.getAdapters().then(function (l) {
+    const s = $('adapterSelect'); if (!s) return;
+    const cur = c.selectedAdapter || '';
+    s.innerHTML = '<option value="">همه کارت‌های فعال</option>' + (l || []).map(function (a) { return '<option value="' + E(a.Name) + '"' + (a.Name === cur ? ' selected' : '') + '>' + E(a.Name) + '</option>'; }).join('');
+  }).catch(function () {});
+  renderDnsGroups();
+}
+function dnsRow(p, r, rank, ranked) {
+  const lat = r && r.latency, cl = lc(lat), best = ranked && rank === 1 && lat != null;
+  return '<div class="dns-row' + (best ? ' best' : '') + '"><div class="dns-rank">' + rank + '</div>' +
+    '<div class="dns-info"><div class="dns-name">' + E(p.name) + ' <span class="tag">' + E(p.tag || '') + '</span>' + (best ? ' <span class="tag ok">بهترین</span>' : '') + '</div>' +
+    '<div class="dns-ips">' + E(p.primary) + (p.secondary ? ' · ' + E(p.secondary) : '') + '</div></div>' +
+    '<div class="dns-lat"><div class="lat-bar lat-' + cl + '"><i style="width:' + lp(lat) + '%"></i></div>' +
+    '<span class="lat-val lat-' + cl + '">' + (lat != null ? lat + ' ms' : (r ? 'ناموفق' : '—')) + '</span></div>' +
+    '<div class="dns-extra">' + (r ? '<span>J:' + (r.jitter == null ? '—' : r.jitter) + '</span><span>L:' + (r.loss || 0) + '%</span><span>S:' + dsc(r) + '</span>' : '') + '</div>' +
+    '<div class="dns-actions"><button class="mini-btn" data-d="test" data-id="' + E(p.id) + '">' + ic('ping') + '</button>' +
+    '<button class="mini-btn" data-d="use" data-id="' + E(p.id) + '">' + ic('check') + '</button></div></div>';
+}
+function renderDnsGroups() {
+  const box = $('dnsGroups'); if (!box) return;
+  const f = V('dnsCatFilter'), ps = (S.cfg && S.cfg.dnsProviders) || [], gr = {};
+  ps.forEach(function (p) { const c = p.category || 'public'; if (f && c !== f) return; (gr[c] = gr[c] || []).push(p); });
+  const ks = Object.keys(gr).sort(function (a, b) { return ((DCAT[a] && DCAT[a].o) || 9) - ((DCAT[b] && DCAT[b].o) || 9); });
+  if (!ks.length) { box.innerHTML = '<div class="empty">موردی نیست.</div>'; return; }
+  const srt = box._s;
+  box.innerHTML = ks.map(function (k) {
+    const m = DCAT[k] || { l: k, i: 'globe' };
+    let rows = gr[k].map(function (p) { return { p: p, r: S.dns[p.id] || null }; });
+    if (srt) rows.sort(function (a, b) { return dsc(a.r) - dsc(b.r); });
+    const dn = rows.filter(function (x) { return x.r; }).length;
+    return '<div class="dns-group"><div class="dns-group-head"><span class="gi">' + ic(m.i, 'ic18') + '</span><span>' + m.l + '</span><span class="gc">' + dn + '/' + rows.length + '</span></div>' +
+      '<div class="dns-rows">' + rows.map(function (x, i) { return dnsRow(x.p, x.r, i + 1, srt); }).join('') + '</div></div>';
+  }).join('');
+  box.querySelectorAll('[data-d]').forEach(function (b) { b.addEventListener('click', function () { dnsAct(b.dataset.d, b.dataset.id); }); });
+}
+async function dnsOne(p) {
+  const sm = []; let meth = null;
+  for (let i = 0; i < 3; i++) {
+    try { const r = await NG.testDns(p.primary); if (r && r.latency != null) { sm.push(r.latency); meth = r.method; } } catch (e) {}
+    await new Promise(function (r) { setTimeout(r, 120); });
+  }
+  const loss = Math.round((3 - sm.length) / 3 * 100);
+  if (!sm.length) return { latency: null, jitter: null, loss: 100, method: null };
+  return { latency: Math.round(sm.reduce(function (a, b) { return a + b; }, 0) / sm.length), jitter: jit(sm), loss: loss, method: meth || 'udp', samples: sm };
+}
+async function dnsAct(a, id) {
+  const p = ((S.cfg && S.cfg.dnsProviders) || []).find(function (x) { return x.id === id; }); if (!p) return;
+  if (a === 'test') { const r = await dnsOne(p); S.dns[id] = r; renderDnsGroups(); toast(p.name + ': ' + (r.latency != null ? r.latency + ' ms' : 'پاسخ نداد'), r.latency != null ? 'success' : 'warn'); }
+  else { await G(function () { return NG.setDns({ mode: 'provider', name: p.name, primary: p.primary, secondary: p.secondary }); }, 'DNS اعمال شد'); await loadCfg(); renderDnsPage(); }
+}
+
+/* ---------- sanctioned sites ---------- */
+function normSite(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^(domain|full|regexp|keyword|geosite|geoip):/i.test(s)) return s.replace(/^(domain|full|regexp|keyword|geosite|geoip):/i, function (m) { return m.toLowerCase(); });
+  if (/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(s)) return s;
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^[^@\/]*@/, '');
+  s = s.split(/[\/?#]/)[0].split(':')[0];
+  s = s.replace(/^\*+\./, '').replace(/^www\./i, '').toLowerCase();
+  s = s.replace(/[^a-z0-9.\-*]/g, '');
+  if (!s || s.indexOf('.') < 0) return '';
+  if (!/^[a-z0-9]([a-z0-9.\-]*[a-z0-9])?$/.test(s)) return '';
+  return 'domain:' + s;
+}
+function parseBulk(text) {
+  const out = [];
+  String(text || '').split(/[\r\n]+/).forEach(function (line) {
+    line = line.trim();
+    if (!line || line.charAt(0) === '#' || line.indexOf('//') === 0) return;
+    const parts = /^(regexp|full|keyword):/i.test(line) ? [line] : line.split(/[\s,;]+/);
+    parts.forEach(function (p) { const n = normSite(p); if (n) out.push(n); });
+  });
+  return uniq(out);
+}
+function fromJson(data) {
+  let arr = null;
+  if (Array.isArray(data)) arr = data;
+  else if (data && typeof data === 'object') {
+    arr = data.sanctionSites || data.sanctioned || data.sites || data.domains || data.proxy ||
+      (data.rules && Array.isArray(data.rules.proxy) ? data.rules.proxy : null) || data.list || null;
+  }
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  arr.forEach(function (x) {
+    if (typeof x === 'string') { const n = normSite(x); if (n) out.push(n); }
+    else if (x && typeof x === 'object') { const n = normSite(x.domain || x.host || x.url || x.site || x.name || ''); if (n) out.push(n); }
+  });
+  return uniq(out);
+}
+function sanKind(s) {
+  if (/^geosite:|^geoip:/i.test(s)) return ['geo', 'گروه'];
+  if (/^regexp:/i.test(s)) return ['rx', 'الگو'];
+  if (/^full:/i.test(s)) return ['', 'دقیق'];
+  if (/^\d{1,3}(\.\d{1,3}){3}/.test(s)) return ['ip', 'IP'];
+  return ['', 'دامنه'];
+}
+function sanDisplay(s) { return s.replace(/^domain:/i, ''); }
+async function persistSan(msg) {
+  S.san = uniq(S.san);
+  const c = S.cfg || await loadCfg();
+  const manual = ((c.rules && c.rules.proxy) || []).filter(function (x) { return S.san.indexOf(x) < 0; });
+  const rules = Object.assign({}, c.rules || {}, { proxy: uniq(manual.concat(S.san)) });
+  await saveCfg({ sanctionSites: S.san, rules: rules }, true);
+  renderSanction(); renderRouting(); renderConn();
+  if (msg) toast(msg, 'success');
+}
+function renderSanction() {
+  const cnt = $('sanCount'); if (cnt) cnt.textContent = S.san.length + ' سایت';
+  const nb = $('navSanCount'); if (nb) { nb.textContent = String(S.san.length); nb.hidden = !S.san.length; }
+  const packs = $('sanPacks');
+  if (packs && !packs._built) {
+    packs._built = 1;
+    packs.innerHTML = SAN_PACKS.map(function (p) {
+      return '<button class="san-pack" data-pack="' + p.id + '">' + ic(p.icon) + '<span>' + E(p.name) + '</span><em>' + p.sites.length + '</em></button>';
+    }).join('');
+    packs.querySelectorAll('[data-pack]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        const p = SAN_PACKS.find(function (x) { return x.id === b.dataset.pack; }); if (!p) return;
+        const before = S.san.length;
+        S.san = uniq(S.san.concat(parseBulk(p.sites.join('\n'))));
+        await persistSan((S.san.length - before) + ' سایت از بسته «' + p.name + '» اضافه شد');
+      });
+    });
+  }
+  const box = $('sanList'); if (!box) return;
+  const q = S.sanQ.toLowerCase();
+  const list = q ? S.san.filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }) : S.san;
+  T('sanShown', list.length + ' از ' + S.san.length);
+  if (!list.length) {
+    box.innerHTML = '<div class="empty-mini">' + (S.san.length ? 'موردی با این جستجو یافت نشد.' : 'لیست خالی است — از بسته‌های آماده یا ورود فایل استفاده کنید.') + '</div>';
+    SH('btnSanMore', false); return;
+  }
+  const shown = list.slice(0, S.sanCap);
+  box.innerHTML = shown.map(function (s, i) {
+    const k = sanKind(s);
+    return '<div class="san-row"><span class="san-n">' + (i + 1) + '</span>' +
+      '<span class="san-kind ' + k[0] + '">' + k[1] + '</span>' +
+      '<span class="san-d">' + E(sanDisplay(s)) + '</span>' +
+      '<button class="mini-btn" data-srm="' + E(s) + '" title="حذف">' + ic('x') + '</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-srm]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      S.san = S.san.filter(function (x) { return x !== b.dataset.srm; });
+      await persistSan('حذف شد');
+    });
+  });
+  SH('btnSanMore', list.length > shown.length);
+  if (list.length > shown.length) $('btnSanMore').textContent = 'نمایش بیشتر (' + (list.length - shown.length) + ' مورد دیگر)';
+}
+function sanImportText(text, label) {
+  const arr = parseBulk(text);
+  if (!arr.length) { toast('هیچ آدرس معتبری در فایل نبود', 'warn'); return; }
+  const before = S.san.length;
+  S.san = uniq(S.san.concat(arr));
+  const added = S.san.length - before;
+  const out = $('sanResult');
+  if (out) out.textContent = label + ': ' + arr.length + ' مورد خوانده شد · ' + added + ' مورد جدید · ' + (arr.length - added) + ' تکراری';
+  persistSan(added + ' سایت جدید اضافه شد');
+}
+
+/* ---------- routing ---------- */
+function renderRouting() {
+  const c = S.cfg || {}, m = c.routingMode || 'smart';
+  $$('#routingMode button').forEach(function (b) { b.classList.toggle('active', b.dataset.mode === m); });
+  T('routingHint', { smart: 'سایت‌های ایرانی مستقیم، بقیه از تونل.', global: 'همه ترافیک از تونل.', direct: 'همه مستقیم؛ فقط قوانین تونل و سایت‌های تحریمی از تونل عبور می‌کنند.' }[m]);
+  $$('[data-preset]').forEach(function (i) { i.checked = !!(c.presets && c.presets[i.dataset.preset]); });
+  const sanSet = {}; S.san.forEach(function (x) { sanSet[x] = 1; });
+  const manual = ((c.rules && c.rules.proxy) || []).filter(function (x) { return !sanSet[x]; });
+  SV('rulesDirect', ((c.rules && c.rules.direct) || []).join('\n'));
+  SV('rulesProxy', manual.join('\n'));
+  SV('rulesBlock', ((c.rules && c.rules.block) || []).join('\n'));
+  SC('secureDnsEnabled', c.secureDns && c.secureDns.enabled);
+  SV('secureDnsProvider', (c.secureDns && c.secureDns.provider) || 'cloudflare');
+  SV('secureDnsCustom', (c.secureDns && c.secureDns.custom) || '');
+  SC('blockQuic', c.secureDns && c.secureDns.blockQuic);
+  renderSanction();
+}
+async function collectRouting() {
+  const ln = function (i) { return V(i).split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+  const pr = {}; $$('[data-preset]').forEach(function (i) { pr[i.dataset.preset] = i.checked; });
+  const ab = document.querySelector('#routingMode button.active');
+  return {
+    routingMode: ab ? ab.dataset.mode : 'smart', presets: pr,
+    sanctionSites: S.san,
+    rules: { direct: ln('rulesDirect'), proxy: uniq(ln('rulesProxy').concat(S.san)), block: ln('rulesBlock') },
+    secureDns: { enabled: CH('secureDnsEnabled'), provider: V('secureDnsProvider'), custom: V('secureDnsCustom').trim(), blockQuic: CH('blockQuic') }
+  };
+}
+
+/* ---------- gaming ---------- */
+function renderGaming() {
+  const g = (S.cfg && S.cfg.gameMode) || {}, games = allGames();
+  if (!games[S.gk]) S.gk = Object.keys(games)[0] || 'pubg';
+  if (g.game && games[g.game]) S.gk = g.game;
+  const hero = $('gameHero'); if (hero) hero.classList.toggle('on', !!g.enabled);
+  SC('gameModeToggle', g.enabled);
+  const info = games[S.gk] || { n: S.gk, e: '🎮', servers: [] };
+  T('gameTitle', g.enabled ? 'حالت بازی فعال — ' + info.n : 'حالت بازی خاموش است');
+  T('gameSub', g.enabled ? 'DNS گیمینگ اعمال شد · مسیر بازی بهینه · QUIC مسدود' : 'با فعال‌سازی، DNS گیمینگ اعمال می‌شود.');
+  const gb = $('gameBadge'); if (gb) gb.innerHTML = info.e && info.e.length <= 3 ? E(info.e) : ic('game', 'ic28');
+  SH('navGameDot', !!g.enabled);
+  const grid = $('gameGrid');
+  if (grid) {
+    grid.innerHTML = Object.keys(games).map(function (k) {
+      return '<button class="game-pick' + (k === S.gk ? ' active' : '') + '" data-game="' + E(k) + '"><span class="ge">' + E(games[k].e) + '</span><span>' + E(games[k].n) + '</span></button>';
+    }).join('');
+    grid.querySelectorAll('[data-game]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        S.gk = b.dataset.game; S.gsel = 0; S.pingHist = [];
+        if (CH('gameModeToggle')) await G(function () { return NG.gamingActivate(S.gk); });
+        await loadCfg(); renderGaming();
+      });
+    });
+  }
+  renderGameServers(); renderCustomGames();
+}
+function renderGameServers() {
+  const box = $('gameServerList'); if (!box) return;
+  const info = gameInfo(S.gk), list = (info && info.servers) || [];
+  if (!list.length) { box.innerHTML = '<div class="empty-mini">سروری ندارد — از فرم زیر اضافه کنید.</div>'; return; }
+  const builtLen = (BUILTIN_GAMES[S.gk] && BUILTIN_GAMES[S.gk].servers.length) || 0;
+  box.innerHTML = list.map(function (s, i) {
+    return '<div class="gs-row' + (i === S.gsel ? ' sel' : '') + '">' +
+      '<button class="gs-pick" data-gs="' + i + '">' + (i === S.gsel ? '●' : '○') + '</button>' +
+      '<div class="gs-info"><b>' + E(s.name || s.host) + '</b><span dir="ltr">' + E(s.host) + ':' + E(s.port || 443) + '</span></div>' +
+      '<span class="metric" id="gsLat' + i + '">—</span>' +
+      '<button class="mini-btn" data-gsp="' + i + '">' + ic('ping') + '</button>' +
+      (i >= builtLen ? '<button class="mini-btn" data-gsd="' + i + '">' + ic('trash') + '</button>' : '') + '</div>';
+  }).join('');
+  box.querySelectorAll('[data-gs]').forEach(function (b) { b.addEventListener('click', function () { S.gsel = parseInt(b.dataset.gs) || 0; S.pingHist = []; renderGameServers(); }); });
+  box.querySelectorAll('[data-gsp]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      const i = parseInt(b.dataset.gsp), s = list[i]; if (!s) return;
+      const el = $('gsLat' + i); if (el) el.textContent = '…';
+      const ms = await G(function () { return NG.pingServer({ address: s.host, port: s.port || 443 }); });
+      if (el) { el.textContent = ms != null ? ms + ' ms' : 'ناموفق'; el.className = 'metric ' + lc(ms); }
+    });
+  });
+  box.querySelectorAll('[data-gsd]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      const i = parseInt(b.dataset.gsd), c = S.cfg || await loadCfg();
+      c.gameServers = c.gameServers || {};
+      if (BUILTIN_GAMES[S.gk]) { (c.gameServers[S.gk] || []).splice(i - builtLen, 1); }
+      else { const cg = (c.customGames || []).find(function (x) { return x.id === S.gk; }); if (cg) cg.servers.splice(i, 1); }
+      await saveCfg({ gameServers: c.gameServers, customGames: c.customGames }, true);
+      S.gsel = 0; renderGaming();
+    });
+  });
+}
+function renderCustomGames() {
+  const box = $('customGameList'); if (!box) return;
+  const list = (S.cfg && S.cfg.customGames) || [];
+  if (!list.length) { box.innerHTML = '<div class="empty-mini">بازی دلخواهی اضافه نشده.</div>'; return; }
+  box.innerHTML = list.map(function (g) {
+    return '<div class="cg-row"><span class="cg-e">' + E(g.emoji || '🎯') + '</span>' +
+      '<div class="gs-info"><b>' + E(g.name) + '</b><span>' + ((g.servers || []).length) + ' سرور</span></div>' +
+      '<button class="mini-btn" data-cgu="' + E(g.id) + '">انتخاب</button>' +
+      '<button class="mini-btn" data-cgd="' + E(g.id) + '">' + ic('trash') + '</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-cgu]').forEach(function (b) { b.addEventListener('click', function () { S.gk = b.dataset.cgu; S.gsel = 0; renderGaming(); }); });
+  box.querySelectorAll('[data-cgd]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      if (!confirm('این بازی حذف شود؟')) return;
+      const c = S.cfg || await loadCfg();
+      c.customGames = (c.customGames || []).filter(function (x) { return x.id !== b.dataset.cgd; });
+      await saveCfg({ customGames: c.customGames }, true);
+      S.gk = 'pubg'; renderGaming();
+    });
+  });
+}
+async function pingSelected(count) {
+  const info = gameInfo(S.gk), s = info && info.servers[S.gsel];
+  if (!s) throw new Error('سروری انتخاب نشده');
+  const samples = [];
+  for (let i = 0; i < (count || 5); i++) {
+    try { const ms = await NG.pingServer({ address: s.host, port: s.port || 443 }); samples.push(ms != null ? ms : null); }
+    catch (e) { samples.push(null); }
+    await new Promise(function (r) { setTimeout(r, 180); });
+  }
+  const valid = samples.filter(function (x) { return x != null; });
+  if (!valid.length) return { server: s.name || s.host, latency: null, jitter: null, score: null, samples: samples };
+  const avg = Math.round(valid.reduce(function (a, b) { return a + b; }, 0) / valid.length), j = jit(valid);
+  return { server: s.name || s.host, latency: avg, jitter: j, score: Math.round(avg + j * 2 + ((samples.length - valid.length) / samples.length) * 60), samples: samples };
+}
+function pingChart() {
+  const b = $('pingChart'); if (!b) return;
+  const a = S.pingHist.filter(function (x) { return x != null; }).slice(-30);
+  if (!a.length) { b.innerHTML = ''; return; }
+  const mx = Math.max.apply(null, a.concat([60]));
+  b.innerHTML = a.map(function (v) { return '<i style="height:' + Math.max(6, v / mx * 100) + '%;background:' + lcol(lc(v)) + '"></i>'; }).join('');
+}
+function startMon() {
+  stopMon();
+  S.mon = setInterval(async function () {
+    try {
+      const r = await pingSelected(1);
+      S.pingHist.push(r.latency); if (S.pingHist.length > 40) S.pingHist.shift();
+      const j = jit(S.pingHist.filter(function (x) { return x != null; }).slice(-8));
+      T('livePing', r.latency == null ? '—' : r.latency);
+      T('liveJitter', j + ' ms');
+      T('liveScore', r.latency == null ? '—' : Math.round(r.latency + j * 2));
+      T('liveServer', r.server || '—');
+      pingChart();
+    } catch (e) {}
+  }, 2000);
+}
+function stopMon() { if (S.mon) { clearInterval(S.mon); S.mon = null; } }
+
+/* ---------- license / shop ---------- */
+function renderLic() {
+  const l = S.lic || {};
+  T('licSerial', l.serial || '—');
+  const st = $('licStatusTag');
+  if (st) { st.textContent = l.active ? (l.offline ? 'آفلاین' : 'فعال') : 'مهمان'; st.className = 'tag ' + (l.active ? (l.offline ? 'warn' : 'ok') : 'warn'); }
+  const tt = $('licTypeTag');
+  if (tt) { const m = { free: 'رایگان', trial: 'آزمایشی', permanent: 'دائمی' }; tt.textContent = m[l.type] || l.type || '—'; tt.className = 'tag info'; }
+  const u = Number(l.used || 0), t = Number(l.total || 0), p = t > 0 ? Math.min(100, Math.round(u / t * 100)) : 0;
+  T('licUsed', fb(u)); T('licTotal', 'از ' + (t > 0 ? fb(t) : 'نامحدود')); T('licPercent', p + '%'); bar($('licBar'), p);
+  T('licRemain', t > 0 ? fb(Math.max(0, t - u)) : '∞');
+  T('licExpire', l.expiresAt ? fdate(l.expiresAt) : '♾ نامحدود');
+  T('licDays', l.daysLeft != null ? l.daysLeft + ' روز' : '∞');
+  NG.licenseMachineId().then(function (m) { T('licMachine', m); }).catch(function () {});
+  const w = $('licWarn');
+  if (w) {
+    let m = '', bad = false;
+    if (l.exhausted) { m = 'حجم تمام شده — از ربات بله خرید کنید.'; bad = true; }
+    else if (!l.active) m = 'سریالی وارد نشده. برنامه آزاد است؛ برای سرورهای تحریم‌شکن از ربات سریال بگیرید.';
+    else if (t > 0 && p >= 90) m = 'حجم رو به اتمام است.';
+    else if (l.daysLeft != null && l.daysLeft <= 3) m = 'کمتر از ۳ روز مانده — تمدید کنید.';
+    w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
+  }
+  renderPurchase(); renderQuota();
+}
+function renderPurchase() {
+  const r = S.remote || {};
+  const steps = Array.isArray(r.buySteps) && r.buySteps.length ? r.buySteps : [
+    { title: 'ربات بله را باز کنید', text: 'با دکمه بالا وارد ربات شوید.' },
+    { title: '/start را بزنید', text: 'سریال رایگان با حجم مشخص دریافت می‌کنید.' },
+    { title: 'پلن بخرید', text: 'از فروشگاه پلن انتخاب و رسید را ارسال کنید.' },
+    { title: 'سریال را وارد کنید', text: 'سریال را در «اشتراک‌ها» فعال کنید.' }];
+  const bs = $('buySteps');
+  if (bs) bs.innerHTML = steps.map(function (s, i) { return '<div class="buy-step" data-n="' + (i + 1) + '"><b>' + E(s.title || ('مرحله ' + (i + 1))) + '</b><p>' + E(s.text || '') + '</p></div>'; }).join('');
+  const pay = r.payment || {}, box = $('payBox');
+  if (box) { const has = !!(pay.card || pay.holder); box.hidden = !has; if (has) { T('payCard', pay.card || '—'); T('payHolder', pay.holder || '—'); T('payNote', pay.note || 'پس از کارت‌به‌کارت، عکس رسید را در ربات ارسال کنید.'); } }
+  renderPlans();
+}
+function renderPlans() {
+  const box = $('planGrid'); if (!box) return;
+  const plans = (S.remote && S.remote.plans) || [];
+  if (!plans.length) {
+    box.innerHTML = '<div class="empty">پلن‌ها از سایت دریافت نشد. برای مشاهده قیمت‌ها و خرید، ربات بله را باز کنید.<div class="btn-row center" style="margin-top:12px"><button class="primary-btn" id="btnPlanBot">' + ic('bot') + ' باز کردن ربات بله</button></div></div>';
+    const b = $('btnPlanBot'); if (b) b.addEventListener('click', openBot);
+    return;
+  }
+  box.innerHTML = plans.map(function (p, i) {
+    const feats = Array.isArray(p.features) ? p.features : [];
+    return '<div class="plan' + (p.badge ? ' hot' : '') + '">' + (p.badge ? '<span class="plan-badge">' + E(p.badge) + '</span>' : '') +
+      '<div class="plan-name">' + E(p.name || ('پلن ' + (i + 1))) + '</div>' +
+      '<div class="plan-vol">' + Number(p.traffic_gb || p.gb || 0) + '<small> GB</small></div>' +
+      '<div class="plan-days">' + ic('clock', 'ic14') + ' ' + E(p.days || 30) + ' روز اعتبار</div>' +
+      '<div class="plan-price">' + money(p.price_toman || p.price) + ' <small>تومان</small></div>' +
+      (feats.length ? '<ul class="plan-feats">' + feats.map(function (f) { return '<li>' + ic('check') + '<span>' + E(f) + '</span></li>'; }).join('') + '</ul>' : '<div class="plan-feats"></div>') +
+      '<button class="primary-btn" data-plan="' + i + '">' + ic('cart') + ' خرید از ربات</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-plan]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const p = plans[parseInt(b.dataset.plan)];
+      if (p && p.name) cp('/buy ' + (p.id || p.name), 'دستور خرید کپی شد — در ربات پیست کنید');
+      openBot();
+    });
+  });
+}
+
+/* ---------- doctor ---------- */
+async function runDoctor() {
+  const box = $('doctorList');
+  if (box) box.innerHTML = '<div class="empty-mini">در حال بررسی…</div>';
+  const rows = await G(function () { return NG.doctor(); });
+  if (!rows || !box) return;
+  const o = rows.filter(function (r) { return r.status === 'ok'; }).length;
+  const w = rows.filter(function (r) { return r.status === 'warn'; }).length;
+  const f = rows.filter(function (r) { return r.status === 'fail'; }).length;
+  const s = $('doctorSummary');
+  if (s) { s.textContent = o + ' سالم · ' + w + ' هشدار · ' + f + ' مشکل'; s.className = 'doctor-summary ' + (f ? 'bad' : w ? 'warn' : 'ok'); }
+  box.innerHTML = rows.map(function (r) {
+    return '<div class="doc ' + E(r.status) + '"><div class="doc-ico">' + ic(r.status === 'ok' ? 'check' : r.status === 'warn' ? 'warn' : 'x') + '</div>' +
+      '<div class="doc-main"><b>' + E(r.title) + '</b><span>' + E(r.detail || '') + '</span></div>' +
+      (r.fix ? '<button class="mini-btn" data-fix="' + E(r.id) + '">' + ic('sparkle') + ' رفع</button>' : '') + '</div>';
+  }).join('');
+  box.querySelectorAll('[data-fix]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      b.disabled = true;
+      const r = await G(function () { return NG.doctorFix(b.dataset.fix); });
+      if (r && r.message) toast(r.message, r.success === false ? 'warn' : 'success');
+      await loadCfg(); await runDoctor();
+    });
+  });
+}
+
+/* ---------- logs ---------- */
+function renderLogs() {
+  const box = $('logBox'); if (!box) return;
+  const lv = V('logLevel'), q = V('logSearch').trim().toLowerCase();
+  let l = S.logs;
+  if (lv) l = l.filter(function (x) { return x.level === lv; });
+  if (q) l = l.filter(function (x) { return String(x.message).toLowerCase().indexOf(q) >= 0; });
+  if (!l.length) { box.innerHTML = '<div class="empty-mini">گزارشی نیست.</div>'; return; }
+  box.innerHTML = l.slice(-400).reverse().map(function (x) { return '<div class="log ' + E(x.level) + '"><time>' + ftime(x.time) + '</time><p>' + E(x.message) + '</p></div>'; }).join('');
+}
+
+/* ---------- settings ---------- */
+function renderReadonly() {
+  const b = brand();
+  T('roBot', b.bot ? (b.botLink || b.bot) : 'دریافت نشده');
+  T('roSite', b.website || 'دریافت نشده');
+  T('roTg', b.telegram || 'دریافت نشده');
+  T('roMail', b.email || 'دریافت نشده');
+}
+function renderSettings() {
+  const c = S.cfg || {};
+  SC('setSystemProxy', c.systemProxy); SC('setKillSwitch', c.killSwitch);
+  SC('setAutoConnect', c.autoConnect); SC('setAutoSwitch', c.autoSwitch);
+  SC('setWatchdog', c.watchdog && c.watchdog.enabled);
+  SV('setWatchdogSec', (c.watchdog && c.watchdog.intervalSec) || 30);
+  SC('ksAllowLan', c.ks && c.ks.allowLan); SC('ksStrict', c.ks && c.ks.strict);
+  SV('setSocksPort', c.socksPort); SV('setHttpPort', c.httpPort); SV('setApiPort', c.apiPort);
+  SV('setConcurrency', c.speedConcurrency || 3);
+  SC('setAutoStart', c.autoStart); SC('setStartMin', c.startMinimized); SC('setNotify', c.notifications);
+  SV('setUsageInterval', c.usageReportInterval || 120);
+  SV('hkWindow', (c.hotkeys && c.hotkeys.window) || '');
+  SV('hkConnect', (c.hotkeys && c.hotkeys.connect) || '');
+  SC('setUpdAutoCheck', c.updateAutoCheck); SC('setUpdAutoDownload', c.updateAutoDownload); SC('setUpdInstallOnExit', c.installOnExit);
+  SV('xrayPathView', c.corePath || '');
+  renderReadonly(); renderKsApps(); coreInfo(); renderAdmin();
+  NG.updateState().then(renderUpd).catch(function () {});
+}
+function renderAdmin() {
+  const badge = $('adminBadge'), card = $('adminCard'), note = $('adminNote'), ok = S.admin !== false;
+  if (badge) { badge.textContent = ok ? 'دسترسی کامل' : 'بدون دسترسی مدیر'; badge.className = 'tag ' + (ok ? 'ok' : 'warn'); }
+  if (card) card.classList.toggle('warn', !ok);
+  if (note) note.textContent = ok ? 'برنامه با دسترسی Administrator اجرا شده است — DNS، فایروال و Kill Switch کامل کار می‌کنند.' : 'برنامه بدون دسترسی Administrator اجرا شده است. تنظیم DNS، فایروال و Kill Switch کار نمی‌کند.';
+  SH('btnRelaunchAdmin', !ok); SH('sideAdmin', !ok);
+}
+function renderKsApps() {
+  const box = $('ksAppList'); if (!box) return;
+  const a = (S.cfg && S.cfg.ks && S.cfg.ks.allowedApps) || [];
+  if (!a.length) { box.innerHTML = '<div class="empty-mini">برنامه‌ای در لیست مجاز نیست.</div>'; return; }
+  box.innerHTML = a.map(function (x, i) { return '<div class="app-item"><span>' + E(x) + '</span><button class="mini-btn" data-app="' + i + '">' + ic('trash') + '</button></div>'; }).join('');
+  box.querySelectorAll('[data-app]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      const c = S.cfg || await loadCfg();
+      c.ks.allowedApps.splice(parseInt(b.dataset.app), 1);
+      await saveCfg({ ks: c.ks }, true); renderKsApps();
+    });
+  });
+}
+async function coreInfo() {
+  const i = await G(function () { return NG.coreInfo(); }); if (!i) return;
+  const b = $('coreStateBadge');
+  if (b) { b.textContent = i.valid ? 'آماده' : i.exists ? 'نامعتبر' : 'پیدا نشد'; b.className = 'st ' + (i.valid ? 'ok' : i.exists ? 'warn' : 'bad'); }
+  T('coreStateText', i.valid ? (i.version + ' · ' + ((i.assets || []).join(', ') || 'بدون فایل همراه')) : (i.reason || 'هسته در دسترس نیست'));
+  if (!V('xrayPathView')) SV('xrayPathView', i.path || '');
+  if (i.results && i.results.length) coreResults(i.results, i.path);
+}
+function coreResults(l, sel) {
+  const box = $('coreResults'); if (!box) return;
+  if (!l || !l.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = l.map(function (r) {
+    return '<div class="core-res' + (r.path === sel ? ' sel' : '') + '"><code>' + E(r.path) + '</code><span class="tag ' + (r.temp ? 'warn' : 'ok') + '">' + E(r.version || '') + '</span><button class="mini-btn" data-core="' + E(r.path) + '">استفاده</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-core]').forEach(function (b) {
+    b.addEventListener('click', async function () { await G(function () { return NG.coreSetPath(b.dataset.core); }, 'مسیر هسته تنظیم شد'); await loadCfg(); coreInfo(); });
+  });
+}
+function renderUpd(u) {
+  if (!u) return;
+  const M = { idle: ['—', ''], checking: ['بررسی…', 'warn'], available: ['نسخه جدید', 'ok'], uptodate: ['به‌روز', 'ok'], downloading: ['دانلود…', 'warn'], ready: ['آماده نصب', 'ok'], error: ['خطا', 'bad'] };
+  const m = M[u.phase] || ['—', ''], tg = $('updTag');
+  if (tg) { tg.textContent = m[0]; tg.className = 'tag ' + m[1]; }
+  T('updText', u.error ? u.error : (u.latest ? 'فعلی ' + u.current + ' · جدید ' + u.latest : 'نسخه فعلی ' + u.current));
+  SH('btnUpdDownload', u.phase === 'available' && !u.downloading);
+  SH('btnUpdInstall', u.phase === 'ready');
+  SH('btnUpdCancel', !!u.downloading);
+  SH('btnUpdSkip', u.phase === 'available');
+  SH('updProgWrap', !!u.downloading || u.phase === 'ready');
+  bar($('updBar'), u.percent || 0);
+  T('updProgText', u.downloading ? Math.round(u.percent || 0) + '% · ' + fr(u.speed) : (u.phase === 'ready' ? 'دانلود کامل شد' : ''));
+}
+
+/* ---------- support ---------- */
+function renderSupport() {
+  const b = brand();
+  T('supSiteUrl', b.website ? b.website.replace(/^https?:\/\//, '') : 'دریافت نشده');
+  T('supBotName', b.bot ? (b.bot.indexOf('http') === 0 ? b.bot : '@' + String(b.bot).replace(/^@/, '')) : 'دریافت نشده');
+  T('supTg', b.telegram ? b.telegram.replace(/^https?:\/\//, '') : 'دریافت نشده');
+  T('supMail', b.email || 'دریافت نشده');
+  const sup = (S.remote && S.remote.support) || {}, n = $('supportNote');
+  if (n) {
+    const parts = [];
+    if (sup.hours) parts.push('ساعات پاسخگویی: ' + sup.hours);
+    if (sup.note) parts.push(sup.note);
+    if (!S.remote || !S.remote.remote) parts.push('اطلاعات از سایت دریافت نشد — دکمه «دریافت از سایت» را بزنید.');
+    n.textContent = parts.join('\n') || 'برای پشتیبانی از یکی از راه‌های بالا استفاده کنید.';
+  }
+}
+function diagTxt(d) {
+  if (!d) return '';
+  const L = [];
+  Object.keys(d).forEach(function (k) { if (k !== 'logs' && k !== 'checks') L.push(k + ': ' + d[k]); });
+  if (d.checks && d.checks.length) L.push.apply(L, ['', '--- CHECKS ---'].concat(d.checks));
+  if (d.logs && d.logs.length) L.push.apply(L, ['', '--- LOGS ---'].concat(d.logs));
+  return L.join('\n');
+}
+
+/* ---------- about ---------- */
+async function renderAbout() {
+  const i = S.info || await G(function () { return NG.appInfo(); });
+  if (i) S.info = i;
+  const b = brand(), ab = (S.remote && S.remote.about) || {};
+  T('aboutTitle', ab.title || b.name); T('brandName', b.name);
+  T('aboutVersion', 'v' + ((i && i.version) || '1.4.0'));
+  T('brandVersion', 'v' + ((i && i.version) || '1.4.0'));
+  T('aboutSubtitle', ab.subtitle || b.tagline || 'کلاینت امن تحریم‌شکن برای ویندوز');
+  const pt = $('aboutPortable'); if (pt) { pt.textContent = i && i.portable ? 'نسخه پرتابل' : 'نسخه نصبی'; pt.className = 'tag info'; }
+  const en = $('aboutEncrypted'); if (en) { en.textContent = i && i.encrypted ? 'تنظیمات رمزنگاری‌شده' : 'رمزنگاری غیرفعال'; en.className = 'tag ' + (i && i.encrypted ? 'ok' : 'warn'); }
+  const src = $('aboutSource'); if (src) { src.textContent = S.remote && S.remote.remote ? 'متصل به سایت' : 'حالت آفلاین'; src.className = 'tag ' + (S.remote && S.remote.remote ? 'ok' : 'warn'); }
+  const body = $('aboutBody');
+  if (body) {
+    const txt = String(ab.body || 'NetGozar یک کلاینت امن تحریم‌شکن بر پایه Xray است.');
+    body.innerHTML = txt.split(/\n+/).filter(Boolean).map(function (p) { return '<p>' + E(p) + '</p>'; }).join('');
+  }
+  const fg = $('aboutFeatures');
+  if (fg) {
+    const feats = Array.isArray(ab.features) ? ab.features : [];
+    fg.innerHTML = feats.length ? feats.map(function (f, n) { return '<div class="feature-item"><span class="fi-num">' + (n + 1) + '</span><p>' + E(typeof f === 'string' ? f : (f.text || f.title || '')) + '</p></div>'; }).join('') : '<div class="empty-mini">قابلیتی از سایت دریافت نشد.</div>';
+  }
+  const cl = Array.isArray(ab.changelog) ? ab.changelog : [];
+  SH('changelogCard', !cl.length);
+  const clBox = $('aboutChangelog');
+  if (clBox && cl.length) {
+    clBox.innerHTML = cl.map(function (c) {
+      const items = Array.isArray(c.items) ? c.items : (typeof c.items === 'string' ? c.items.split('\n') : []);
+      return '<div class="cl-item"><div class="cl-head"><span class="cl-ver">v' + E(c.version || '') + '</span>' + (c.date ? '<span class="cl-date">' + E(c.date) + '</span>' : '') + '</div><ul>' + items.filter(Boolean).map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  const links = Array.isArray(ab.links) ? ab.links : [];
+  SH('aboutLinksCard', !links.length);
+  const lk = $('aboutLinks');
+  if (lk && links.length) {
+    lk.innerHTML = links.map(function (l, n) { return '<button class="link-item" data-link="' + n + '">' + ic('link') + '<span>' + E(l.label || l.url) + '</span></button>'; }).join('');
+    lk.querySelectorAll('[data-link]').forEach(function (btn) {
+      btn.addEventListener('click', function () { const l = links[parseInt(btn.dataset.link)]; if (l && l.url) G(function () { return NG.openExternal(l.url); }); });
+    });
+  }
+}
+
+/* ---------- bindings ---------- */
+function bindAll() {
+  $$('.nav-item').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.page); }); });
+  $$('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.goto); }); });
+  ck('btnOpenNav', function () { document.body.classList.toggle('nav-open'); });
+  ck('btnCloseNav', function () { document.body.classList.remove('nav-open'); });
+  const sc = $('scrim'); if (sc) sc.addEventListener('click', function () { document.body.classList.remove('nav-open'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); cm('serverModal'); } });
+  ck('btnRefreshAll', async function () {
+    await loadCfg(); await pullRemote(true); await refreshLic(true); await poll(); await refreshIp(true);
+    if (LOAD[S.page]) LOAD[S.page]();
+    toast('بروزرسانی شد', 'info');
+  });
+  $$('[data-close-modal]').forEach(function (b) { b.addEventListener('click', function () { cm(b.dataset.closeModal); }); });
+  const sm = $('serverModal'); if (sm) sm.addEventListener('click', function (e) { if (e.target === sm) cm('serverModal'); });
+
+  ck('btnPower', toggle); ck('btnConnect', toggle);
+  ck('btnBest', async function () {
+    if (S.busy) return; S.busy = true; renderConn();
+    toast('یافتن سریع‌ترین سرور…', 'info');
+    try { await NG.connectBest([]); setTimeout(function () { refreshIp(true); }, 1800); } catch (e) { toast(e.message, 'error'); }
+    finally { S.busy = false; await poll(); }
+  });
+  ck('btnSpeed', async function () { toast('تست سرعت…', 'info'); const r = await G(function () { return NG.speedTest(); }); if (r) renderSpeed(r); });
+  ck('btnIpRefresh', async function () { toast('تشخیص مجدد IP…', 'info'); await refreshIp(true); toast('بروزرسانی شد', 'success'); });
+  ck('btnQuotaRefresh', function () { refreshLic(true); });
+  ck('btnBuyTraffic', function () { go('license'); });
+  ck('btnSyncCloud', cloudSync);
+
+  ck('btnAddServer', async function () {
+    const raw = V('srvLink').trim(), out = $('addServerResult');
+    if (!raw) { toast('لینک را وارد کن.', 'warn'); return; }
+    const lines = raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    const c = S.cfg || await loadCfg();
+    let ok = 0; const fails = [];
+    for (const l of lines) {
+      try { const s = await NG.parseServer(l); if (s && s.address) { c.servers.push(s); ok++; } else fails.push(l.slice(0, 30)); }
+      catch (e) { fails.push(e.message); }
+    }
+    if (!ok) { if (out) out.textContent = 'هیچ لینک معتبری نبود. ' + (fails[0] || ''); toast('لینک معتبری پیدا نشد.', 'error'); return; }
+    if (!c.activeServerId) c.activeServerId = c.servers[0].id;
+    await saveCfg({ servers: c.servers, activeServerId: c.activeServerId }, true);
+    SV('srvLink', '');
+    if (out) out.textContent = ok + ' سرور اضافه شد' + (fails.length ? ' (' + fails.length + ' نامعتبر)' : '');
+    renderServers(); toast(ok + ' سرور اضافه شد', 'success');
+  });
+  ck('btnPasteLink', async function () { try { SV('srvLink', await navigator.clipboard.readText()); toast('چسبانده شد', 'info'); } catch (e) { toast('دسترسی به کلیپ‌بورد نیست', 'error'); } });
+  ck('btnImportFile', function () { pickFile('.txt,.json,.conf', function (t) { SV('srvLink', t); toast('فایل خوانده شد — «افزودن» را بزن', 'info'); }); });
+  ck('btnPingAll', async function () {
+    const l = sortedSrv(); if (!l.length) return;
+    toast('پینگ ' + l.length + ' سرور…', 'info');
+    const q = l.slice();
+    await Promise.all(Array.from({ length: 6 }, async function () {
+      while (q.length) {
+        const s = q.shift();
+        try { const ms = await NG.pingServer(s); const h = S.ping[s.id] = S.ping[s.id] || { hist: [] }; h.last = ms; if (ms != null) { h.hist.push(ms); if (h.hist.length > 20) h.hist.shift(); } } catch (e) {}
+      }
+    }));
+    SV('serverSort', 'ping'); renderServers(); toast('پینگ همه انجام شد — مرتب بر اساس کمترین پینگ', 'success');
+  });
+  ck('btnSpeedAll', async function () { SH('speedAllWrap', true); SH('btnCancelSpeedAll', true); bar($('speedAllBar'), 0); T('speedAllText', 'شروع…'); await G(function () { return NG.speedTestAll([]); }); SH('btnCancelSpeedAll', false); });
+  ck('btnCancelSpeedAll', async function () { await NG.cancelSpeedAll(); SH('btnCancelSpeedAll', false); });
+  ck('btnClearServers', async function () { if (!confirm('همه سرورها حذف شوند؟')) return; await saveCfg({ servers: [], activeServerId: null }, true); renderServers(); toast('پاک شد', 'info'); });
+  on('serverSearch', 'input', dbz(renderServers, 250));
+  on('serverSort', 'change', renderServers);
+  on('serverGroupFilter', 'change', renderServers);
+  ck('btnSaveServerEdit', async function () {
+    const c = S.cfg || await loadCfg(), s = findSrv(S.eid); if (!s) return;
+    Object.keys(EMAP).forEach(function (k) { s[EMAP[k]] = V(k).trim(); });
+    s.port = parseInt(V('edPort')) || s.port; s.alterId = parseInt(V('edAlterId')) || 0;
+    s.allowInsecure = CH('edInsecure'); s.favorite = CH('edFavorite'); s.customName = true;
+    if (s.type === 'trojan') s.password = s.uuid;
+    await saveCfg({ servers: c.servers }, true);
+    cm('serverModal'); renderServers(); toast('ویرایش شد', 'success');
+  });
+
+  const si = $('serialInput');
+  if (si) { si.addEventListener('input', function () { si.value = fmtSerial(si.value); }); si.addEventListener('keydown', function (e) { if (e.key === 'Enter') activateSerial('serialInput', 'serialMsg'); }); }
+  ck('btnSerialActivate', function () { activateSerial('serialInput', 'serialMsg'); });
+  ck('btnSerialBot', openBot);
+  ck('btnCloudSync', cloudSync);
+  ck('btnCloudCopy', async function () { const u = await NG.licenseSubUrl(); if (u) cp(u, 'لینک کپی شد'); });
+  ck('btnCloudRemove', async function () { if (!confirm('سرورهای تحریم‌شکن حذف شوند؟')) return; await G(function () { return NG.cloudRemove(); }, 'حذف شد'); await loadCfg(); renderSubs(); renderServers(); });
+  ck('btnAddSub', function () { addSubFlow(false); });
+  ck('btnTestSub', function () { addSubFlow(true); });
+  ck('btnUpdateAllSubs', async function () { await G(function () { return NG.updateAllSubs(); }, 'همه بروزرسانی شدند'); await loadCfg(); renderSubs(); renderServers(); });
+
+  ck('btnApplyDns', async function () {
+    const p1 = V('dnsP1').trim(), p2 = V('dnsP2').trim();
+    if (!p1) { toast('DNS اول را وارد کن.', 'warn'); return; }
+    await G(function () { return NG.setDns({ mode: 'custom', name: 'سفارشی', primary: p1, secondary: p2 }); }, 'DNS اعمال شد');
+    await loadCfg(); renderDnsPage();
+  });
+  ck('btnResetDns', async function () { await G(function () { return NG.resetDns(); }, 'پیش‌فرض شد'); await loadCfg(); renderDnsPage(); });
+  ck('btnFlushDns', function () { G(function () { return NG.flushDns(); }, 'کش پاک شد'); });
+  on('adapterSelect', 'change', function () { saveCfg({ selectedAdapter: V('adapterSelect') || null }, true); });
+  on('dnsCatFilter', 'change', renderDnsGroups);
+  ck('btnTestAllDns', async function () {
+    if (S.dnsBusy) return;
+    S.dnsBusy = true; S.dns = {};
+    SH('dnsProgWrap', true); bar($('dnsProgBar'), 0);
+    const l = (S.cfg && S.cfg.dnsProviders) || [];
+    T('dnsProgText', '0/' + l.length); renderDnsGroups();
+    let dn = 0; const q = l.slice();
+    await Promise.all(Array.from({ length: 5 }, async function () {
+      while (q.length) { const p = q.shift(); S.dns[p.id] = await dnsOne(p); dn++; bar($('dnsProgBar'), dn / l.length * 100); T('dnsProgText', dn + '/' + l.length); renderDnsGroups(); }
+    }));
+    S.dnsBusy = false; $('dnsGroups')._s = true; renderDnsGroups();
+    toast('تست DNS کامل شد', 'success');
+  });
+  ck('btnSortDns', function () { const b = $('dnsGroups'); b._s = !b._s; renderDnsGroups(); });
+  ck('btnBestDns', async function () {
+    const l = ((S.cfg && S.cfg.dnsProviders) || []).map(function (p) { return { p: p, r: S.dns[p.id] }; }).filter(function (x) { return x.r && x.r.latency != null; });
+    if (!l.length) { toast('اول تست DNS را اجرا کن.', 'warn'); return; }
+    l.sort(function (a, b) { return dsc(a.r) - dsc(b.r); });
+    const b = l[0].p;
+    await G(function () { return NG.setDns({ mode: 'provider', name: b.name, primary: b.primary, secondary: b.secondary }); }, 'بهترین DNS: ' + b.name);
+    await loadCfg(); renderDnsPage();
+  });
+
+  $$('#routingMode button').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      $$('#routingMode button').forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active'); await saveCfg(await collectRouting(), true); renderRouting();
+    });
+  });
+  $$('[data-preset]').forEach(function (i) { i.addEventListener('change', async function () { await saveCfg(await collectRouting(), true); }); });
+  ['secureDnsEnabled', 'blockQuic', 'secureDnsProvider', 'secureDnsCustom'].forEach(function (id) { on(id, 'change', async function () { await saveCfg(await collectRouting(), true); }); });
+  ck('btnSaveRules', async function () { await saveCfg(await collectRouting()); renderRouting(); });
+  ck('btnReconnectRules', async function () {
+    await saveCfg(await collectRouting(), true);
+    if (S.st && S.st.connected) {
+      const c = S.cfg, s = (c.servers || []).find(function (x) { return x.id === c.activeServerId; }) || c.servers[0];
+      if (s) { await G(function () { return NG.connect(s); }, 'اتصال مجدد با قوانین جدید'); await poll(); }
+    } else toast('ذخیره شد — هنگام اتصال اعمال می‌شود.', 'info');
+  });
+  ck('btnRulesImport', async function () { const r = await G(function () { return NG.rulesImport(); }); if (r) { await loadCfg(); renderRouting(); } });
+  ck('btnRulesExport', function () { G(function () { return NG.rulesExport(); }, 'خروجی گرفته شد'); });
+
+  /* sanctioned sites */
+  ck('btnSanAdd', async function () {
+    const arr = parseBulk(V('sanBulk'));
+    if (!arr.length) { toast('آدرس معتبری وارد نشده', 'warn'); return; }
+    const before = S.san.length;
+    S.san = uniq(S.san.concat(arr));
+    const added = S.san.length - before;
+    const out = $('sanResult');
+    if (out) out.textContent = arr.length + ' مورد بررسی شد · ' + added + ' جدید · ' + (arr.length - added) + ' تکراری';
+    SV('sanBulk', '');
+    await persistSan(added + ' سایت اضافه شد');
+  });
+  ck('btnSanPaste', async function () { try { SV('sanBulk', await navigator.clipboard.readText()); toast('چسبانده شد — «افزودن به لیست» را بزن', 'info'); } catch (e) { toast('دسترسی به کلیپ‌بورد نیست', 'error'); } });
+  ck('btnSanTxt', function () { pickFile('.txt,.list,.conf,.csv,text/plain', function (t) { sanImportText(t, 'TXT'); }); });
+  ck('btnSanJson', function () {
+    pickFile('.json,application/json', function (t) {
+      let d; try { d = JSON.parse(t); } catch (e) { toast('فایل JSON معتبر نیست', 'error'); return; }
+      const arr = fromJson(d);
+      if (!arr.length) { toast('در این JSON آدرس معتبری پیدا نشد', 'warn'); return; }
+      const before = S.san.length;
+      S.san = uniq(S.san.concat(arr));
+      const added = S.san.length - before;
+      const out = $('sanResult');
+      if (out) out.textContent = 'JSON: ' + arr.length + ' مورد خوانده شد · ' + added + ' جدید';
+      persistSan(added + ' سایت اضافه شد');
+    });
+  });
+  ck('btnSanExpTxt', function () {
+    if (!S.san.length) { toast('لیست خالی است', 'warn'); return; }
+    download('netgozar-sanctioned.txt', S.san.map(sanDisplay).join('\n'), 'text/plain');
+  });
+  ck('btnSanExpJson', function () {
+    if (!S.san.length) { toast('لیست خالی است', 'warn'); return; }
+    download('netgozar-sanctioned.json', JSON.stringify({ app: 'NetGozar', exportedAt: new Date().toISOString(), count: S.san.length, sanctionSites: S.san, sites: S.san.map(sanDisplay) }, null, 2), 'application/json');
+  });
+  ck('btnSanFetch', async function () {
+    const d = await pullRemote(true);
+    const arr = d ? fromJson(d.sanctionSites ? d : (d.sanctioned ? d : (d.sites ? d : null))) : [];
+    if (!arr.length) { toast('لیستی از سایت دریافت نشد', 'warn'); return; }
+    const before = S.san.length;
+    S.san = uniq(S.san.concat(arr));
+    await persistSan((S.san.length - before) + ' سایت جدید از سرور دریافت شد');
+  });
+  ck('btnSanClear', async function () {
+    if (!S.san.length) { toast('لیست خالی است', 'warn'); return; }
+    if (!confirm('همه ' + S.san.length + ' سایت تحریمی حذف شوند؟')) return;
+    S.san = []; await persistSan('لیست پاک شد');
+  });
+  on('sanSearch', 'input', dbz(function () { S.sanQ = V('sanSearch').trim(); S.sanCap = 200; renderSanction(); }, 220));
+  ck('btnSanMore', function () { S.sanCap += 300; renderSanction(); });
+
+  /* gaming */
+  on('gameModeToggle', 'change', async function () {
+    if (CH('gameModeToggle')) {
+      await G(function () { return NG.gamingActivate(S.gk); }, 'حالت بازی فعال شد');
+      await loadCfg();
+      const g = ((S.cfg && S.cfg.dnsProviders) || []).find(function (d) { return d.category === 'gaming'; });
+      if (g) await G(function () { return NG.setDns({ mode: 'provider', name: g.name, primary: g.primary, secondary: g.secondary }); });
+      startMon();
+    } else { await G(function () { return NG.gamingDeactivate(); }, 'حالت بازی خاموش شد'); stopMon(); }
+    await loadCfg(); renderGaming();
+    if (S.st && S.st.connected) toast('برای اعمال کامل دوباره وصل شو.', 'warn');
+  });
+  ck('btnReloadGames', renderGaming);
+  ck('btnStartMonitor', function () { startMon(); toast('پایش شروع شد', 'info'); });
+  ck('btnStopMonitor', function () { stopMon(); toast('پایش متوقف شد', 'info'); });
+  ck('btnGamePingTest', async function () {
+    const box = $('gameResult');
+    if (box) box.innerHTML = '<div class="empty-mini">در حال تست…</div>';
+    let r; try { r = await pingSelected(5); } catch (e) { toast(e.message, 'error'); return; }
+    if (!box) return;
+    const co = lcol(lc(r.latency));
+    const vd = r.score == null ? 'ناموفق' : r.score < 45 ? 'عالی برای بازی' : r.score < 90 ? 'قابل قبول' : r.score < 160 ? 'متوسط' : 'ضعیف';
+    box.innerHTML =
+      '<div class="gr-row"><span>سرور</span><b>' + E(r.server) + '</b></div>' +
+      '<div class="gr-row"><span>میانگین پینگ</span><b style="color:' + co + '">' + (r.latency == null ? '—' : r.latency) + ' ms</b></div>' +
+      '<div class="gr-row"><span>Jitter</span><b>' + (r.jitter == null ? '—' : r.jitter) + ' ms</b></div>' +
+      '<div class="gr-row"><span>Lag Score</span><b style="color:' + co + '">' + (r.score == null ? '—' : r.score) + '</b></div>' +
+      '<div class="gr-row"><span>نمونه‌ها</span><b>' + ((r.samples || []).map(function (x) { return x == null ? '×' : x; }).join(' · ') || '—') + '</b></div>' +
+      '<div class="gr-row"><span>نتیجه</span><b style="color:' + co + '">' + vd + '</b></div>';
+  });
+  ck('btnAddGameServer', async function () {
+    const host = V('gsHost').trim(), port = parseInt(V('gsPort')) || 443, name = V('gsName').trim() || host;
+    if (!host) { toast('آدرس سرور لازم است.', 'warn'); return; }
+    const c = S.cfg || await loadCfg();
+    if (BUILTIN_GAMES[S.gk]) {
+      c.gameServers = c.gameServers || {};
+      c.gameServers[S.gk] = (c.gameServers[S.gk] || []).concat([{ name: name, host: host, port: port }]);
+      await saveCfg({ gameServers: c.gameServers }, true);
+    } else {
+      const cg = (c.customGames || []).find(function (x) { return x.id === S.gk; });
+      if (!cg) { toast('بازی یافت نشد', 'error'); return; }
+      cg.servers = (cg.servers || []).concat([{ name: name, host: host, port: port }]);
+      await saveCfg({ customGames: c.customGames }, true);
+    }
+    SV('gsHost', ''); SV('gsName', ''); renderGaming(); toast('سرور اضافه شد', 'success');
+  });
+  ck('btnAddCustomGame', async function () {
+    const name = V('cgName').trim();
+    if (!name) { toast('نام بازی لازم است.', 'warn'); return; }
+    const host = V('cgHost').trim(), port = parseInt(V('cgPort')) || 443;
+    const c = S.cfg || await loadCfg(), id = 'cg-' + Date.now().toString(36);
+    c.customGames = (c.customGames || []).concat([{ id: id, name: name, emoji: V('cgEmoji').trim() || '🎯', servers: host ? [{ name: name + ' سرور', host: host, port: port }] : [] }]);
+    await saveCfg({ customGames: c.customGames }, true);
+    SV('cgName', ''); SV('cgHost', ''); S.gk = id; S.gsel = 0; renderGaming(); toast('بازی اضافه شد', 'success');
+  });
+
+  /* license */
+  ck('btnCopySerial', function () { cp((S.lic && S.lic.serial) || '', 'سریال کپی شد'); });
+  ck('btnLicRefresh', async function () { await refreshLic(true); toast('بروزرسانی شد', 'info'); });
+  ck('btnLicBuy', openBot); ck('btnLicBot', openBot); ck('btnBuyOpenBot', openBot);
+  ck('btnReloadPlans', async function () { await pullRemote(true); renderPurchase(); toast('پلن‌ها بروزرسانی شد', 'success'); });
+  ck('btnCopyCard', function () { cp((($('payCard') || {}).textContent) || '', 'شماره کارت کپی شد'); });
+  ck('btnLicDeactivate', async function () { if (!confirm('از سریال خارج شوید؟ سرورهای تحریم‌شکن حذف می‌شوند.')) return; await G(function () { return NG.licenseDeactivate(); }, 'خارج شدی'); await loadCfg(); await refreshLic(true); renderServers(); });
+  const lns = $('licNewSerial');
+  if (lns) { lns.addEventListener('input', function () { lns.value = fmtSerial(lns.value); }); lns.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnLicChange').click(); }); }
+  ck('btnLicChange', async function () {
+    const raw = V('licNewSerial').trim().toUpperCase();
+    if (!/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(raw)) { toast('فرمت سریال درست نیست.', 'error'); return; }
+    try { await NG.licenseActivate(raw); toast('سریال جدید فعال شد', 'success'); SV('licNewSerial', ''); await loadCfg(); await refreshLic(true); renderServers(); }
+    catch (e) { toast(e.message, 'error'); }
+  });
+
+  ck('btnDoctorRun', runDoctor);
+  ck('btnDoctorFixAll', async function () {
+    const rows = await G(function () { return NG.doctor(); }); if (!rows) return;
+    for (const f of rows.filter(function (r) { return r.fix; })) { try { await NG.doctorFix(f.id); } catch (e) { toast(f.title + ': ' + e.message, 'warn'); } }
+    await loadCfg(); runDoctor(); toast('رفع خودکار انجام شد', 'success');
+  });
+
+  on('logLevel', 'change', renderLogs);
+  on('logSearch', 'input', dbz(renderLogs, 220));
+  ck('btnCopyLogs', function () { cp(S.logs.map(function (l) { return '[' + l.time + '] ' + l.level + ': ' + l.message; }).join('\n'), 'کپی شد'); });
+  ck('btnSaveLogs', function () { G(function () { return NG.saveLogs(); }, 'ذخیره شد'); });
+  ck('btnExportXray', function () { G(function () { return NG.exportXrayConfig(); }, 'کانفیگ ذخیره شد'); });
+  ck('btnClearLogs', function () { S.logs = []; renderLogs(); });
+
+  ck('btnRelaunchAdmin', function () { G(function () { return NG.relaunchAdmin(); }, 'در حال اجرای مجدد با دسترسی مدیر…'); });
+  ck('btnRoRefresh', async function () { const d = await pullRemote(true); renderReadonly(); toast(d && d.remote ? 'از سایت دریافت شد' : 'سرور پاسخ نداد', d && d.remote ? 'success' : 'warn'); });
+  ck('btnSaveSettings', async function () {
+    const c = S.cfg || await loadCfg();
+    await saveCfg({
+      systemProxy: CH('setSystemProxy'), killSwitch: CH('setKillSwitch'),
+      autoConnect: CH('setAutoConnect'), autoSwitch: CH('setAutoSwitch'),
+      watchdog: { enabled: CH('setWatchdog'), intervalSec: parseInt(V('setWatchdogSec')) || 30 },
+      ks: { allowLan: CH('ksAllowLan'), strict: CH('ksStrict'), allowedApps: (c.ks && c.ks.allowedApps) || [] },
+      socksPort: parseInt(V('setSocksPort')) || 10808,
+      httpPort: parseInt(V('setHttpPort')) || 10809,
+      apiPort: parseInt(V('setApiPort')) || 10810,
+      speedConcurrency: Math.max(1, Math.min(5, parseInt(V('setConcurrency')) || 3)),
+      autoStart: CH('setAutoStart'), startMinimized: CH('setStartMin'), notifications: CH('setNotify'),
+      requireLicense: false,
+      usageReportInterval: Math.max(60, parseInt(V('setUsageInterval')) || 120),
+      hotkeys: { window: V('hkWindow').trim(), connect: V('hkConnect').trim() },
+      updateAutoCheck: CH('setUpdAutoCheck'), updateAutoDownload: CH('setUpdAutoDownload'), installOnExit: CH('setUpdInstallOnExit')
+    });
+  });
+  ck('btnKsAddApp', async function () {
+    const c = S.cfg || await loadCfg();
+    const p = await G(function () { return NG.pickExe(); }); if (!p) return;
+    c.ks = c.ks || { allowLan: true, strict: false, allowedApps: [] };
+    c.ks.allowedApps = Array.from(new Set((c.ks.allowedApps || []).concat([p])));
+    await saveCfg({ ks: c.ks }, true); renderKsApps();
+  });
+  ck('btnCorePick', async function () { const r = await G(function () { return NG.corePick(); }); if (r) { await loadCfg(); coreInfo(); } });
+  ck('btnCoreApply', async function () { const p = V('xrayPathView').trim(); if (!p) { toast('مسیر خالی است.', 'warn'); return; } await G(function () { return NG.coreSetPath(p); }, 'اعمال شد'); await loadCfg(); coreInfo(); });
+  ck('btnCoreSearch', async function () { SH('btnCoreSearchCancel', true); await G(function () { return NG.coreSearch(); }); SH('btnCoreSearchCancel', false); await loadCfg(); coreInfo(); });
+  ck('btnCoreSearchCancel', function () { G(function () { return NG.coreSearchCancel(); }, 'لغو شد'); });
+  ck('btnCoreTest', async function () { const v = await G(function () { return NG.coreVersion(); }); toast(v ? 'سالم — ' + v : 'هسته اجرا نشد', v ? 'success' : 'error'); });
+  ck('btnCoreFolder', function () { G(function () { return NG.coreOpenFolder(); }); });
+  ck('btnUpdCheck', function () { G(function () { return NG.checkUpdate(); }); });
+  ck('btnUpdDownload', function () { G(function () { return NG.downloadUpdate(); }); });
+  ck('btnUpdInstall', function () { G(function () { return NG.installUpdate(); }); });
+  ck('btnUpdCancel', function () { G(function () { return NG.cancelUpdate(); }, 'لغو شد'); });
+  ck('btnUpdSkip', function () { G(function () { return NG.skipUpdate(); }, 'رد شد'); });
+  ck('btnUpdFolder', function () { G(function () { return NG.openUpdateFolder(); }); });
+  ck('btnBackupExport', function () { G(function () { return NG.backupExport(); }, 'پشتیبان ذخیره شد'); });
+  ck('btnBackupImport', async function () { const r = await G(function () { return NG.backupImport(); }, 'بازیابی شد'); if (r) { await loadCfg(); renderSettings(); renderServers(); } });
+  ck('btnOpenData', function () { G(function () { return NG.openDataFolder(); }); });
+
+  ck('btnReloadBrand', async function () { const d = await pullRemote(true); renderSupport(); toast(d && d.remote ? 'از سایت دریافت شد' : 'سرور پاسخ نداد', d && d.remote ? 'success' : 'warn'); });
+  ck('supSite', function () { const u = brand().website; if (u) G(function () { return NG.openExternal(u); }); else toast('از سایت دریافت نشده', 'warn'); });
+  ck('supBot', openBot);
+  ck('supTelegram', function () { const u = brand().telegram; if (u) G(function () { return NG.openExternal(u); }); else toast('از سایت دریافت نشده', 'warn'); });
+  ck('supEmail', function () { const u = brand().email; if (u) G(function () { return NG.openExternal('mailto:' + u); }); else toast('از سایت دریافت نشده', 'warn'); });
+  ck('btnDiagBot', async function () {
+    const d = await G(function () { return NG.diagnostics(); }); if (!d) return;
+    const t = diagTxt(d); T('diagBox', t); await cp(t, 'گزارش کپی شد — در ربات پیست کنید'); openBot();
+  });
+  ck('btnDiagCopy', async function () { const d = await G(function () { return NG.diagnostics(); }); if (d) { const t = diagTxt(d); T('diagBox', t); cp(t, 'گزارش کپی شد'); } });
+  ck('btnDiagSave', function () { G(function () { return NG.saveLogs(); }, 'ذخیره شد'); });
+  ck('btnDiagMail', async function () {
+    const d = await G(function () { return NG.diagnostics(); }); if (!d) return;
+    const em = brand().email; if (!em) { toast('ایمیل پشتیبانی از سایت دریافت نشده', 'warn'); return; }
+    G(function () { return NG.openExternal('mailto:' + em + '?subject=' + encodeURIComponent('NetGozar Support') + '&body=' + encodeURIComponent(diagTxt(d).slice(0, 1800))); });
+  });
+
+  ck('btnAboutRefresh', async function () { const d = await pullRemote(true); await renderAbout(); toast(d && d.remote ? 'از سایت دریافت شد' : 'سرور پاسخ نداد', d && d.remote ? 'success' : 'warn'); });
+  ck('btnAboutSite', function () { const u = brand().website; if (u) G(function () { return NG.openExternal(u); }); else toast('آدرس سایت تنظیم نشده', 'warn'); });
+
+  NG.onLog(function (l) { S.logs.push(l); if (S.logs.length > 1000) S.logs.shift(); if (S.page === 'logs') renderLogs(); });
+  NG.onConnectionChange(async function (st) {
+    if (st && typeof st.connected === 'boolean') S.st = st; else await poll();
+    renderConn(); if (S.page === 'servers') renderServers();
+    if (st && st.connected) setTimeout(function () { refreshIp(true); }, 1500);
+    if (st && st.unexpected) { toast('اتصال ناگهانی قطع شد!', 'error'); S.ipTunnel = null; renderConn(); }
+    if (st && st.unhealthy) toast('تونل ناپایدار است', 'warn');
+  });
+  NG.onStats(function (s) { T('statDown', fr(s.downRate)); T('statUp', fr(s.upRate)); T('statSession', fb((s.up || 0) + (s.down || 0))); spark((s.downRate || 0) + (s.upRate || 0)); });
+  NG.onSpeedProgress(function (p) {
+    if (p.type === 'start') { SH('speedAllWrap', true); bar($('speedAllBar'), 0); T('speedAllText', '0/' + p.total); }
+    else if (p.type === 'progress') { bar($('speedAllBar'), p.index / p.total * 100); T('speedAllText', p.index + '/' + p.total + ' · ' + p.name); }
+    else if (p.type === 'result') { S.spd[p.id] = p.result; if (S.page === 'servers') renderServers(); }
+    else if (p.type === 'done') { SH('btnCancelSpeedAll', false); T('speedAllText', p.cancelled ? 'لغو شد' : 'کامل شد'); if (S.page === 'servers') renderServers(); }
+  });
+  NG.onDnsProgress(function (p) { if (p.type === 'result' && p.id) { S.dns[p.id] = { latency: p.latency, method: p.method, jitter: 0, loss: p.latency == null ? 100 : 0 }; if (S.page === 'dns') renderDnsGroups(); } });
+  NG.onCoreSearch(function (p) {
+    if (p.type === 'phase') T('coreStateText', p.text || 'جستجو…');
+    else if (p.type === 'verify') T('coreStateText', 'اعتبارسنجی ' + p.index + '/' + p.total);
+    else if (p.type === 'done') { coreResults(p.results, p.selected); SH('btnCoreSearchCancel', false); }
+    else if (p.type === 'idle') SH('btnCoreSearchCancel', false);
+  });
+  NG.onGamingPing(function (g) { if (S.mon) return; T('livePing', g.latency == null ? '—' : g.latency); T('liveJitter', g.jitter == null ? '—' : g.jitter + ' ms'); T('liveScore', g.score == null ? '—' : g.score); T('liveServer', g.server || '—'); });
+  NG.onUpdateState(renderUpd);
+  NG.onConfigChanged(async function (c) { S.cfg = c || await loadCfg(); S.san = uniq((S.cfg && S.cfg.sanctionSites) || []); if (LOAD[S.page]) LOAD[S.page](); renderConn(); });
+  NG.onLicenseChanged(async function (l) { S.lic = l; renderLic(); renderQuota(); if (S.page === 'subs') renderSubs(); });
+  NG.onLicenseUsage(function (u) { if (S.lic) { S.lic.used = u.used; S.lic.total = u.total; S.lic.remain = u.remain; S.lic.exhausted = u.exhausted; } renderQuota(); if (S.page === 'license') renderLic(); if (u.exhausted) toast('حجم تمام شد', 'error'); });
+  NG.onCloudSync(async function (r) { await loadCfg(); if (S.page === 'subs') renderSubs(); if (S.page === 'servers') renderServers(); if (r && !r.ok && r.note) toast(r.note, 'warn'); });
+  NG.onAppConfig(function (d) { S.remote = d; applyBrand(); if (S.page === 'about') renderAbout(); if (S.page === 'license') renderPurchase(); });
+}
+
+async function init() {
+  bindAll();
+  await loadCfg();
+  await loadAssets();
+  await pullRemote(false);
+  try { S.info = await NG.appInfo(); } catch (e) {}
+  try { S.admin = await NG.isAdmin(); } catch (e) { S.admin = true; }
+  if (S.info) T('brandVersion', 'v' + S.info.version);
+  applyBrand(); renderAdmin();
+  await refreshLic(true);
+  await poll();
+  go('home');
+  refreshIp(false);
+  setInterval(function () { refreshIp(false); }, 60000);
+  NG.getLogs().then(function (l) { S.logs = l || []; }).catch(function () {});
+  NG.ensureCore().catch(function () {});
+  setInterval(function () { if (!(S.st && S.st.connected)) poll(); }, 20000);
+  setInterval(function () { refreshLic(false); }, 120000);
+  setInterval(function () { pullRemote(false); }, 600000);
+  if (S.admin === false) setTimeout(function () { toast('برنامه بدون دسترسی مدیر اجرا شده — به تنظیمات بروید.', 'warn'); }, 2500);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

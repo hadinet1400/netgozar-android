@@ -1,0 +1,54 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+release/
+out/
+*.exe
+*.msi
+*.zip
+*.7z
+*.dmg
+*.pkg
+*.AppImage
+*.deb
+*.rpm
+*.blockmap
+*.yml.bak
+
+# logs / reports
+*.log
+build-log.txt
+reports/
+diagnose.txt
+
+# runtime user data
+usage.json
+license.json
+netgozar.json
+notices.json
+app.lock
+*.download
+*.tmp
+*.bak
+*.bak2
+*.bak3
+*.bak4
+*.rejected
+
+# secrets / local config
+api/config.php
+api/cache/
+api/uploads/
+api/core/files/
+.env
+.env.*
+!.env.example
+ادرس سایت.txt
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

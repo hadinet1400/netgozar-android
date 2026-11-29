@@ -1,0 +1,188 @@
+// core/license.js — فعال‌سازی سریال + وضعیت اشتراک + گزارش مصرف
+const os = require('os');
+const crypto = require('crypto');
+const { net: enet, app } = require('electron');
+const logger = require('./logger');
+const store = require('./store');
+
+const API_BASE = 'https://netgozar.top/api';
+const SERIAL_RE = /^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const GB = 1073741824;
+
+let machineIdCache = null;
+let reportTimer = null;
+let lastSent = { up: 0, down: 0 };
+let cachedStatus = null;
+let statusAt = 0;
+let onExhaustedCb = null;
+
+/* ---------------- Machine ID ---------------- */
+function getMachineId() {
+  if (machineIdCache) return machineIdCache;
+  const c = store.load();
+  if (c.license?.machineId) { machineIdCache = c.license.machineId; return machineIdCache; }
+  let raw;
+  try {
+    const ni = os.networkInterfaces();
+    let mac = '';
+    for (const k of Object.keys(ni)) {
+      const f = (ni[k] || []).find(x => !x.internal && x.mac && x.mac !== '00:00:00:00:00:00');
+      if (f) { mac = f.mac; break; }
+    }
+    raw = [os.hostname(), os.userInfo().username, os.arch(), os.cpus()[0]?.model || '', mac].join('|');
+  } catch { raw = os.hostname() + '|' + Date.now(); }
+  machineIdCache = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32);
+  try { const cc = store.load(); cc.license = { ...(cc.license || {}), machineId: machineIdCache }; store.save(cc); } catch {}
+  return machineIdCache;
+}
+
+/* ---------------- HTTP ---------------- */
+async function req(path, opts = {}, timeout = 15000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), timeout);
+  try {
+    const r = await enet.fetch(API_BASE + path, {
+      ...opts, signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'NetGozar/' + app.getVersion(), ...(opts.headers || {}) }
+    });
+    const text = await r.text();
+    let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
+    return { ok: r.ok, status: r.status, data };
+  } finally { clearTimeout(t); }
+}
+
+/* ---------------- Serial ---------------- */
+function currentSerial() { return String(store.load().license?.serial || '').trim().toUpperCase(); }
+function hasSerial() { return SERIAL_RE.test(currentSerial()); }
+
+async function activate(serialRaw) {
+  const serial = String(serialRaw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!SERIAL_RE.test(serial)) throw new Error('فرمت سریال نامعتبر است. نمونه: NG-A1B2-C3D4-E5F6');
+  const mid = getMachineId();
+  const r = await req('/routes/serial.php?action=activate', { method: 'POST', body: JSON.stringify({ serial, machine_id: mid }) });
+  if (!r.ok || r.data?.error) throw new Error(r.data?.error || 'فعال‌سازی ناموفق بود.');
+  const c = store.load();
+  c.license = {
+    ...(c.license || {}), serial, machineId: mid, activated: true,
+    activatedAt: Date.now(), type: r.data.type || 'free', expiresAt: r.data.expires_at || null
+  };
+  store.save(c);
+  cachedStatus = null;
+  logger.log('success', 'سریال فعال شد: ' + serial);
+  logger.send('license:changed', await getStatus(true));
+  return { success: true, serial, type: c.license.type, expiresAt: c.license.expiresAt };
+}
+
+async function deactivate() {
+  const c = store.load();
+  c.license = { ...(c.license || {}), serial: '', activated: false, type: null, expiresAt: null };
+  store.save(c);
+  cachedStatus = null;
+  stopReporter();
+  logger.log('warn', 'سریال از این دستگاه حذف شد.');
+  logger.send('license:changed', { active: false, reason: 'سریال وارد نشده' });
+  return true;
+}
+
+/* ---------------- Status ---------------- */
+async function getStatus(force = false) {
+  const serial = currentSerial();
+  if (!SERIAL_RE.test(serial)) return { active: false, reason: 'سریال وارد نشده', needsActivation: true };
+  if (!force && cachedStatus && Date.now() - statusAt < 30000) return cachedStatus;
+  try {
+    const mid = getMachineId();
+    const r = await req(`/routes/serial.php?action=status&key=${encodeURIComponent(serial)}&machine_id=${mid}`);
+    if (r.ok && r.data?.valid) {
+      const used = Number(r.data.traffic_used || 0), total = Number(r.data.traffic_total || 0);
+      cachedStatus = {
+        active: true, serial, type: r.data.type || 'free',
+        expiresAt: r.data.expires_at || null,
+        daysLeft: r.data.expires_at ? Math.max(0, Math.ceil((new Date(String(r.data.expires_at).replace(' ', 'T')).getTime() - Date.now()) / 86400000)) : null,
+        used, total, remain: Math.max(0, total - used),
+        percent: total > 0 ? Math.min(100, Math.round(used / total * 100)) : 0,
+        exhausted: total > 0 && used >= total
+      };
+    } else {
+      cachedStatus = { active: false, serial, reason: r.data?.error || 'سریال نامعتبر است', needsActivation: true };
+    }
+  } catch (e) {
+    // آفلاین: اگر قبلاً فعال بوده، مهلت ۷ روزه بده
+    const c = store.load();
+    const last = c.license?.lastOkAt || 0;
+    if (c.license?.activated && last && Date.now() - last < 7 * 86400000) {
+      cachedStatus = { active: true, serial, offline: true, reason: 'حالت آفلاین (اتصال به سرور نیست)', used: 0, total: 0, remain: 0, percent: 0 };
+    } else {
+      cachedStatus = { active: false, serial, reason: 'ارتباط با سرور برقرار نشد', needsActivation: false, networkError: true };
+    }
+  }
+  if (cachedStatus.active && !cachedStatus.offline) {
+    try { const c = store.load(); c.license = { ...(c.license || {}), lastOkAt: Date.now() }; store.save(c); } catch {}
+  }
+  statusAt = Date.now();
+  return cachedStatus;
+}
+
+/* ---------------- Cloud subscription ---------------- */
+function subUrl() {
+  const s = currentSerial();
+  return s ? `${API_BASE}/routes/subscription.php?serial=${encodeURIComponent(s)}&machine_id=${getMachineId()}` : null;
+}
+async function fetchCloudSubscription() {
+  const url = subUrl();
+  if (!url) throw new Error('اول سریال را فعال کن.');
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 25000);
+  try {
+    const r = await enet.fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'v2rayN/6.0 NetGozar' } });
+    const ui = r.headers.get('subscription-userinfo') || '';
+    const info = {};
+    ui.split(';').forEach(p => { const [k, v] = p.split('='); if (k && v) info[k.trim()] = Number(v.trim()) || 0; });
+    const text = (await r.text()).trim();
+    const links = [...new Set(text.split(/\r?\n/).map(x => x.trim()).filter(x => /^(vmess|vless|trojan|ss):\/\//i.test(x)))];
+    const blocked = links.length === 0;
+    const note = blocked ? (text.split('\n').find(l => l.startsWith('#') && !l.includes('NetGozar')) || '# حجم تمام شده یا سروری موجود نیست').replace(/^#\s*/, '') : null;
+    return { links, info, blocked, note };
+  } finally { clearTimeout(t); }
+}
+
+/* ---------------- Usage reporter ---------------- */
+function onExhausted(cb) { onExhaustedCb = cb; }
+
+function startReporter(getStats) {
+  stopReporter();
+  const c = store.load();
+  const interval = Math.max(60, Number(c.usageReportInterval || 120)) * 1000;
+  lastSent = { up: 0, down: 0 };
+  reportTimer = setInterval(async () => {
+    try {
+      const serial = currentSerial();
+      if (!SERIAL_RE.test(serial)) return;
+      const s = getStats() || { up: 0, down: 0 };
+      const dUp = Math.max(0, Math.floor(s.up - lastSent.up));
+      const dDown = Math.max(0, Math.floor(s.down - lastSent.down));
+      if (dUp + dDown < 1048576) return; // کمتر از ۱ مگابایت → نفرست
+      const r = await req('/routes/usage.php', { method: 'POST', body: JSON.stringify({ serial, machine_id: getMachineId(), upload: dUp, download: dDown }) }, 12000);
+      if (!r.ok) return;
+      lastSent = { up: s.up, down: s.down };
+      const j = r.data || {};
+      cachedStatus = null;
+      logger.send('license:usage', {
+        used: Number(j.used || 0), total: Number(j.total || 0),
+        remain: Number(j.remain || 0), exhausted: !!j.exhausted,
+        percent: Number(j.total) > 0 ? Math.min(100, Math.round(Number(j.used) / Number(j.total) * 100)) : 0
+      });
+      if (j.exhausted) {
+        logger.log('error', 'حجم شما تمام شد — اتصال قطع می‌شود.');
+        logger.notify('NetGozar', 'حجم تمام شد — برای خرید به ربات بله مراجعه کنید.');
+        if (onExhaustedCb) { try { await onExhaustedCb(); } catch {} }
+      }
+    } catch {}
+  }, interval);
+}
+function stopReporter() { if (reportTimer) { clearInterval(reportTimer); reportTimer = null; } lastSent = { up: 0, down: 0 }; }
+function resetReporterBaseline() { lastSent = { up: 0, down: 0 }; }
+
+module.exports = {
+  API_BASE, GB, getMachineId, currentSerial, hasSerial,
+  activate, deactivate, getStatus, subUrl, fetchCloudSubscription,
+  startReporter, stopReporter, resetReporterBaseline, onExhausted
+};
