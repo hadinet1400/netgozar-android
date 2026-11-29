@@ -49,7 +49,12 @@ try {
 // Parse path
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $basePath = '/netgozar-api';
-$path = preg_replace('#^' . preg_quote($basePath, '#') . '/?#i', '', $uri);
+// مسیر نصب را از محل خود index.php هم حساب کن تا روی دامنهٔ ریشه یا زیرپوشه کار کند
+$autoBase = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+$path = $uri;
+foreach (array_unique(array_filter([$autoBase, $basePath], function ($b) { return $b !== '' && $b !== '.'; })) as $b) {
+    if (stripos($path, $b) === 0) { $path = substr($path, strlen($b)); break; }
+}
 $path = trim(explode('?', $path)[0], '/');
 
 // پاک کردن بافر
@@ -77,6 +82,9 @@ try {
     }
     elseif ($path === 'routes/bale-bot.php' || str_starts_with($path, 'routes/bale-bot')) {
         require __DIR__ . '/routes/bale-bot.php';
+    }
+    elseif (preg_match('#^(routes/)?(core|devices|app-config|brand)\.php$#', $path, $m)) {
+        require __DIR__ . '/routes/' . $m[2] . '.php';
     }
     elseif (str_starts_with($path, 'panel')) {
         $panelFile = $path === 'panel' || $path === 'panel/'
