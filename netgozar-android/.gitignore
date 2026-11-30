@@ -1,0 +1,21 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+
+# امضا — هرگز منتشر نشود
+keystore.properties
+*.jks
+*.keystore
+
+# هستهٔ بومی داخل مخزن نگه داشته نمی‌شود
+app/libs/*.aar
+
+# سیستم
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- تم پایه: خود Compose ظاهر را می‌سازد؛ این تم فقط پنجره و نوار وضعیت را هم‌رنگ می‌کند -->
+    <style name="Theme.NetGozar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ng_bg</item>
+        <item name="android:statusBarColor">@color/ng_bg</item>
+        <item name="android:navigationBarColor">@color/ng_bg</item>
+        <item name="android:colorAccent">@color/ng_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

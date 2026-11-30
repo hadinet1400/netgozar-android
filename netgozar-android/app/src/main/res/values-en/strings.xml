@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetGozar</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_servers">Servers</string>
+    <string name="nav_account">My plan</string>
+    <string name="nav_notices">Notices</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="connected">Protected</string>
+    <string name="disconnected">Disconnected</string>
+    <string name="unstable">Connected (unstable)</string>
+    <string name="tap_to_connect">Tap to connect</string>
+
+    <string name="download">Download</string>
+    <string name="upload">Upload</string>
+    <string name="session">This session</string>
+    <string name="ping">Ping</string>
+
+    <string name="serial">Serial</string>
+    <string name="serial_hint">NG-XXXX-XXXX-XXXX</string>
+    <string name="activate">Activate</string>
+    <string name="active">Active</string>
+    <string name="guest">Guest</string>
+    <string name="offline">Offline</string>
+    <string name="needs_activation">Activation required</string>
+    <string name="usage">Usage</string>
+    <string name="remaining">Remaining</string>
+    <string name="expires">Expires</string>
+    <string name="days_left">Days left</string>
+    <string name="device_id">Device ID</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="check_site">Check connection</string>
+
+    <string name="servers">Servers</string>
+    <string name="add_server">Add server</string>
+    <string name="paste_link">Paste link</string>
+    <string name="no_servers">No servers yet. Add a link or get a serial from the bot.</string>
+    <string name="connect_to">Connect to</string>
+    <string name="test_all">Test all</string>
+    <string name="fastest">Fastest</string>
+    <string name="delete">Delete</string>
+    <string name="favorite">Favorite</string>
+    <string name="group">Group</string>
+
+    <string name="notices">Official notices</string>
+    <string name="no_notices">No notices have been published yet.</string>
+    <string name="refresh">Refresh</string>
+
+    <string name="settings">Settings</string>
+    <string name="language">Language</string>
+    <string name="persian">Persian</string>
+    <string name="english">English</string>
+    <string name="auto_connect">Connect on launch</string>
+    <string name="kill_switch">Block internet if the tunnel drops</string>
+    <string name="notifications">Notifications</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="core_missing">The connection core is not installed. Put libxray.aar in app/libs and rebuild.</string>
+    <string name="help_bot">Bale bot</string>
+    <string name="support">Support</string>
+    <string name="buy">Buy / renew</string>
+
+    <string name="vpn_channel">Connection status</string>
+    <string name="vpn_running">NetGozar is connected</string>
+    <string name="vpn_preparing">Preparing the tunnel…</string>
+</resources>

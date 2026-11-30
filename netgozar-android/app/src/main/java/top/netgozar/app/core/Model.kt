@@ -1,0 +1,160 @@
+package top.netgozar.app.core
+
+import org.json.JSONObject
+
+/** یک سرور/کانفیگ که از لینک اشتراک یا لینک دستی ساخته می‌شود */
+data class Server(
+    var id: String = "",
+    var name: String = "",
+    var type: String = "vless",
+    var address: String = "",
+    var port: Int = 443,
+    var uuid: String = "",
+    var password: String = "",
+    var method: String = "",
+    var alterId: Int = 0,
+    var network: String = "tcp",
+    var security: String = "none",
+    var sni: String = "",
+    var host: String = "",
+    var path: String = "",
+    var fp: String = "chrome",
+    var alpn: String = "",
+    var headerType: String = "",
+    var mode: String = "",
+    var flow: String = "",
+    var encryption: String = "none",
+    var pbk: String = "",
+    var sid: String = "",
+    var spx: String = "",
+    var allowInsecure: Boolean = false,
+    var favorite: Boolean = false,
+    var group: String = "",
+    var raw: String = ""
+) {
+    fun key(): String = if (raw.isNotEmpty()) raw else "$type/$address/$port/$uuid$password"
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("name", name); put("type", type)
+        put("address", address); put("port", port)
+        put("uuid", uuid); put("password", password); put("method", method)
+        put("alterId", alterId); put("network", network); put("security", security)
+        put("sni", sni); put("host", host); put("path", path); put("fp", fp)
+        put("alpn", alpn); put("headerType", headerType); put("mode", mode)
+        put("flow", flow); put("encryption", encryption)
+        put("pbk", pbk); put("sid", sid); put("spx", spx)
+        put("allowInsecure", allowInsecure); put("favorite", favorite)
+        put("group", group); put("raw", raw)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): Server = Server(
+            id = o.optString("id", ""),
+            name = o.optString("name", ""),
+            type = o.optString("type", "vless"),
+            address = o.optString("address", ""),
+            port = o.optInt("port", 443),
+            uuid = o.optString("uuid", ""),
+            password = o.optString("password", ""),
+            method = o.optString("method", ""),
+            alterId = o.optInt("alterId", 0),
+            network = o.optString("network", "tcp"),
+            security = o.optString("security", "none"),
+            sni = o.optString("sni", ""),
+            host = o.optString("host", ""),
+            path = o.optString("path", ""),
+            fp = o.optString("fp", "chrome"),
+            alpn = o.optString("alpn", ""),
+            headerType = o.optString("headerType", ""),
+            mode = o.optString("mode", ""),
+            flow = o.optString("flow", ""),
+            encryption = o.optString("encryption", "none"),
+            pbk = o.optString("pbk", ""),
+            sid = o.optString("sid", ""),
+            spx = o.optString("spx", ""),
+            allowInsecure = o.optBoolean("allowInsecure", false),
+            favorite = o.optBoolean("favorite", false),
+            group = o.optString("group", ""),
+            raw = o.optString("raw", "")
+        )
+    }
+}
+
+/** اعلان رسمی سایت؛ متن دوزبانه با فیلدهای fa/en */
+data class Notice(
+    val id: Int,
+    val kind: String,
+    val severity: String,
+    val titleFa: String,
+    val titleEn: String,
+    val bodyFa: String,
+    val bodyEn: String,
+    val mediaUrl: String,
+    val mediaKind: String,
+    val audience: String,
+    val pinned: Boolean,
+    val startsAt: Long,
+    val expiresAt: Long,
+    val createdAt: Long
+) {
+    fun title(en: Boolean): String {
+        val v = if (en) titleEn.ifBlank { titleFa } else titleFa.ifBlank { titleEn }
+        return v.ifBlank { "NetGozar" }
+    }
+
+    fun body(en: Boolean): String = if (en) bodyEn.ifBlank { bodyFa } else bodyFa.ifBlank { bodyEn }
+
+    fun visible(nowMs: Long, licensed: Boolean): Boolean {
+        val now = nowMs / 1000L
+        if (startsAt > 0 && startsAt > now) return false
+        if (expiresAt > 0 && expiresAt <= now) return false
+        return when (audience) {
+            "all" -> true
+            "licensed" -> licensed
+            "trial" -> !licensed
+            else -> true
+        }
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): Notice? {
+            val id = o.optInt("id", 0)
+            if (id <= 0) return null
+            val t = o.optJSONObject("title")
+            val b = o.optJSONObject("body")
+            val m = o.optJSONObject("media")
+            return Notice(
+                id = id,
+                kind = o.optString("kind", "text"),
+                severity = o.optString("severity", "info"),
+                titleFa = t?.optString("fa", "") ?: "",
+                titleEn = t?.optString("en", "") ?: "",
+                bodyFa = b?.optString("fa", "") ?: "",
+                bodyEn = b?.optString("en", "") ?: "",
+                mediaUrl = m?.optString("url", "") ?: "",
+                mediaKind = m?.optString("kind", "image") ?: "image",
+                audience = o.optString("audience", "all"),
+                pinned = o.optBoolean("pinned", false),
+                startsAt = o.optLong("startsAt", 0L),
+                expiresAt = o.optLong("expiresAt", 0L),
+                createdAt = o.optLong("createdAt", 0L)
+            )
+        }
+    }
+}
+
+/** وضعیت اشتراک برگشتی از سایت */
+data class PlanState(
+    val active: Boolean = false,
+    val serial: String = "",
+    val type: String = "free",
+    val expiresAt: String = "",
+    val daysLeft: Int = -1,
+    val used: Long = 0,
+    val total: Long = 0,
+    val remain: Long = 0,
+    val percent: Int = 0,
+    val exhausted: Boolean = false,
+    val offline: Boolean = false,
+    val reason: String = ""
+)

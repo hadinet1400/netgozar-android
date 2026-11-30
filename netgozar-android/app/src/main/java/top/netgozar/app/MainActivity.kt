@@ -1,0 +1,86 @@
+package top.netgozar.app
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Lang
+import top.netgozar.app.core.Prefs
+import top.netgozar.app.ui.NgTheme
+import top.netgozar.app.ui.NetGozarApp
+import top.netgozar.app.vpn.TunnelService
+import top.netgozar.app.vpn.VpnState
+
+class MainActivity : ComponentActivity() {
+
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) startVpnNow()
+    }
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AppState.attach(this)
+        askNotificationPermission()
+
+        setContent {
+            NgTheme {
+                NetGozarApp(onToggleVpn = { toggleVpn() })
+            }
+        }
+
+        if (Prefs.autoConnect) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!VpnState.flow.value.running && AppState.selected() != null) toggleVpn()
+            }, 900)
+        }
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun toggleVpn() {
+        val st = VpnState.flow.value
+        if (st.running || st.connecting) {
+            TunnelService.stop(this)
+            return
+        }
+        if (AppState.selected() == null) {
+            AppState.toast(if (Lang.isEn()) "Add a server first" else "اول یک سرور اضافه کن")
+            return
+        }
+        val prep = try { VpnService.prepare(this) } catch (e: Exception) { null }
+        if (prep == null) startVpnNow() else vpnPermission.launch(prep)
+    }
+
+    private fun startVpnNow() {
+        val s = AppState.selected() ?: return
+        AppState.select(s.id)
+        TunnelService.start(this, s.id)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppState.refreshPlan(quiet = true)
+    }
+}

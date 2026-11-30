@@ -1,0 +1,236 @@
+package top.netgozar.app.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+class ApiError(message: String) : Exception(message)
+
+/** کلاینت API سایت (netgozar.top). همهٔ مسیرها زیر /routes/ هستند. */
+object Api {
+    const val DEFAULT_SITE = "https://netgozar.top"
+    const val DEFAULT_API = "$DEFAULT_SITE/netgozar-api"
+
+    fun normalizeBase(raw: String?): String {
+        val b = raw?.trim().orEmpty()
+        if (!b.startsWith("http://") && !b.startsWith("https://")) return DEFAULT_API
+        val trimmed = b.trimEnd('/')
+        return try {
+            val u = java.net.URL(trimmed)
+            val p = u.path.trimEnd('/')
+            if (p.isEmpty() || p == "/api" || p == "/index.php") "$DEFAULT_SITE/netgozar-api" else trimmed
+        } catch (_: Exception) { DEFAULT_API }
+    }
+
+    fun base(): String = normalizeBase(Prefs.apiBase)
+
+    fun route(path: String): String {
+        val clean = path.trimStart('/')
+        return base() + "/routes/" + clean
+    }
+
+    private fun candidates(path: String): List<String> {
+        val out = mutableListOf<String>()
+        val clean = path.trimStart('/')
+        out.add(base() + "/routes/" + clean)
+        val site = normalizeBase(Prefs.siteUrl)
+        if (site != base()) out.add(site + "/routes/" + clean)
+        return out
+    }
+
+    private fun jsonOf(res: Net.Res): JSONObject? = try {
+        if (res.body.trim().isEmpty()) null else JSONObject(res.body)
+    } catch (_: Exception) { null }
+
+    private fun errorOf(res: Net.Res, obj: JSONObject?, fallback: String): String {
+        obj?.let {
+            val e = it.optString("error", "")
+            if (e.isNotBlank()) return e
+        }
+        if (res.error.isNotEmpty()) return res.error
+        return if (res.status >= 400) "$fallback (${res.status})" else fallback
+    }
+
+    /** یک GET/POST با تلاش روی آدرس اصلی و سپس آدرس سایت */
+    fun callRoute(
+        path: String,
+        method: String = "GET",
+        body: String? = null,
+        timeoutMs: Int = 20000,
+        userAgent: String = "NetGozar/1.6.5 (Android)"
+    ): Pair<Net.Res, JSONObject?> {
+        var last: Net.Res = Net.Res(0, "", emptyMap(), "ارتباط با سرور برقرار نشد")
+        var lastObj: JSONObject? = null
+        for (url in candidates(path)) {
+            val r = Net.call(url, method, body, timeoutMs, userAgent)
+            if (r.error.isNotEmpty() && last.error.isEmpty()) last = r
+            if (r.error.isNotEmpty()) continue
+            val obj = jsonOf(r)
+            if (obj != null && obj.optBoolean("ok", true) == false) {
+                last = r; lastObj = obj
+                continue
+            }
+            if (r.status in 200..299) return r to obj
+            last = r; lastObj = obj
+        }
+        return last to lastObj
+    }
+
+    /* ---------------- سریال ---------------- */
+
+    fun activate(serial: String, machineId: String): JSONObject {
+        val payload = JSONObject().put("serial", serial).put("machine_id", machineId).toString()
+        val (res, obj) = callRoute("serial.php?action=activate", "POST", payload)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null || res.status >= 400) throw ApiError(errorOf(res, obj, "فعال‌سازی ناموفق بود"))
+        val accepted = if (obj.has("ok")) obj.optBoolean("ok", false) else obj.optBoolean("success", false)
+        if (!accepted) throw ApiError(errorOf(res, obj, "فعال‌سازی ناموفق بود"))
+        return obj
+    }
+
+    fun status(serial: String, machineId: String): PlanState {
+        val path = "serial.php?action=status&key=" + enc(serial) + "&machine_id=" + enc(machineId)
+        val (res, obj) = callRoute(path)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null) throw ApiError(errorOf(res, null, "وضعیت اشتراک دریافت نشد"))
+        val valid = obj.optBoolean("valid", false)
+        if (!valid) {
+            return PlanState(active = false, serial = serial, reason = obj.optString("error", "سریال نامعتبر است"))
+        }
+        val used = obj.optLong("traffic_used", 0L)
+        val total = obj.optLong("traffic_total", 0L)
+        val exp = obj.optString("expires_at", "")
+        return PlanState(
+            active = true, serial = serial,
+            type = obj.optString("type", "free"),
+            expiresAt = exp,
+            daysLeft = daysLeft(exp),
+            used = used, total = total,
+            remain = (total - used).coerceAtLeast(0L),
+            percent = if (total > 0) ((used * 100) / total).coerceIn(0L, 100L).toInt() else 0,
+            exhausted = total > 0 && used >= total
+        )
+    }
+
+    fun daysLeft(exp: String): Int {
+        if (exp.isBlank()) return -1
+        return try {
+            val norm = exp.replace(' ', 'T')
+            val sdf = java.text.SimpleDateFormat(
+                if (norm.length >= 19) "yyyy-MM-dd'T'HH:mm:ss" else "yyyy-MM-dd'T'HH:mm",
+                java.util.Locale.US
+            )
+            val d = sdf.parse(norm.substring(0, minOf(norm.length, 19))) ?: return -1
+            val diff = d.time - System.currentTimeMillis()
+            (diff / 86_400_000L).toInt().coerceAtLeast(0)
+        } catch (_: Exception) { -1 }
+    }
+
+    /* ---------------- اشتراک ---------------- */
+
+    data class SubResult(
+        val links: List<String>,
+        val info: Map<String, Long>,
+        val blocked: Boolean,
+        val note: String
+    )
+
+    fun subscription(serial: String, machineId: String): SubResult {
+        val path = "subscription.php?serial=" + enc(serial) + "&machine_id=" + enc(machineId)
+        var res: Net.Res = Net.Res(0, "", emptyMap(), "ارتباط برقرار نشد")
+        for (url in candidates(path)) {
+            val r = Net.call(url, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android")
+            if (r.error.isNotEmpty()) { res = r; continue }
+            res = r
+            if (r.status in 200..299) break
+        }
+        if (res.error.isNotEmpty()) throw ApiError(res.error)
+        if (res.status >= 400) {
+            val msg = try { JSONObject(res.body).optString("error", "") } catch (_: Exception) { "" }
+            throw ApiError(msg.ifBlank { "سرور لینک اشتراک را نپذیرفت (${res.status})" })
+        }
+        val info = HashMap<String, Long>()
+        val ui = res.headers["subscription-userinfo"].orEmpty()
+        ui.split(';').forEach { part ->
+            val i = part.indexOf('=')
+            if (i > 0) {
+                val k = part.substring(0, i).trim()
+                val v = part.substring(i + 1).trim().toLongOrNull()
+                if (v != null) info[k] = v
+            }
+        }
+        val links = Links.extract(res.body).distinct()
+        val blocked = links.isEmpty()
+        val note = if (blocked) {
+            res.body.lineSequence().map { it.trim() }
+                .firstOrNull { it.startsWith("#") && !it.contains("NetGozar") && !it.contains("netgozar") }
+                ?.removePrefix("#")?.trim()
+                ?: "حجم تمام شده یا سروری موجود نیست"
+        } else ""
+        return SubResult(links, info, blocked, note)
+    }
+
+    /* ---------------- مصرف ---------------- */
+
+    fun reportUsage(serial: String, machineId: String, up: Long, down: Long): JSONObject? {
+        val body = JSONObject()
+            .put("serial", serial)
+            .put("machine_id", machineId)
+            .put("upload", up)
+            .put("download", down)
+            .toString()
+        val (res, obj) = callRoute("usage.php", "POST", body, 12000)
+        if (res.error.isNotEmpty() || res.status >= 400) return null
+        return obj
+    }
+
+    /* ---------------- اعلان‌ها ---------------- */
+
+    private fun deepNotices(o: JSONObject, depth: Int = 0): JSONArray? {
+        if (depth > 3) return null
+        o.optJSONArray("notices")?.let { return it }
+        val keys = o.keys()
+        while (keys.hasNext()) {
+            val v = o.opt(keys.next())
+            if (v is JSONObject) {
+                v.optJSONArray("notices")?.let { return it }
+                deepNotices(v, depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    fun notices(): JSONArray? {
+        val urls = listOf("notices.php?action=list", "app-config.php", "site.php?action=catalog")
+        for (p in urls) {
+            val sep = if (p.contains('?')) "&" else "?"
+            val (res, obj) = callRoute("$p${sep}_ts=" + System.currentTimeMillis(), "GET", null, 15000)
+            if (res.error.isNotEmpty() || obj == null) continue
+            if (obj.optBoolean("ok", true) == false) continue
+            obj.optJSONArray("notices")?.let { return it }
+            obj.optJSONObject("landing")?.optJSONArray("notices")?.let { return it }
+            obj.optJSONObject("about")?.optJSONArray("notices")?.let { return it }
+            deepNotices(obj)?.let { return it }
+        }
+        return null
+    }
+
+    /* ---------------- اطلاعات سایت ---------------- */
+
+    data class SiteInfo(val botLink: String = "", val supportLink: String = "", val site: String = DEFAULT_SITE, val brand: String = "NetGozar")
+
+    fun siteInfo(): SiteInfo {
+        val (res, obj) = callRoute("app-config.php", "GET", null, 12000)
+        if (res.error.isNotEmpty() || obj == null) return SiteInfo()
+        val brand = obj.optJSONObject("brand")
+        val chat = obj.optString("supportChatLink", "")
+        val bot = brand?.optString("botLink", "").orEmpty()
+        return SiteInfo(
+            botLink = bot.ifBlank { "https://ble.ir/" },
+            supportLink = chat,
+            site = brand?.optString("website", DEFAULT_SITE).orEmpty().ifBlank { DEFAULT_SITE },
+            brand = brand?.optString("name", "NetGozar").orEmpty().ifBlank { "NetGozar" }
+        )
+    }
+
+    private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
+}
