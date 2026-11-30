@@ -129,6 +129,11 @@ function load() {
     c.license = { ...base.license, ...(saved.license || {}) };
     c.gameMode = { ...base.gameMode, ...(saved.gameMode || {}) };
     c.dns = { ...base.dns, ...(saved.dns || {}) };
+    // آدرس API قدیمی (`/api`) را خودکار به مسیر درست برگردان
+    try {
+      const nb = require('./settings').normalizeBase(c.apiBase || c.api || '');
+      if (nb && nb !== c.apiBase) { c.apiBase = nb; try { save(c); } catch (e) {} }
+    } catch (e) {}
     if (!Array.isArray(c.servers)) c.servers = [];
     if (!Array.isArray(c.subscriptions)) c.subscriptions = [];
     if (typeof c.usage !== 'object' || !c.usage) c.usage = {};

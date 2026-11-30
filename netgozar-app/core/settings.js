@@ -15,12 +15,28 @@ function cfg() {
   try { return (store && store.load ? store.load() : {}) || {}; } catch (e) { return {}; }
 }
 
-/** آدرس پایهٔ API — از تنظیمات کاربر یا پیش‌فرض */
+/**
+ * آدرس پایهٔ API — از تنظیمات کاربر یا پیش‌فرض.
+ * آدرس‌های قدیمی (`/api`) روی هاست حذف شده‌اند؛ خودکار به مسیر درست منتقل می‌شوند
+ * تا برنامه به نسخهٔ مرده وصل نشود.
+ */
+function normalizeBase(raw) {
+  let b = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(b)) return DEFAULT_API;
+  b = b.replace(/\/+$/, '');
+  try {
+    const u = new URL(b);
+    const p = u.pathname.replace(/\/+$/, '');
+    if (p === '/api' || p === '') {
+      u.pathname = '/netgozar-api';
+      return u.toString().replace(/\/+$/, '');
+    }
+  } catch (e) { return DEFAULT_API; }
+  return b;
+}
 function apiBase() {
   const c = cfg();
-  let b = String(c.apiBase || c.api || DEFAULT_API).trim();
-  if (!/^https?:\/\//i.test(b)) b = DEFAULT_API;
-  return b.replace(/\/+$/, '');
+  return normalizeBase(c.apiBase || c.api || DEFAULT_API);
 }
 
 function siteBase() {
@@ -54,4 +70,4 @@ function supportChat() {
   return '';
 }
 
-module.exports = { DEFAULT_SITE, DEFAULT_API, apiBase, siteBase, api, isOwnHost, supportChat };
+module.exports = { DEFAULT_SITE, DEFAULT_API, apiBase, normalizeBase, siteBase, api, isOwnHost, supportChat };

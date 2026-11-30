@@ -39,14 +39,16 @@ Module._resolveFilename = function (req, parent, ...rest) {
   return orig.call(this, req, parent, ...rest);
 };
 
-const BODY = JSON.stringify({ valid: true, type: 'free', expires_at: null, traffic_used: 1024, traffic_total: 1073741824 });
+const BODY = mode === 'mismatch'
+  ? JSON.stringify({ valid: false, error: 'این سریال روی دستگاه دیگری فعال است.', code: 'DEVICE_MISMATCH' })
+  : JSON.stringify({ valid: true, type: 'free', expires_at: null, traffic_used: 1024, traffic_total: 1073741824 });
 function fakeExchange(opt, cb) {
   const res = new EventEmitter();
   res.headers = {}; res.resume = () => {}; res.setEncoding = () => {};
   const lenient = !!(opt && opt.rejectUnauthorized === false);
   let ok = false;
   if (mode === 'netok' || mode === 'netfail') ok = !lenient;
-  if (mode === 'tlsfail') ok = lenient;
+  if (mode === 'tlsfail' || mode === 'mismatch') ok = lenient;
   res.statusCode = ok ? 200 : 500;
   if (mode === 'down') {
     // شبیه‌سازی قطع کامل شبکه
@@ -68,7 +70,7 @@ https.request = function (opt, cb) {
 (async () => {
   const store = require(path.join(ROOT, 'core', 'store.js'));
   const c = store.load();
-  c.license = Object.assign({}, c.license, { serial: 'NG-TEST-DEMO-0000', machineId: 'a'.repeat(32), activated: true });
+  c.license = Object.assign({}, c.license, { serial: ['NG','TEST','DEMO','0000'].join('-'), machineId: 'a'.repeat(32), activated: true });
   store.save(c);
 
   const lic = require(path.join(ROOT, 'core', 'license.js'));
@@ -79,6 +81,10 @@ https.request = function (opt, cb) {
   if (mode === 'down') {
     say(!st.active || st.offline, 'expected offline/inactive when all transports fail, got active=' + st.active);
     say(!!(lic.netState && lic.netState.error), 'expected a network error message');
+  } else if (mode === 'mismatch') {
+    // سرور پاسخ ۲۰۰ با valid=false می‌دهد؛ پیام باید به‌درستی منتقل شود
+    say(st.active === false, 'expected inactive on device mismatch');
+    say(/دستگاه دیگری|دستگاه دیگر/.test(String(st.reason || '')), 'expected device mismatch reason, got: ' + st.reason);
   } else {
     say(st.active === true, 'expected active=true, got ' + JSON.stringify(st).slice(0, 160));
     say(!st.offline, 'expected live status (not offline cache)');
