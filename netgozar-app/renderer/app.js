@@ -9,6 +9,7 @@ const V = function (i) { const e = $(i); return e ? e.value : ''; };
 const SV = function (i, v) { const e = $(i); if (e) e.value = (v == null ? '' : v); };
 const CH = function (i) { const e = $(i); return e ? !!e.checked : false; };
 const SC = function (i, v) { const e = $(i); if (e) e.checked = !!v; };
+function O(fa, en) { try { return (window.NGI18N && NGI18N.lang === 'en') ? en : fa; } catch (e) { return fa; } }
 function L(x) { try { return window.NGI18N ? NGI18N.tp(x) : String(x == null ? '' : x); } catch (e) { return String(x == null ? '' : x); } }
 const T = function (i, v) { const e = $(i); if (!e) return; if (window.NGI18N) NGI18N.setText(e, v == null ? '—' : v); else e.textContent = (v == null ? '—' : String(v)); };
 const SH = function (i, v) { const e = $(i); if (e) e.hidden = !v; };
@@ -1122,6 +1123,12 @@ function renderLic() {
     w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
   }
   renderPurchase(); renderQuota(); renderForecast(l);
+  orderCatalog().then(function () {
+    if (S.page !== 'license') return;
+    renderCustomBuy();
+    const pg = $('planGrid');
+    if (pg && !pg.children.length) renderPlans();
+  });
   sweepUI();
 }
 function renderForecast(l) {
@@ -1171,26 +1178,46 @@ function licAlert(u) {
     : next === 75 ? '۷۵٪ حجم اشتراک مصرف شد.' : '۵۰٪ حجم اشتراک مصرف شد.';
   toast(msg, next >= 90 ? 'error' : 'warn');
 }
+/* ==================== سفارش و رسید از داخل برنامه ==================== */
+var ORD = { catalog: null, list: [], cur: null, file: null, busy: false, last: {} };
+
+function orderHasSerial() {
+  const l = S.lic || {};
+  return !!(l.serial && /^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(l.serial)));
+}
+function orderCatalog(force) {
+  if (ORD.catalog && !force) return Promise.resolve(ORD.catalog);
+  return Promise.resolve(NG.orderCatalog()).then(function (c) {
+    if (c && c.ok) ORD.catalog = c;
+    return c || null;
+  }).catch(function () { return null; });
+}
 function renderPurchase() {
-  const r = S.remote || {};
-  const steps = Array.isArray(r.buySteps) && r.buySteps.length ? r.buySteps : [
-    { title: 'ربات بله را باز کنید', text: 'با دکمه بالا وارد ربات شوید.' },
-    { title: '/start را بزنید', text: 'سریال رایگان با حجم مشخص دریافت می‌کنید.' },
-    { title: 'پلن بخرید', text: 'از فروشگاه پلن انتخاب و رسید را ارسال کنید.' },
-    { title: 'سریال را وارد کنید', text: 'سریال را در «اشتراک‌ها» فعال کنید.' }];
-  const bs = $('buySteps');
-  if (bs) bs.innerHTML = steps.map(function (s, i) { return '<div class="buy-step" data-n="' + (i + 1) + '"><b>' + E(s.title || ('مرحله ' + (i + 1))) + '</b><p>' + E(s.text || '') + '</p></div>'; }).join('');
-  const pay = r.payment || {}, box = $('payBox');
-  if (box) { const has = !!(pay.card || pay.holder); box.hidden = !has; if (has) { T('payCard', pay.card || '—'); T('payHolder', pay.holder || '—'); T('payNote', pay.note || 'پس از کارت‌به‌کارت، عکس رسید را در ربات ارسال کنید.'); } }
+  const need = $('orderNeed');
+  if (need) need.hidden = orderHasSerial();
   renderPlans();
+  renderCustomBuy();
+  renderOrderList();
   sweepUI();
+}
+function renderCustomBuy() {
+  const rateEl = $('customRate'), amtEl = $('customAmount'), box = $('customBuy');
+  const c = ORD.catalog || {};
+  const ppg = Number(c.price_per_gb || 0), minGb = Number(c.min_custom_gb || 1);
+  if (box) box.hidden = ppg <= 0;
+  if (rateEl) rateEl.textContent = ppg > 0 ? O('قیمت هر گیگ: ' + money(ppg) + ' تومان · حداقل ' + minGb + ' گیگ', 'Price per GB: ' + money(ppg) + ' Toman · min ' + minGb + ' GB') : '—';
+  const inp = $('customGb');
+  if (inp) inp.min = String(minGb);
+  const gb = inp ? Number(inp.value) || 0 : 0;
+  if (amtEl) amtEl.textContent = ppg > 0 && gb > 0 ? O(money(Math.round(gb * ppg)) + ' تومان', money(Math.round(gb * ppg)) + ' Toman') : '—';
 }
 function renderPlans() {
   const box = $('planGrid'); if (!box) return;
-  const plans = (S.remote && S.remote.plans) || [];
+  const plans = ((S.remote && S.remote.plans) || []).length ? S.remote.plans : ((ORD.catalog && ORD.catalog.plans) || []);
   if (!plans.length) {
-    box.innerHTML = '<div class="empty">پلن‌ها از سایت دریافت نشد. برای مشاهده قیمت‌ها و خرید، ربات بله را باز کنید.<div class="btn-row center" style="margin-top:12px"><button class="primary-btn" id="btnPlanBot">' + ic('bot') + ' باز کردن ربات بله</button></div></div>';
+    box.innerHTML = '<div class="empty">پلن‌ها دریافت نشد. با دکمهٔ بالا از ربات خرید کنید.<div class="btn-row center" style="margin-top:12px"><button class="primary-btn" id="btnPlanBot">' + ic('bot') + ' باز کردن ربات بله</button></div></div>';
     const b = $('btnPlanBot'); if (b) b.addEventListener('click', openBot);
+    Promise.resolve().then(function () { return orderCatalog(); }).then(function () { if (ORD.catalog && (ORD.catalog.plans || []).length) renderPlans(); });
     return;
   }
   box.innerHTML = plans.map(function (p, i) {
@@ -1199,20 +1226,167 @@ function renderPlans() {
     const perGb = gb > 0 && price > 0 ? Math.round(price / gb) : 0;
     return '<div class="plan' + (p.badge ? ' hot' : '') + '">' + (p.badge ? '<span class="plan-badge">' + E(p.badge) + '</span>' : '') +
       '<div class="plan-name">' + E(p.name || ('پلن ' + (i + 1))) + '</div>' +
-      '<div class="plan-vol">' + Number(p.traffic_gb || p.gb || 0) + '<small> GB</small></div>' +
+      '<div class="plan-vol">' + gb + '<small> GB</small></div>' +
       '<div class="plan-days">' + ic('clock', 'ic14') + ' ' + E(p.days || 30) + ' روز اعتبار</div>' +
-      '<div class="plan-price">' + money(p.price_toman || p.price) + ' <small>تومان</small></div>' +
+      '<div class="plan-price">' + money(price) + ' <small>تومان</small></div>' +
       (perGb ? '<div class="plan-per">هر گیگ ' + money(perGb) + ' تومان</div>' : '') +
       (feats.length ? '<ul class="plan-feats">' + feats.map(function (f) { return '<li>' + ic('check') + '<span>' + E(f) + '</span></li>'; }).join('') + '</ul>' : '<div class="plan-feats"></div>') +
-      '<button class="primary-btn" data-plan="' + i + '">' + ic('cart') + ' خرید از ربات</button></div>';
+      '<button class="primary-btn" data-buyplan="' + i + '">' + ic('cart') + ' خرید همین پلن</button></div>';
   }).join('');
-  box.querySelectorAll('[data-plan]').forEach(function (b) {
+  box.querySelectorAll('[data-buyplan]').forEach(function (b) {
     b.addEventListener('click', function () {
-      const p = plans[parseInt(b.dataset.plan)];
-      if (p && p.name) cp('/buy ' + (p.id || p.name), 'دستور خرید کپی شد — در ربات پیست کنید');
-      openBot();
+      const p = plans[parseInt(b.dataset.buyplan, 10)];
+      if (p) buyPlan(p);
     });
   });
+}
+function orderNeedsSerial() {
+  const need = $('orderNeed'); if (need) need.hidden = false;
+  need && need.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('برای ثبت سفارش، اول سریال را فعال کنید', 'warn');
+}
+async function buyPlan(p) {
+  if (!orderHasSerial()) return orderNeedsSerial();
+  if (ORD.busy) return;
+  ORD.busy = true;
+  try {
+    const r = await NG.orderCreate({ plan_id: p.id });
+    if (!r || !r.ok) { toast((r && r.error) || 'ثبت سفارش ناموفق بود', 'error'); if (r && (r.code === 'NO_SERIAL' || r.code === 'NEED_ACTIVATE')) orderNeedsSerial(); return; }
+    showPay(r);
+    toast('سفارش ثبت شد — مبلغ را پرداخت کنید', 'success');
+    renderOrderList();
+  } finally { ORD.busy = false; }
+}
+async function buyCustom() {
+  if (!orderHasSerial()) return orderNeedsSerial();
+  const gb = Number(V('customGb')) || 0;
+  if (gb <= 0) { toast('حجم را وارد کنید', 'warn'); return; }
+  if (ORD.busy) return;
+  ORD.busy = true;
+  try {
+    const r = await NG.orderCreate({ gb: gb });
+    if (!r || !r.ok) { toast((r && r.error) || 'ثبت سفارش ناموفق بود', 'error'); return; }
+    showPay(r);
+    toast('سفارش ثبت شد — مبلغ را پرداخت کنید', 'success');
+    renderOrderList();
+  } finally { ORD.busy = false; }
+}
+function showPay(o) {
+  ORD.cur = { id: o.order_id, code: o.code };
+  ORD.file = null;
+  T('payOrder', '#' + o.order_id + ' · ' + (o.code || ''));
+  T('payAmount', money(o.amount) + ' تومان');
+  const card = (ORD.catalog && ORD.catalog.card) || (S.remote && S.remote.payment && S.remote.payment.card) || o.card || '';
+  const holder = (ORD.catalog && ORD.catalog.holder) || (S.remote && S.remote.payment && S.remote.payment.holder) || o.holder || '';
+  T('payCard2', card || '—'); T('payHolder2', holder || '—');
+  const pv = $('rcPreview'), nm = $('rcName'), btn = $('btnSendReceipt'), msg = $('rcMsg'), f = $('rcFile2');
+  if (pv) { pv.hidden = true; pv.removeAttribute('src'); }
+  if (nm) nm.textContent = '';
+  if (btn) btn.disabled = true;
+  if (msg) { msg.hidden = true; msg.textContent = ''; }
+  if (f) f.value = '';
+  const panel = $('payPanel');
+  if (panel) { panel.hidden = false; panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+function pickReceiptFile(file) {
+  if (!file) return;
+  const okType = /^image\/(png|jpe?g|webp)$/i.test(file.type || '') || /\.(png|jpe?g|webp)$/i.test(file.name || '');
+  if (!okType) { toast('فقط تصویر JPG، PNG یا WEBP', 'warn'); return; }
+  if (file.size > 8 * 1024 * 1024) { toast('حجم تصویر باید کمتر از ۸ مگابایت باشد', 'warn'); return; }
+  const rd = new FileReader();
+  rd.onload = function () {
+    ORD.file = String(rd.result || '');
+    const pv = $('rcPreview'), nm = $('rcName'), btn = $('btnSendReceipt');
+    if (pv) { pv.src = ORD.file; pv.hidden = false; }
+    if (nm) nm.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+    if (btn) btn.disabled = false;
+  };
+  rd.onerror = function () { toast('خواندن فایل ناموفق بود', 'error'); };
+  rd.readAsDataURL(file);
+}
+async function sendReceipt() {
+  if (!ORD.cur || !ORD.file) return;
+  const btn = $('btnSendReceipt'), msg = $('rcMsg');
+  if (btn) btn.disabled = true;
+  if (msg) { msg.hidden = false; msg.textContent = 'در حال ارسال…'; }
+  try {
+    const r = await NG.orderSendReceipt({ order_id: ORD.cur.id, data: ORD.file, note: V('rcNote') });
+    if (!r || !r.ok) {
+      if (msg) msg.textContent = (r && r.error) || 'ارسال رسید ناموفق بود';
+      if (btn) btn.disabled = false;
+      toast((r && r.error) || 'ارسال رسید ناموفق بود', 'error');
+      return;
+    }
+    if (msg) msg.textContent = O('رسید ثبت شد و برای بررسی به مدیران ارسال شد. پس از تأیید، حجم خودکار اضافه می‌شود.', 'Receipt sent for review. Data is added automatically after approval.');
+    ORD.cur = null; ORD.file = null;
+    renderOrderList();
+    setTimeout(function () { refreshLic(true); }, 4000);
+  } catch (e) {
+    if (msg) msg.textContent = e.message || 'خطا';
+    if (btn) btn.disabled = false;
+  }
+}
+function orderStatusFa(st) {
+  if (st === 'approved') return O('تأیید شده', 'Approved');
+  if (st === 'rejected') return O('رد شده', 'Rejected');
+  return O('در انتظار بررسی', 'Pending review');
+}
+function orderTagClass(st) { return st === 'approved' ? 'ok' : st === 'rejected' ? 'bad' : 'warn'; }
+async function renderOrderList() {
+  const box = $('orderList'); if (!box) return;
+  if (!orderHasSerial()) { box.innerHTML = '<div class="empty-mini">' + O('برای دیدن سفارش‌ها، سریال را فعال کنید.', 'Activate your serial to see your orders.') + '</div>'; return; }
+  const r = await NG.orderList();
+  const list = (r && r.ok && Array.isArray(r.orders)) ? r.orders : [];
+  // تغییر وضعیت سفارش‌های قبلی → تازه‌سازی حجم
+  let changed = false;
+  list.forEach(function (o) {
+    const prev = ORD.last[o.id];
+    if (prev && prev !== o.status && o.status === 'approved') changed = true;
+    ORD.last[o.id] = o.status;
+  });
+  if (changed) { toast('سفارش تأیید شد — حجم اضافه شد', 'success'); refreshLic(true); }
+  if (!list.length) { box.innerHTML = '<div class="empty-mini">' + O('سفارشی ثبت نشده است.', 'No orders yet.') + '</div>'; return; }
+  box.innerHTML = list.map(function (o) {
+    const d = new Date(String(o.created_at).replace(' ', 'T'));
+    const when = isNaN(d.getTime()) ? '' : d.toLocaleDateString('fa-IR');
+    const canSend = o.status === 'pending';
+    return '<div class="order-row">' +
+      '<div class="order-main"><div class="order-title"><b>#' + o.id + '</b> <span class="tag ' + orderTagClass(o.status) + '">' + E(orderStatusFa(o.status)) + '</span></div>' +
+      '<div class="order-sub">' + O(Number(o.gb).toFixed(o.gb % 1 ? 1 : 0) + ' گیگ · ' + o.days + ' روز · ' + money(o.amount) + ' تومان', Number(o.gb).toFixed(o.gb % 1 ? 1 : 0) + ' GB · ' + o.days + ' days · ' + money(o.amount) + ' Toman') + (when ? ' · ' + when : '') + '</div>' +
+      (o.note ? '<div class="order-note">' + E(o.note) + '</div>' : '') +
+      '<div class="order-sub muted">' + O('کد پیگیری: ', 'Tracking code: ') + '<span dir="ltr">' + E(o.code) + '</span>' + (o.has_receipt ? O(' · رسید ثبت شده', ' · receipt received') : '') + '</div></div>' +
+      '<div class="order-acts">' + (canSend ? '<button class="mini-btn" data-receipt-for="' + o.id + '">' + ic('up', 'ic14') + ' ' + (o.has_receipt ? O('رسید جدید', 'New receipt') : O('ارسال رسید', 'Send receipt')) + '</button>' : '') +
+      '<button class="mini-btn" data-copy-code="' + E(o.code) + '">' + ic('copy', 'ic14') + '</button></div>' +
+      '</div>';
+  }).join('');
+  box.querySelectorAll('[data-receipt-for]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const id = Number(b.dataset.receiptFor);
+      const o = list.find(function (x) { return x.id === id; });
+      showPayFor(o);
+    });
+  });
+  box.querySelectorAll('[data-copy-code]').forEach(function (b) {
+    b.addEventListener('click', function () { cp(b.dataset.copyCode, 'کد پیگیری کپی شد'); });
+  });
+}
+function showPayFor(o) {
+  if (!o) return;
+  const card = (ORD.catalog && ORD.catalog.card) || (S.remote && S.remote.payment && S.remote.payment.card) || '';
+  const holder = (ORD.catalog && ORD.catalog.holder) || (S.remote && S.remote.payment && S.remote.payment.holder) || '';
+  ORD.cur = { id: o.id, code: o.code };
+  ORD.file = null;
+  T('payOrder', '#' + o.id + ' · ' + (o.code || ''));
+  T('payAmount', money(o.amount) + ' تومان');
+  T('payCard2', card || '—'); T('payHolder2', holder || '—');
+  const pv = $('rcPreview'), nm = $('rcName'), btn = $('btnSendReceipt'), msg = $('rcMsg'), f = $('rcFile2');
+  if (pv) { pv.hidden = true; pv.removeAttribute('src'); }
+  if (nm) nm.textContent = '';
+  if (btn) btn.disabled = true;
+  if (msg) { msg.hidden = true; msg.textContent = ''; }
+  if (f) f.value = '';
+  const panel = $('payPanel');
+  if (panel) { panel.hidden = false; panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 
 /* ---------- doctor ---------- */
@@ -1903,9 +2077,35 @@ function bindAll() {
   /* license */
   ck('btnCopySerial', function () { cp((S.lic && S.lic.serial) || '', 'سریال کپی شد'); });
   ck('btnLicRefresh', async function () { await refreshLic(true); toast('بروزرسانی شد', 'info'); });
-  ck('btnLicBuy', openBot); ck('btnLicBot', openBot); ck('btnBuyOpenBot', openBot);
-  ck('btnReloadPlans', async function () { await pullRemote(true); renderPurchase(); toast('پلن‌ها بروزرسانی شد', 'success'); });
+  ck('btnLicBuy', function () {
+    const c = $('purchaseGuide');
+    if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  ck('btnLicBot', openBot); ck('btnBuyOpenBot', openBot);
+  ck('btnReloadPlans', async function () { await pullRemote(true); await orderCatalog(true); renderPurchase(); toast('پلن‌ها بروزرسانی شد', 'success'); });
   ck('btnCopyCard', function () { cp((($('payCard') || {}).textContent) || '', 'شماره کارت کپی شد'); });
+  /* سفارش و رسید از داخل برنامه */
+  ck('btnBuyCustom', buyCustom);
+  ck('btnPayClose', function () { const p = $('payPanel'); if (p) p.hidden = true; ORD.cur = null; ORD.file = null; });
+  ck('btnPickReceipt', function () { const f = $('rcFile2'); if (f) f.click(); });
+  ck('btnSendReceipt', sendReceipt);
+  ck('btnOrdersRefresh', function () { renderOrderList(); });
+  ck('btnCopyCard2', function () { cp((($('payCard2') || {}).textContent) || '', 'شماره کارت کپی شد'); });
+  ck('btnOrderActivate', function () {
+    go('license');
+    setTimeout(function () { const i = $('licNewSerial'); if (i) { i.focus(); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 200);
+  });
+  const cg = $('customGb'); if (cg) cg.addEventListener('input', renderCustomBuy);
+  const rf = $('rcFile2'); if (rf) rf.addEventListener('change', function () { pickReceiptFile(rf.files && rf.files[0]); });
+  const drop = $('rcDrop');
+  if (drop) {
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('hot'); }); });
+    ['dragleave', 'dragend', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('hot'); }); });
+    drop.addEventListener('drop', function (e) {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) pickReceiptFile(f);
+    });
+  }
   ck('btnLicDeactivate', async function () { if (!confirm('از سریال خارج شوید؟ سرورهای تحریم‌شکن حذف می‌شوند.')) return; await G(function () { return NG.licenseDeactivate(); }, 'خارج شدی'); await loadCfg(); await refreshLic(true); renderServers(); });
   const lns = $('licNewSerial');
   if (lns) { lns.addEventListener('input', function () { lns.value = fmtSerial(lns.value); }); lns.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnLicChange').click(); }); }
@@ -2153,6 +2353,8 @@ async function init() {
   NG.ensureCore().catch(function () {});
   setInterval(function () { if (!(S.st && S.st.connected)) poll(); }, 20000);
   setInterval(function () { refreshLic(false); }, 120000);
+  // وضعیت سفارش‌های در انتظار را دوره‌ای بررسی کن (تأیید مدیر در بله)
+  setInterval(function () { if (S.page === 'license') renderOrderList(); }, 60000);
   setInterval(function () { pullRemote(false); }, 600000);
   if (S.admin === false) setTimeout(function () { toast('برنامه بدون دسترسی مدیر اجرا شده — به تنظیمات بروید.', 'warn'); }, 2500);
 }

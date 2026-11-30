@@ -100,7 +100,7 @@ try { const im = require('./core/i18n-main'); mt = im.t; } catch (e) {}
 const M = {};
 ['logger', 'store', 'icons', 'firewall', 'dns', 'network', 'rules', 'serial', 'gaming', 'xray',
  'subscriptions', 'doctor', 'update', 'license', 'cloudsub', 'brand', 'extras', 'telemetry',
- 'corefetch', 'lock', 'usage', 'settings', 'notices'].forEach(n => { M[n] = core[n] || load('./core/' + n); });
+ 'corefetch', 'lock', 'usage', 'settings', 'notices', 'orders'].forEach(n => { M[n] = core[n] || load('./core/' + n); });
 
 function log(l, m) { try { if (M.logger && M.logger.log) M.logger.log(l, String(m)); } catch (e) {} }
 function cfg() { try { return (M.store && M.store.load ? M.store.load() : {}) || {}; } catch (e) { return {}; } }
@@ -899,6 +899,7 @@ function registerAll() {
   handle('settings:export', () => callMod('store', ['export', 'exportBackup'], [], { ok: false }));
   handle('settings:import', d => callMod('store', ['import', 'importBackup'], [d], { ok: false }));
 
+  try { if (M.orders && M.orders.wire) M.orders.wire(handleVal); } catch (e) {}
   handleVal('usage:today', () => uSummary(1), null);
   handleVal('usage:week', () => uSummary(7), null);
   handleVal('usage:month', () => uSummary(30), null);
