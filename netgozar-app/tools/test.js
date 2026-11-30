@@ -97,7 +97,7 @@ try {
 
 /* ۷ — مسیر اعلان‌ها (اصلی، پشتیبان، قطع سرور) */
 console.log('Notices');
-['primary', 'config', 'landing', 'about', 'down'].forEach(function (mode) {
+['primary', 'central', 'config', 'landing', 'about', 'down'].forEach(function (mode) {
   try {
     execFileSync(process.execPath, [R('tools/test-notices.js'), mode], { stdio: 'pipe', timeout: 40000 });
     ok('اعلان‌ها — ' + mode);
@@ -117,7 +117,18 @@ console.log('Update');
   }
 });
 
-/* ۹ — پیش‌پرواز */
+/* ۹ — وضعیت سریال از سه مسیر شبکه */
+console.log('License');
+['netok', 'netfail', 'tlsfail', 'down'].forEach(function (mode) {
+  try {
+    execFileSync(process.execPath, [R('tools/test-license.js'), mode], { stdio: 'pipe', timeout: 40000 });
+    ok('سریال — ' + mode);
+  } catch (e) {
+    bad('سریال — ' + mode, String(e.stderr || e.stdout || e.message).trim().split('\n').filter(function (l) { return l.indexOf('رمزنگاری') < 0; }).slice(-2).join(' | '));
+  }
+});
+
+/* ۱۰ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });

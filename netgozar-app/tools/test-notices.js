@@ -72,6 +72,15 @@ https.get = function (url, opts, cb) {
 
 (async () => {
   const notices = require(path.join(ROOT, 'core', 'notices.js'));
+  // در حالت «central» فقط تابع مرکزی جواب می‌دهد (شبیه شبکهٔ واقعی برنامه)
+  if (typeof notices.setFetcher === 'function') {
+    notices.setFetcher(async function (url) {
+      if (mode !== 'central') return null;
+      const u = String(url);
+      if (u.indexOf('notices.php') >= 0) return { ok: true, notices: [NOTICE], at: 1 };
+      return { plans: [], notices: [NOTICE] };
+    });
+  }
   const st = await notices.refresh(true);
   const n = (st.items || []).length;
   let bad = 0;

@@ -690,28 +690,92 @@ function machineId() {
 }
 function apiBase() { try { return M.settings ? M.settings.apiBase() : 'https://netgozar.top/netgozar-api'; } catch (e) { return 'https://netgozar.top/netgozar-api'; } }
 function subUrl(serial) { if (!serial) return ''; return apiBase() + '/routes/subscription.php?serial=' + encodeURIComponent(serial); }
+let adminCache = null;
 function isAdmin() {
+  if (adminCache !== null) return adminCache;
   try {
-    if (process.platform === 'win32') { require('child_process').execSync('net session', { windowsHide: true, timeout: 4000 }); return true; }
-    return process.getuid && process.getuid() === 0;
-  } catch (e) { return false; }
+    if (process.platform === 'win32') {
+      // «net session» فقط با دسترسی مدیر موفق می‌شود؛ برای اجراهای تکراری کش می‌کنیم
+      require('child_process').execSync('net session', { windowsHide: true, timeout: 4000, stdio: 'ignore' });
+      adminCache = true;
+    } else {
+      adminCache = !!(process.getuid && process.getuid() === 0);
+    }
+  } catch (e) { adminCache = false; }
+  return adminCache;
 }
-function fetchJson(url, timeout) {
+
+/**
+ * اگر برنامه بدون دسترسی مدیر بالا آمده (مثلاً نسخهٔ پرتابل)، یک بار خودکار
+ * با UAC دوباره اجرا می‌شود. اگر کاربر رد کرد، دیگر پرسیده نمی‌شود.
+ */
+function ensureAdminStartup() {
+  try {
+    if (process.platform !== 'win32') return;
+    if (!app.isPackaged) return;
+    if (isAdmin()) return;
+    if (process.argv.includes('--no-elevate') || process.argv.includes('--elevated')) return;
+    const c = cfg();
+    if (c.skipElevate) return;
+    // اگر همین چند دقیقه پیش تلاش شده و نتیجه نداده، حلقه نساز
+    const last = Number(c.elevateTriedAt || 0);
+    if (last && Date.now() - last < 10 * 60 * 1000) return;
+    saveCfg({ elevateTriedAt: Date.now() });
+    const target = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    const r = relaunchAdmin(target);
+    if (r && r.ok) { setTimeout(() => { try { quitting = true; app.exit(0); } catch (e) {} }, 500); }
+  } catch (e) {}
+}
+/** درخواست JSON سه‌مرحله‌ای: شبکهٔ برنامه ← https ← https با گواهی ساده‌شده (فقط دامنهٔ خودمان) */
+let netDiag = { ok: 0, error: '', method: '' };
+function rawJson(url, timeout, lenient) {
   return new Promise(res => {
     try {
       const u = new URL(url);
       const mod = u.protocol === 'https:' ? https : http;
-      const req = mod.get(url, { timeout: timeout || 12000, headers: { 'User-Agent': 'NetGozar', Accept: 'application/json' } }, r => {
+      const opt = { timeout: timeout || 12000, headers: { 'User-Agent': 'NetGozar', Accept: 'application/json' } };
+      if (lenient && u.protocol === 'https:') {
+        try { if (M.settings && M.settings.isOwnHost && M.settings.isOwnHost(url)) opt.rejectUnauthorized = false; } catch (e) {}
+      }
+      const req = mod.get(url, opt, r => {
         if (r.statusCode !== 200) { r.resume(); return res(null); }
         let b = '', n = 0; r.setEncoding('utf8');
         r.on('data', d => { n += d.length; if (n > 4e6) { r.destroy(); return res(null); } b += d; });
         r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { res(null); } });
       });
-      req.on('timeout', () => req.destroy());
+      req.on('timeout', () => { try { req.destroy(); } catch (e) {} res(null); });
       req.on('error', () => res(null));
     } catch (e) { res(null); }
   });
 }
+async function fetchJson(url, timeout) {
+  // ۱) net الکترون: پروکسی و گواهی سیستم را رعایت می‌کند
+  try {
+    const { net: enet } = require('electron');
+    if (enet && typeof enet.fetch === 'function') {
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeout || 12000);
+      try {
+        const r = await enet.fetch(url, { signal: ac.signal, cache: 'no-store', headers: { 'User-Agent': 'NetGozar', Accept: 'application/json' } });
+        if (r.ok) {
+          const j = JSON.parse(await r.text());
+          netDiag = { ok: Date.now(), error: '', method: 'net' };
+          return j && typeof j === 'object' ? j : null;
+        }
+        netDiag = { ok: 0, error: 'HTTP ' + r.status, method: '' };
+      } finally { clearTimeout(t); }
+    }
+  } catch (e) {
+    netDiag = { ok: 0, error: (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : String((e && (e.code || e.message)) || 'خطای شبکه'), method: '' };
+  }
+  // ۲) https خالص
+  let j = await rawJson(url, timeout, false);
+  if (j) { netDiag = { ok: Date.now(), error: '', method: 'https' }; return j; }
+  // ۳) https با گواهی ساده‌شده — فقط برای دامنهٔ خودمان
+  j = await rawJson(url, timeout, true);
+  if (j) { netDiag = { ok: Date.now(), error: '', method: 'https-lenient' }; return j; }
+  return null;
+}
+function netDiagState() { return { ...netDiag }; }
 function httpText(url, timeout, hops) {
   hops = hops || 0;
   return new Promise((resolve, reject) => {
@@ -900,6 +964,8 @@ function registerAll() {
   handle('settings:import', d => callMod('store', ['import', 'importBackup'], [d], { ok: false }));
 
   try { if (M.orders && M.orders.wire) M.orders.wire(handleVal); } catch (e) {}
+  // اعلان‌ها از همان تابع شبکهٔ مرکزی استفاده کنند (سه‌مرحله‌ای)
+  try { if (M.notices && M.notices.setFetcher) M.notices.setFetcher(url => fetchJson(url, 15000)); } catch (e) {}
   handleVal('usage:today', () => uSummary(1), null);
   handleVal('usage:week', () => uSummary(7), null);
   handleVal('usage:month', () => uSummary(30), null);
@@ -1242,13 +1308,13 @@ function openExt(url) {
     shell.openExternal(u.toString()); return true;
   } catch (e) { return false; }
 }
-function relaunchAdmin() {
+function relaunchAdmin(targetExe) {
   try {
     const { spawn } = require('child_process');
-    const args = app.isPackaged ? [] : [ROOT];
-    const ps = ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process', '-FilePath', process.execPath, '-Verb', 'RunAs'];
-    if (args.length) ps.push('-ArgumentList', args.join(' '));
-    spawn('powershell.exe', ps, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    const exe = targetExe || process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    // مسیر داخل کوتیشن می‌رود تا فاصله در نام پوشه مشکلی نسازد
+    const cmd = 'Start-Process -FilePath \'' + String(exe).replace(/'/g, "''") + '\' -ArgumentList \'--elevated\' -Verb RunAs';
+    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     setTimeout(() => { quitting = true; app.exit(0); }, 400);
     return { ok: true };
   } catch (e) { return { ok: false, error: e.message }; }
@@ -1559,6 +1625,8 @@ async function reallyQuit() {
 }
 
 app.whenReady().then(() => {
+  // قبل از هر کار شبکه‌ای: اگر دسترسی مدیر نیست، یک بار با UAC دوباره بالا بیا
+  try { ensureAdminStartup(); } catch (e) {}
   harden();
   try { if (M.firewall) { if (M.firewall.ksRemove) M.firewall.ksRemove().catch(() => {}); if (M.firewall.cleanupStaleProxy) M.firewall.cleanupStaleProxy().catch(() => {}); } } catch (e) {}
   buildAppMenu();
