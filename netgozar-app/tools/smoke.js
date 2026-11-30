@@ -150,7 +150,8 @@ function bridge() {
     usageWeek: async () => ({ up: 0, down: 0, days: 7, series: [] }),
     doctor: async () => [],
     ensureCore: async () => ({}),
-    updateState: async () => ({}),
+    updateState: async () => ({ phase: 'uptodate', current: '1.5.9', latest: null, percent: 0 }),
+    checkUpdate: async () => ({ phase: 'uptodate', current: '1.5.9' }),
     orderCatalog: async () => ({ ok: true, plans: [], price_per_gb: 0, min_custom_gb: 1, card: '', holder: '' }),
     orderList: async () => ({ ok: true, orders: [] }),
     noticesList: async () => ({ ok: true, at: Date.now(), error: '', source: 'notices', items: [{ id: 9, kind: 'text', severity: 'info', title: { fa: 'اعلان آزمایشی', en: 'Test notice' }, body: { fa: 'متن آزمایشی', en: 'body' }, media: null, payload: {}, audience: 'all', pinned: false, startsAt: null, expiresAt: null, createdAt: Math.floor(Date.now() / 1000) }], read: [], unread: 1 }),
@@ -250,6 +251,7 @@ function run() {
       out.push('dns rendered: ' + (dns && dns.innerHTML ? dns.innerHTML.length : 0));
       const nc = doc.getElementById('ngNcList');
       out.push('notice list html: ' + (nc ? (String(nc.innerHTML).indexOf('اعلان آزمایشی') >= 0 ? 'has-item' : (String(nc.innerHTML).slice(0, 40) || 'empty')) : 'missing'));
+      out.push('about update card: ' + (doc.getElementById('abUpdTag') ? (doc.getElementById('abUpdText') ? 'wired' : 'partial') : 'missing'));
       out.push('notice bell: ' + (doc.getElementById('ngNoticeBell') ? 'yes' : 'no'));
       out.push('notice card: ' + (doc.getElementById('ngNoticeCard') ? 'yes' : 'no'));
       const lic = doc.getElementById('licStatusTag');

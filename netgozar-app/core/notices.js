@@ -40,11 +40,22 @@ function mDir() {
   try { fs.mkdirSync(mediaDir, { recursive: true }); } catch (e) {}
   return mediaDir;
 }
+/** پیام خطای شبکه را برای کاربر خوانا می‌کند */
+function friendlyErr(e) {
+  const c = String((e && (e.code || e.message)) || '');
+  if (/ENOTFOUND|EAI_AGAIN/.test(c)) return 'آدرس سایت پیدا نشد (DNS)';
+  if (/ECONNREFUSED/.test(c)) return 'سرور اتصال را رد کرد';
+  if (/ECONNRESET|socket hang up/.test(c)) return 'اتصال قطع شد';
+  if (/ETIMEDOUT|timeout/i.test(c)) return 'زمان پاسخ سرور تمام شد';
+  if (/CERT|SSL|TLS/i.test(c)) return 'خطای امنیتی گواهی سایت';
+  return c || 'خطای شبکه';
+}
+
 function get(url, timeout, cb, hops) {
   hops = hops || 0;
-  if (hops > 4) return cb(new Error('redirect'));
-  let u; try { u = new URL(url); } catch (e) { return cb(new Error('bad url')); }
-  if (u.protocol !== 'https:') return cb(new Error('https only'));
+  if (hops > 4) return cb(new Error('تعداد تغییر مسیر زیاد'));
+  let u; try { u = new URL(url); } catch (e) { return cb(new Error('آدرس نامعتبر')); }
+  if (u.protocol !== 'https:') return cb(new Error('فقط https مجاز است'));
   const req = https.get(url, { timeout: timeout || 20000, headers: { 'User-Agent': 'NetGozar-Notices', Accept: '*/*' } }, r => {
     if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
       r.resume();
@@ -53,8 +64,8 @@ function get(url, timeout, cb, hops) {
     }
     cb(null, r);
   });
-  req.on('timeout', () => req.destroy(new Error('timeout')));
-  req.on('error', e => cb(e));
+  req.on('timeout', () => req.destroy(new Error('زمان پاسخ سرور تمام شد')));
+  req.on('error', e => cb(new Error(friendlyErr(e))));
 }
 let lastDiag = { at: 0, url: '', status: 0, error: '', source: '' };
 
@@ -79,7 +90,20 @@ async function fetchJson(url, timeout) {
 }
 
 /** دریافت با https خالص — اگر net در دسترس نبود یا شکست خورد */
-function fetchJsonHttps(url, timeout) {
+function fetchJsonHttps(url, timeout, legacyTls) {
+  if (legacyTls) {
+    return new Promise(res => {
+      // بعضی شبکه‌ها زنجیرهٔ گواهی را کامل نمی‌دهند؛ مثل مسیری که «دریافت از سایت» جواب می‌دهد
+      const req = https.get(url, { timeout: timeout || 15000, rejectUnauthorized: false, headers: { 'User-Agent': 'NetGozar-Notices', Accept: 'application/json' } }, r => {
+        if (r.statusCode !== 200) { r.resume(); return res(null); }
+        let b = ''; r.setEncoding('utf8');
+        r.on('data', d => { b += d; if (b.length > 4e6) { r.destroy(); res(null); } });
+        r.on('end', () => { try { res(JSON.parse(b)); } catch (x) { res(null); } });
+      });
+      req.on('timeout', () => { try { req.destroy(); } catch (e) {} res(null); });
+      req.on('error', () => res(null));
+    });
+  }
   return new Promise(res => {
     get(url, timeout || 15000, (e, r) => {
       if (e || !r) { if (r) r.resume(); return res(null); }
@@ -103,6 +127,7 @@ async function fetchList() {
     let d = null;
     if (enet && typeof enet.fetch === 'function') d = await fetchJson(u, 15000);
     if (!d) d = await fetchJsonHttps(u, 15000);
+    if (!d) d = await fetchJsonHttps(u, 15000, true);
     if (!d) continue;
     // پاسخ ok:false یعنی سرور خطا داده، نه «لیست خالی» — باید مسیر بعدی امتحان شود
     if (d.ok === false) { diag(u, 200, String(d.error || 'خطای سرور'), 'notices'); continue; }

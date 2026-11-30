@@ -892,6 +892,19 @@
   <div class="card"><div class="card-head"><h3 data-i18n>معرفی</h3></div><div class="about-body" id="aboutBody"></div></div>
   <div class="card"><div class="card-head"><h3 data-i18n>قابلیت‌ها</h3></div><div class="feature-grid" id="aboutFeatures"></div></div>
   <div class="card" id="changelogCard" hidden><div class="card-head"><h3 data-i18n>تغییرات نسخه‌ها</h3></div><div class="changelog" id="aboutChangelog"></div></div>
+  <div class="card upd-about" id="aboutUpdCard">
+    <div class="card-head"><h3 data-i18n>به‌روزرسانی نسخه</h3><span class="tag" id="abUpdTag">—</span></div>
+    <div class="upd-state"><span class="muted" id="abUpdText" data-i18n>بررسی نشده.</span></div>
+    <div class="progress-wrap" id="abUpdProgWrap" hidden><div class="progress"><i id="abUpdBar" style="width:0%"></i></div><span class="muted" id="abUpdProgText">—</span></div>
+    <div class="upd-notes" id="abUpdNotes" hidden></div>
+    <div class="btn-row">
+      <button class="primary-btn" id="abUpdCheck"><svg class="ic"><use href="#i-refresh"/></svg> <span data-i18n>بررسی بروزرسانی</span></button>
+      <button class="ghost-btn" id="abUpdDownload" hidden><svg class="ic"><use href="#i-down"/></svg> <span data-i18n>دانلود</span></button>
+      <button class="ghost-btn" id="abUpdInstall" hidden><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>نصب</span></button>
+      <button class="ghost-btn" id="abUpdCancel" hidden><svg class="ic"><use href="#i-pause"/></svg> <span data-i18n>لغو</span></button>
+      <button class="ghost-btn" id="abUpdSite"><svg class="ic"><use href="#i-globe"/></svg> <span data-i18n>صفحهٔ دانلود</span></button>
+    </div>
+  </div>
   <div class="card" id="aboutLinksCard" hidden><div class="card-head"><h3 data-i18n>لینک‌ها</h3></div><div class="link-grid" id="aboutLinks"></div></div>
 </section>
 

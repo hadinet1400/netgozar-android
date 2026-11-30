@@ -1606,6 +1606,8 @@ function coreResults(l, sel) {
 }
 function renderUpd(u) {
   if (!u) return;
+  S.upd = u;
+  renderUpdAbout(u);
   const M = { idle: ['—', ''], checking: ['بررسی…', 'warn'], available: ['نسخه جدید', 'ok'], uptodate: ['به‌روز', 'ok'], downloading: ['دانلود…', 'warn'], ready: ['آماده نصب', 'ok'], error: ['خطا', 'bad'] };
   const m = M[u.phase] || ['—', ''], tg = $('updTag');
   if (tg) { tg.textContent = m[0]; tg.className = 'tag ' + m[1]; }
@@ -1617,6 +1619,24 @@ function renderUpd(u) {
   SH('updProgWrap', !!u.downloading || u.phase === 'ready');
   bar($('updBar'), u.percent || 0);
   T('updProgText', u.downloading ? Math.round(u.percent || 0) + '% · ' + fr(u.speed) : (u.phase === 'ready' ? 'دانلود کامل شد' : ''));
+}
+
+/* ---------- به‌روزرسانی در «درباره ما» (همان منبع تنظیمات) ---------- */
+function renderUpdAbout(u) {
+  if (!u || !$('abUpdTag')) return;
+  const M = { idle: ['—', ''], checking: ['بررسی…', 'warn'], available: ['نسخه جدید', 'ok'], uptodate: ['به‌روز', 'ok'], downloading: ['دانلود…', 'warn'], ready: ['آماده نصب', 'ok'], error: ['خطا', 'bad'] };
+  const m = M[u.phase] || ['—', ''], tg = $('abUpdTag');
+  if (tg) { tg.textContent = m[0]; tg.className = 'tag ' + m[1]; }
+  const cur = u.current || (S.info && S.info.version) || '—';
+  T('abUpdText', u.error ? u.error : (u.latest ? O('نسخه فعلی ' + cur + ' · نسخه جدید ' + u.latest, 'Current ' + cur + ' · new ' + u.latest) : O('نسخه فعلی ' + cur, 'Current version ' + cur)));
+  SH('abUpdDownload', u.phase === 'available' && !u.downloading);
+  SH('abUpdInstall', u.phase === 'ready');
+  SH('abUpdCancel', !!u.downloading);
+  SH('abUpdProgWrap', !!u.downloading || u.phase === 'ready');
+  bar($('abUpdBar'), u.percent || 0);
+  T('abUpdProgText', u.downloading ? Math.round(u.percent || 0) + '% · ' + fr(u.speed) : (u.phase === 'ready' ? 'دانلود کامل شد' : ''));
+  const nb = $('abUpdNotes');
+  if (nb) { nb.hidden = !u.notes || u.phase === 'idle'; nb.textContent = u.notes || ''; }
 }
 
 /* ---------- support ---------- */
@@ -2186,6 +2206,19 @@ function bindAll() {
   ck('btnUpdCancel', function () { G(function () { return NG.cancelUpdate(); }, 'لغو شد'); });
   ck('btnUpdSkip', function () { G(function () { return NG.skipUpdate(); }, 'رد شد'); });
   ck('btnUpdFolder', function () { G(function () { return NG.openUpdateFolder(); }); });
+  /* به‌روزرسانی در صفحهٔ درباره ما */
+  ck('abUpdCheck', function () {
+    toast('در حال بررسی نسخه…', 'info');
+    G(function () { return NG.checkUpdate(); }).then(function () { return NG.updateState(); }).then(renderUpd);
+  });
+  ck('abUpdDownload', function () { G(function () { return NG.downloadUpdate(); }, 'دانلود شروع شد'); });
+  ck('abUpdInstall', function () { G(function () { return NG.installUpdate(); }); });
+  ck('abUpdCancel', function () { G(function () { return NG.cancelUpdate(); }, 'لغو شد'); });
+  ck('abUpdSite', function () {
+    const u = S.upd || {};
+    const url = (u.url && u.url.replace(/[^/]*$/, '')) || ((S.remote && S.remote.latest && S.remote.latest.url) ? '' : '');
+    G(function () { return NG.openExternal(url || 'https://netgozar.top'); });
+  });
   ck('btnBackupExport', function () { G(function () { return NG.backupExport(); }, 'پشتیبان ذخیره شد'); });
   ck('btnBackupImport', async function () { const r = await G(function () { return NG.backupImport(); }, 'بازیابی شد'); if (r) { await loadCfg(); renderSettings(); renderServers(); } });
   ck('btnOpenData', function () { G(function () { return NG.openDataFolder(); }); });
