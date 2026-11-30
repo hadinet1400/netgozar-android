@@ -41,11 +41,13 @@ async function runDiagnostics(xrayIsConnected, verifyTunnelFn) {
   const ksLeft = (await fw.run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=NetGozar-KS-Block'])).code === 0;
   add('fw', 'قوانین فایروال', (ksLeft && !c.killSwitch) ? 'warn' : 'ok', ksLeft ? 'قوانین NetGozar نصب است' : 'پاک', (ksLeft && !c.killSwitch) ? 'firewall' : null);
 
-  /* تست مرحله‌به‌مرحلهٔ سایت: DNS ← TCP ← TLS ← HTTP */
+  /* تست مرحله‌به‌مرحلهٔ سایت — فقط مرحله‌های قابل‌نمایش به کاربر */
   try {
     const nc = require('./netcheck');
     const rep = await nc.run();
-    for (const st of (rep.steps || [])) {
+    // جزئیات فنی (آدرس سرویس، IP، مشخصات گواهی) فقط در فایل لاگ می‌ماند
+    try { logger.log('info', 'تست اتصال — ' + nc.diagLines(rep).join(' | ')); } catch (e) {}
+    for (const st of nc.uiSteps(rep)) {
       add('nc-' + st.id, st.title, st.status, st.detail, st.status === 'fail' ? 'servernet' : null);
     }
     if (rep.ok) add('nc-ok', 'ارتباط با سایت', 'ok', 'همهٔ مراحل سالم است', null);

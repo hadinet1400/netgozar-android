@@ -993,5 +993,12 @@
  "بالای فهرست نشان‌دار می‌کند": "Pin to the top of the list",
  "آدرس‌های این DNS را کپی می‌کند": "Copy this DNS address",
  "این DNS اختصاصی را از فهرست حذف می‌کند": "Remove this custom DNS from the list",
- "امتیاز": "Score"
+ "امتیاز": "Score",
+ "اتصال امن به سایت": "Secure connection to the site",
+ "اعتبار امنیتی سایت": "Site security validation",
+ "پیدا شد": "Found",
+ "معتبر": "Valid",
+ "گواهی معتبر نیست": "Certificate is not valid",
+ "برقرار — برنامه از همین مسیر استفاده می‌کند": "Connected — the app uses this path",
+ "اتصال جایگزین": "Fallback connection"
 }

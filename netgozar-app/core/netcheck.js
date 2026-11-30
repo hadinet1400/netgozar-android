@@ -82,43 +82,70 @@ async function run(base) {
   try { host = new URL(base).hostname; } catch (e) {}
   const out = { base, host, steps: [], ok: false, firstFail: '' };
 
-  const add = (id, title, ok, detail) => {
-    out.steps.push({ id, title, status: ok ? 'ok' : 'fail', detail: detail || '' });
+  /**
+   * مرحله‌ها دو سطح دارند:
+   *   ui  = چیزی که کاربر می‌بیند (بدون آدرس سرویس، IP یا مشخصات گواهی)
+   *   raw = متن کامل برای گزارش پشتیبانی
+   */
+  const add = (id, title, ok, detail, raw, ui) => {
+    out.steps.push({ id, title, status: ok ? 'ok' : 'fail', detail: detail || '', raw: raw || detail || '', ui: ui === false ? false : true });
     if (!ok && !out.firstFail) out.firstFail = title;
   };
 
-  if (!host) { add('base', 'آدرس سرویس', false, 'تنظیم نشده'); return out; }
-  add('base', 'آدرس سرویس', true, base);
+  if (!host) { add('base', 'آدرس سرویس', false, 'تنظیم نشده', 'آدرس سرویس تنظیم نشده', false); return out; }
+  add('base', 'آدرس سرویس', true, base, 'آدرس سرویس: ' + base, false);
 
   const lk = await lookupHost(host);
-  add('dns', 'پیدا کردن آدرس سایت (DNS)', lk.ok, lk.ok ? (lk.addrs || []).join(', ') : (lk.error || ''));
+  add('dns', 'پیدا کردن آدرس سایت (DNS)', lk.ok, lk.ok ? 'پیدا شد' : (lk.error || ''),
+      lk.ok ? ('DNS: ' + (lk.addrs || []).join(', ')) : ('DNS: ' + (lk.error || '')));
   if (!lk.ok) return out;
 
   const tc = await tcpConnect(host, 443, 6000);
-  add('tcp', 'اتصال به پورت ۴۴۳', tc.ok, tc.ok ? 'برقرار' : (tc.error || ''));
+  add('tcp', 'اتصال امن به سایت', tc.ok, tc.ok ? 'برقرار' : (tc.error || ''));
   if (!tc.ok) return out;
 
   const ts = await tlsHandshake(host, null, 8000);
-  add('tls', 'گواهی امنیتی سایت', ts.ok, ts.ok ? ('صادرکننده: ' + (ts.issuer || '—') + (ts.days != null ? ' · ' + ts.days + ' روز اعتبار' : '')) : (ts.error || ''));
+  add('tls', 'اعتبار امنیتی سایت', ts.ok,
+      ts.ok ? 'معتبر' : 'گواهی معتبر نیست',
+      ts.ok ? ('گواهی: ' + (ts.issuer || '—') + (ts.days != null ? ' · ' + ts.days + ' روز اعتبار' : '')) : ('گواهی: ' + (ts.error || '')));
   let lenientOk = false;
   if (!ts.ok) {
     const lt = await httpHead(base + '/?check=1', 9000, true);
     lenientOk = !!lt.ok;
-    add('tls-lenient', 'اتصال جایگزین (گواهی ساده‌شده)', lenientOk, lenientOk ? 'کار می‌کند — برنامه از همین مسیر استفاده می‌کند' : (lt.error || 'HTTP ' + (lt.status || '—')));
+    add('tls-lenient', 'اتصال جایگزین', lenientOk,
+        lenientOk ? 'برقرار — برنامه از همین مسیر استفاده می‌کند' : (lt.error || 'HTTP ' + (lt.status || '—')),
+        lenientOk ? 'مسیر جایگزین: برقرار' : ('مسیر جایگزین: ' + (lt.error || 'HTTP ' + (lt.status || '—'))));
   }
 
   const hp = await httpHead(base + '/?check=1', 9000, !ts.ok && lenientOk);
-  add('http', 'پاسخ سرویس', hp.ok, hp.ok ? ('HTTP ' + hp.status + (hp.app ? ' · ' + hp.app : '')) : ('HTTP ' + (hp.status || '—') + (hp.error ? ' · ' + hp.error : '')));
+  add('http', 'پاسخ سرویس', hp.ok,
+      hp.ok ? 'دریافت شد' : 'پاسخ نداد',
+      hp.ok ? ('سرویس: HTTP ' + hp.status + (hp.app ? ' · ' + hp.app : '')) : ('سرویس: HTTP ' + (hp.status || '—') + (hp.error ? ' · ' + hp.error : '')));
   out.ok = hp.ok;
   return out;
 }
 
-/** یک خط خلاصه برای نمایش در عیب‌یابی */
+/** یک خط خلاصه برای نمایش در عیب‌یابی — بدون جزئیات فنی */
 function summary(rep) {
   if (!rep) return 'بررسی نشد';
   if (rep.ok) return 'ارتباط با سایت برقرار است';
-  const step = (rep.steps || []).find(s => s.status === 'fail');
+  const step = (rep.steps || []).find(s => s.status === 'fail' && s.ui !== false);
   return step ? (step.title + ' — ' + (step.detail || 'ناموفق')) : 'ارتباط برقرار نشد';
 }
 
-module.exports = { run, summary };
+/**
+ * فقط مرحله‌هایی که کاربر باید ببیند — سه فیلد قابل‌نمایش.
+ * جزئیات فنی (`raw`) عمداً حذف می‌شود تا هیچ‌وقت به رابط کاربری نرسد.
+ */
+function uiSteps(rep) {
+  return ((rep && rep.steps) || [])
+    .filter(s => s.ui !== false)
+    .map(s => ({ id: s.id, title: s.title, status: s.status, detail: s.detail || '' }));
+}
+
+/** جزئیات کامل برای گزارش پشتیبانی (فقط داخل خودِ گزارش) */
+function diagLines(rep) {
+  return ((rep && rep.steps) || []).map(s => (s.raw || s.detail || '') + ' [' + s.status + ']');
+}
+
+module.exports = { run, summary, uiSteps, diagLines };
