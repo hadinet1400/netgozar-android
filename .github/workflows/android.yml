@@ -31,6 +31,21 @@ jobs:
           fi
           test -f netgozar-android/gradlew
 
+      # هستهٔ Xray اگر داخل بسته نبود، از نسخهٔ رسمی دانلود می‌شود
+      - name: Fetch Xray core
+        run: |
+          if [ -s netgozar-android/app/libs/libxray.aar ]; then
+            echo "core: already present"
+          else
+            echo "core: downloading"
+            mkdir -p netgozar-android/app/libs
+            curl -L --fail --retry 3 -o /tmp/core.zip \
+              https://github.com/XTLS/libXray/releases/download/v26.11.9/libxray-android.zip
+            unzip -j -o /tmp/core.zip 'libxray-android/libXray.aar' -d netgozar-android/app/libs
+            mv netgozar-android/app/libs/libXray.aar netgozar-android/app/libs/libxray.aar
+          fi
+          ls -lh netgozar-android/app/libs/
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
