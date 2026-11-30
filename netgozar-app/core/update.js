@@ -25,10 +25,59 @@ function pushState(sendFn) {
 }
 function cmpVer(a, b) { const pa = String(a || 0).split('.').map(Number), pb = String(b || 0).split('.').map(Number); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; }
 
+function httpText(url, timeout = 15000, lenientTls = false) {
+  return new Promise((res, rej) => {
+    const u = (() => { try { return new URL(url); } catch (e) { return null; } })();
+    if (!u) return rej(new Error('آدرس نامعتبر'));
+    const mod = u.protocol === 'https:' ? https : http;
+    const opt = { timeout, headers: { 'User-Agent': 'NetGozar/' + APP_VERSION, Accept: 'application/json', 'Cache-Control': 'no-cache' } };
+    if (lenientTls) opt.rejectUnauthorized = false;
+    const req = mod.get(url, opt, r => {
+      if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
+        r.resume();
+        let n; try { n = new URL(r.headers.location, url).toString(); } catch (e) { return rej(new Error('تغییر مسیر نامعتبر')); }
+        return httpText(n, timeout, lenientTls).then(res, rej);
+      }
+      if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
+      let b = ''; r.setEncoding('utf8');
+      r.on('data', d => { b += d; if (b.length > 2e6) { r.destroy(); rej(new Error('پاسخ بزرگ است')); } });
+      r.on('end', () => res(b.trim()));
+    });
+    req.on('timeout', () => req.destroy(new Error('زمان پاسخ سرور تمام شد')));
+    req.on('error', e => rej(new Error(netMsg(e))));
+  });
+}
+
+function netMsg(e) {
+  const c = String((e && (e.code || e.message)) || '');
+  if (/ENOTFOUND|EAI_AGAIN/.test(c)) return 'آدرس سایت پیدا نشد (DNS)';
+  if (/ECONNREFUSED/.test(c)) return 'سرور اتصال را رد کرد';
+  if (/ECONNRESET|socket hang up/.test(c)) return 'اتصال قطع شد';
+  if (/ETIMEDOUT|timeout/i.test(c)) return 'زمان پاسخ سرور تمام شد';
+  if (/CERT|SSL|TLS/i.test(c)) return 'خطای امنیتی گواهی سایت';
+  return c || 'خطای شبکه';
+}
+
+/** اول با net (پروکسی/TLS سیستم)، بعد با https خالص */
 async function fetchText(url, timeout = 15000) {
-  const { net: enet } = require('electron');
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeout);
-  try { const r = await enet.fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'NetGozar/' + APP_VERSION, 'Cache-Control': 'no-cache' } }); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.text()).trim(); } finally { clearTimeout(t); }
+  let firstErr = '';
+  try {
+    const { net: enet } = require('electron');
+    if (enet && typeof enet.fetch === 'function') {
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeout);
+      try {
+        const r = await enet.fetch(url, { signal: ac.signal, cache: 'no-store', headers: { 'User-Agent': 'NetGozar/' + APP_VERSION, 'Cache-Control': 'no-cache' } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return (await r.text()).trim();
+      } finally { clearTimeout(t); }
+    }
+  } catch (e) { firstErr = (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : netMsg(e); }
+  try { return await httpText(url, timeout); }
+  catch (e2) {
+    // تلاش آخر: بعضی شبکه‌ها زنجیرهٔ گواهی را کامل نمی‌دهند
+    try { return await httpText(url, timeout, true); }
+    catch (e3) { throw new Error(firstErr ? (firstErr + ' / ' + netMsg(e2)) : netMsg(e3)); }
+  }
 }
 
 /** اطلاعات نسخه از سایت (app-config) — منبع واحد با پنل */
@@ -53,10 +102,11 @@ async function checkUpdate(sendFn, silent = false) {
   try {
     const c = store.load();
     const man = await remoteManifest();
-    if (!man || !man.version) throw new Error('اطلاعات به‌روزرسانی در سایت تنظیم نشده است.');
-    if (!man.url) throw new Error('لینک دانلود نسخهٔ جدید در پنل ثبت نشده است.');
-    if (!/^https:\/\//i.test(String(man.url)) || !/^[a-f0-9]{64}$/i.test(String(man.sha256 || ''))) {
-      throw new Error('نسخهٔ سایت باید https و هش SHA-256 معتبر داشته باشد.');
+    if (!man || !man.version) throw new Error('اطلاعات به‌روزرسانی در سایت تنظیم نشده است (پنل ← تنظیمات ← نسخه).');
+    if (!man.url) throw new Error('لینک دانلود نسخهٔ جدید در پنل ثبت نشده است (پنل ← تنظیمات ← نسخه).');
+    if (!/^https:\/\//i.test(String(man.url))) throw new Error('لینک دانلود باید با https شروع شود.');
+    if (!/^[a-f0-9]{64}$/i.test(String(man.sha256 || ''))) {
+      throw new Error('هش SHA-256 فایل نصبی در پنل ثبت نشده است؛ در پنل «محاسبه» را بزن و ذخیره کن.');
     }
     // فقط دامنهٔ خودمان یا گیت‌هاب برای دانلود فایل نصبی
     try {
@@ -103,6 +153,20 @@ function httpDownload(url, dest, onProgress, redirects = 0) {
   });
 }
 
+/** دانلود با net.fetch (پروکسی سیستم) وقتی https خالص شکست بخورد */
+async function netDownload(url, dest, onProgress) {
+  const { net: enet } = require('electron');
+  if (!enet || typeof enet.fetch !== 'function') throw new Error('روش دوم دانلود در دسترس نیست');
+  const r = await enet.fetch(url, { headers: { 'User-Agent': 'NetGozar/' + APP_VERSION } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = Number(r.headers.get('content-length') || 0) || 0;
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (updateAbort) throw new Error('دانلود لغو شد.');
+  if (onProgress) onProgress({ received: buf.length, total: total || buf.length, percent: 100, speed: 0 });
+  fs.writeFileSync(dest, buf);
+  return { size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+}
+
 async function downloadUpdate(sendFn, background = false) {
   if (state.downloading) throw new Error('دانلود در جریان است.');
   if (!state.url) await checkUpdate(sendFn, true);
@@ -113,7 +177,14 @@ async function downloadUpdate(sendFn, background = false) {
   try {
     try { fs.rmSync(dest, { force: true }); } catch {}
     logger.log('info', background ? 'دانلود خودکار آپدیت…' : 'دانلود آپدیت…');
-    const r = await httpDownload(state.url, dest, p => { state.received = p.received; state.total = p.total; state.percent = Math.round(p.percent * 10) / 10; state.speed = p.speed; pushState(sendFn); });
+    const onP = p => { state.received = p.received; state.total = p.total; state.percent = Math.round(p.percent * 10) / 10; state.speed = p.speed; pushState(sendFn); };
+    let r;
+    try {
+      r = await httpDownload(state.url, dest, onP);
+    } catch (e1) {
+      logger.log('warn', 'دانلود با روش اول نشد (' + e1.message + ') — تلاش دوم با شبکهٔ برنامه');
+      r = await netDownload(state.url, dest, onP);
+    }
     if (r.size < 1e6) { try { fs.rmSync(dest, { force: true }); } catch {} throw new Error('فایل معتبر نیست.'); }
     if (!state.sha256 || r.sha256 !== state.sha256) { try { fs.rmSync(dest, { force: true }); } catch {} throw new Error('هش فایل مطابقت ندارد.'); }
     state.downloadedPath = dest; state.phase = 'ready'; state.percent = 100;

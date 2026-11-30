@@ -104,7 +104,18 @@ console.log('Notices');
   }
 });
 
-/* ۸ — پیش‌پرواز */
+/* ۸ — مسیر به‌روزرسانی (سه روش دریافت + قطع سرور) */
+console.log('Update');
+['primary', 'netonly', 'httpsonly', 'down'].forEach(function (mode) {
+  try {
+    execFileSync(process.execPath, [R('tools/test-update.js'), mode], { stdio: 'pipe', timeout: 40000 });
+    ok('به‌روزرسانی — ' + mode);
+  } catch (e) {
+    bad('به‌روزرسانی — ' + mode, String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-2).join(' | '));
+  }
+});
+
+/* ۹ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });

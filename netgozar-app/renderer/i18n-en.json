@@ -883,5 +883,12 @@
  "بروزرسانی ناموفق: ": "Refresh failed: ",
  "اعلان‌ها دریافت نشد. اتصال اینترنت را بررسی کنید و «بروزرسانی» را بزنید.": "Notices could not be loaded. Check your connection and press Refresh.",
  "هنوز اعلانی منتشر نشده است.": "No notices have been published yet.",
- "در حال بروزرسانی…": "Refreshing…"
+ "در حال بروزرسانی…": "Refreshing…",
+ "به‌روزرسانی نسخه": "App update",
+ "صفحهٔ دانلود": "Download page",
+ "· نسخه جدید": "· new version",
+ "در حال بررسی نسخه…": "Checking version…",
+ "دانلود شروع شد": "Download started",
+ "نسخه فعلی ": "Current version ",
+ "نسخه جدید ": "new "
 }
