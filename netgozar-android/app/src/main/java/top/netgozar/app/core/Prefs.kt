@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
 import org.json.JSONArray
-import org.json.JSONObject
 import java.security.MessageDigest
 
 /**

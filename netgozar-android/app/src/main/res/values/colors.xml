@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ng_bg">#FF0B1220</color>
+    <color name="ng_bg">#FF04080F</color>
     <color name="ng_primary">#FF2DD4BF</color>
-    <color name="ng_icon_bg">#FF0B1220</color>
+    <color name="ng_icon_bg">#FF04080F</color>
 </resources>

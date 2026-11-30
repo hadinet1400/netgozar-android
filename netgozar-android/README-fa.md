@@ -120,6 +120,8 @@ android {
 
 ## ۵) چه چیزی داخل برنامه هست
 
+- **ظاهر یکسان با نسخهٔ ویندوز**: همان پالت «Signal Room»، کارت‌های گرادیانی با نوار فیروزه‌ای،
+  حلقهٔ اتصال مداری، چیپ‌های وضعیت، فونت **Vazirmatn** و آیکون لانچر از همان لوگوی ویندوز.
 - **اتصال**: دکمهٔ اصلی، آمار دانلود/آپلود، اعلان دائمی وضعیت، دکمهٔ قطع در اعلان.
 - **سرورها**: دریافت خودکار از لینک اشتراک با سریال، افزودن لینک دستی
   (vmess / vless / trojan / ss)، علاقه‌مندی، حذف، تست پینگ همه.
@@ -149,7 +151,13 @@ android {
 | «سریال روی دستگاه دیگری فعال است» | قفل دستگاه در سایت | از پشتیبانی بخواهید دستگاه را آزاد کند |
 | اعلان نمی‌آید | اجازهٔ اعلان رد شده | تنظیمات اندروید → برنامه → اعلان‌ها |
 
-## ۸) ساختار پوشه‌ها
+## ۸) فونت و آیکون
+
+فونت **Vazirmatn** (پروانهٔ SIL OFL 1.1) در `app/src/main/res/font/` همراه پروژه است؛
+متن پروانه در `app/src/main/assets/OFL-Vazirmatn.txt` آمده. آیکون برنامه از همان
+لوگوی نسخهٔ ویندوز ساخته شده تا دو نسخه یک برند دیده شوند.
+
+## ۹) ساختار پوشه‌ها
 
 ```
 netgozar-android/
@@ -164,5 +172,5 @@ netgozar-android/
 │		│	├─ core/   (Model, Prefs, Net, Api, Links, AppState, Lang)
 │		│	├─ vpn/    (TunnelService, XrayEngine, XrayConfig, VpnState)
 │		│	└─ ui/     (Theme, App, Home, Servers, Account, Notices, Settings)
-│		└─ res/     (values fa / values-en, xml, drawable, mipmap)
+│		└─ res/     (values fa / values-en, font, xml, drawable, mipmap)
 ```
