@@ -14,9 +14,10 @@ android {
         versionCode = 1605
         versionName = "1.6.5"
 
-        // هستهٔ Xray به‌صورت کتابخانهٔ بومی همراه نسخهٔ اندروید است
+        // هستهٔ Xray (libXray.aar) همراه پروژه است.
+        // گوشی‌های واقعی: arm64-v8a و armeabi-v7a. برای تست روی شبیه‌ساز x86_64 را هم اضافه کنید.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
@@ -84,8 +85,6 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // هستهٔ اتصال (libXray): فایل aar را در app/libs/libxray.aar بگذار
-    // اگر موجود باشد خودکار اضافه می‌شود؛ اگر نباشد برنامه با پیام روشن اجرا می‌شود.
-    val coreAar = file("libs/libxray.aar")
-    if (coreAar.exists()) implementation(files(coreAar))
+    // هستهٔ اتصال Xray — فایل app/libs/libxray.aar داخل پروژه هست
+    implementation(files("libs/libxray.aar"))
 }
