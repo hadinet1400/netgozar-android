@@ -1,6 +1,6 @@
 {
   "name": "netgozar",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "NetGozar — Secure anti-sanction client, DNS manager and gaming optimizer",
   "main": "main.js",
   "author": "NetGozar",
@@ -15,7 +15,8 @@
     "portable": "electron-builder --win portable --x64",
     "audit:files": "node tools/organize.js",
     "i18n": "node tools/check-i18n.js",
-    "i18n:build": "node tools/build-i18n.js"
+    "i18n:build": "node tools/build-i18n.js",
+    "test": "node tools/test.js"
   },
   "devDependencies": {
     "electron": "^33.4.11",

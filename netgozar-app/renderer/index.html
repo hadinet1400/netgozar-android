@@ -20,6 +20,7 @@
 <symbol id="i-logs" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.3M12 19.1v2.3M4.4 7.3l2 1.15M17.6 15.55l2 1.15M4.4 16.7l2-1.15M17.6 8.45l2-1.15"/><circle cx="12" cy="12" r="8.4"/></symbol>
 <symbol id="i-support" viewBox="0 0 24 24"><path d="M20.5 12.2c0 3.9-3.8 7-8.5 7-1 0-2-.14-2.9-.4L4 21l1.3-3.6a6.7 6.7 0 0 1-1.8-4.6c0-3.9 3.8-7 8.5-7s8.5 3.1 8.5 6.8z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4.2 1.5 5.5 1.5 5.5H5s1.5-1.3 1.5-5.5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></symbol>
 <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.8h.01"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5"/><path d="M6.9 6.9a7.5 7.5 0 1 0 10.2 0"/></symbol>
 <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h6l-1.5 8L19 10h-6z"/></symbol>
@@ -341,9 +342,17 @@
       </select>
     </div>
     <div class="btn-row">
-      <button class="primary-btn" id="btnTestAllDns"><svg class="ic"><use href="#i-ping"/></svg> تست همه (۳ نمونه + Jitter)</button>
-      <button class="ghost-btn" id="btnSortDns"><svg class="ic"><use href="#i-list"/></svg> مرتب‌سازی</button>
-      <button class="ghost-btn" id="btnBestDns"><svg class="ic"><use href="#i-bolt"/></svg> اعمال بهترین</button>
+      <button class="primary-btn" id="btnAutoDns" data-i18n-title title="تست و اعمال بهترین DNS با یک کلیک"><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>DNS خودکار</span></button>
+      <button class="ghost-btn" id="btnTestAllDns"><svg class="ic"><use href="#i-ping"/></svg> <span data-i18n>تست همه (۳ نمونه + Jitter)</span></button>
+      <button class="ghost-btn" id="btnSortDns"><svg class="ic"><use href="#i-list"/></svg> <span data-i18n>مرتب‌سازی</span></button>
+      <button class="ghost-btn" id="btnBestDns"><svg class="ic"><use href="#i-check"/></svg> <span data-i18n>اعمال بهترین</span></button>
+      <label class="switch compact"><input type="checkbox" id="dnsHealthyOnly"><span data-i18n>فقط سالم‌ها</span></label>
+    </div>
+    <div class="dns-custom-add">
+      <label class="f"><span data-i18n>DNS اختصاصی من</span><input id="dnsNewName" placeholder="نام (مثلاً DNS من)" data-i18n-ph></label>
+      <label class="f"><span>DNS</span><input id="dnsNewP1" dir="ltr" placeholder="10.0.0.1"></label>
+      <label class="f"><span>DNS 2</span><input id="dnsNewP2" dir="ltr" placeholder="10.0.0.2"></label>
+      <button class="ghost-btn" id="btnAddDns" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
     </div>
     <div class="progress-wrap" id="dnsProgWrap" hidden><div class="progress"><i id="dnsProgBar" style="width:0%"></i></div><span class="muted" id="dnsProgText">—</span></div>
     <div class="dns-groups" id="dnsGroups"></div>
@@ -457,29 +466,59 @@
   <div class="card game-hero" id="gameHero">
     <div class="game-hero-left">
       <div class="game-badge" id="gameBadge"><svg class="ic ic28"><use href="#i-game"/></svg></div>
-      <div><h3 id="gameTitle" data-i18n>حالت بازی خاموش است</h3><p class="muted" id="gameSub" data-i18n>با فعال‌سازی، DNS گیمینگ اعمال و مسیر بازی بهینه می‌شود.</p></div>
+      <div class="game-hero-txt">
+        <h3 id="gameTitle" data-i18n>حالت بازی خاموش است</h3>
+        <p class="muted" id="gameSub" data-i18n>با فعال‌سازی، DNS گیمینگ اعمال و مسیر بازی بهینه می‌شود.</p>
+        <div class="game-status-line" id="gameStatusLine" hidden></div>
+      </div>
     </div>
     <label class="switch big"><input type="checkbox" id="gameModeToggle"><span></span></label>
   </div>
+
   <div class="card">
-    <div class="card-head"><h3 data-i18n>انتخاب بازی</h3><button class="mini-btn" id="btnReloadGames"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
-    <div class="game-grid" id="gameGrid"></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h3 data-i18n>سرورهای پینگ این بازی</h3></div>
-    <div class="gs-list" id="gameServerList"></div>
-    <div class="form-grid" style="margin-top:12px">
-      <label class="f"><span data-i18n>نام سرور</span><input type="text" id="gsName" placeholder="سرور من" data-i18n-ph></label>
-      <label class="f"><span data-i18n>آدرس / IP</span><input type="text" id="gsHost" dir="ltr" placeholder="1.2.3.4"></label>
-      <label class="f"><span data-i18n>پورت</span><input type="number" id="gsPort" dir="ltr" value="443"></label>
-      <button class="primary-btn" id="btnAddGameServer"><svg class="ic"><use href="#i-plus"/></svg> افزودن سرور</button>
-    </div>
-  </div>
-  <div class="two-col">
-    <div class="card">
-      <div class="card-head"><h3 data-i18n>پینگ زنده</h3>
-        <div class="head-tools"><button class="mini-btn" id="btnStartMonitor"><svg class="ic ic14"><use href="#i-play"/></svg> شروع</button><button class="mini-btn" id="btnStopMonitor"><svg class="ic ic14"><use href="#i-pause"/></svg> توقف</button></div>
+    <div class="card-head">
+      <h3 data-i18n>انتخاب بازی</h3>
+      <div class="head-tools">
+        <button class="mini-btn" id="btnCustomGame" type="button" hidden data-i18n>+ بازی خودم</button>
+        <button class="mini-btn" id="btnReloadGames" type="button"><svg class="ic ic14"><use href="#i-refresh"/></svg></button>
       </div>
+    </div>
+    <div class="game-strip" id="gameStrip"></div>
+    <div class="custom-game-list" id="customGameList" hidden></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 data-i18n>DNS بازی</h3>
+      <span class="tag" id="gameDnsTag">—</span>
+    </div>
+    <div class="seg game-dns-modes" id="gameDnsModes">
+      <button type="button" data-gdm="auto" class="on" data-i18n>پیشنهادی برنامه</button>
+      <button type="button" data-gdm="custom" data-i18n>اختصاصی من</button>
+      <button type="button" data-gdm="off" data-i18n>بدون تغییر</button>
+    </div>
+    <div class="game-dns-custom" id="gameDnsCustom" hidden>
+      <div class="form-grid">
+        <label class="f"><span data-i18n>DNS اول</span><input id="gameDnsP1" dir="ltr" placeholder="10.202.10.10"></label>
+        <label class="f"><span data-i18n>DNS دوم (اختیاری)</span><input id="gameDnsP2" dir="ltr" placeholder="10.202.10.11"></label>
+        <button class="ghost-btn" id="btnGameDnsTest" type="button"><svg class="ic ic14"><use href="#i-ping"/></svg> <span data-i18n>تست</span></button>
+        <button class="primary-btn" id="btnGameDnsSave" type="button"><svg class="ic"><use href="#i-save"/></svg> <span data-i18n>ذخیره</span></button>
+      </div>
+      <div class="game-dns-result" id="gameDnsResult"></div>
+    </div>
+    <p class="muted game-dns-note" data-i18n>با روشن‌کردن حالت بازی این DNS اعمال می‌شود و با خاموش‌کردن، DNS قبلی برمی‌گردد.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 data-i18n>پینگ و کیفیت</h3>
+      <div class="head-tools">
+        <button class="mini-btn" id="btnStartMonitor" type="button"><svg class="ic ic14"><use href="#i-play"/></svg> <span data-i18n>شروع پایش</span></button>
+        <button class="mini-btn" id="btnStopMonitor" type="button" hidden><svg class="ic ic14"><use href="#i-pause"/></svg> <span data-i18n>توقف</span></button>
+        <button class="mini-btn" id="btnGamePingTest" type="button"><svg class="ic ic14"><use href="#i-ping"/></svg> <span data-i18n>تست سرورها</span></button>
+      </div>
+    </div>
+    <div class="game-live">
       <div class="ping-live">
         <div class="ping-big"><b id="livePing">—</b><span>ms</span></div>
         <div class="ping-meta">
@@ -488,28 +527,33 @@
           <div><span data-i18n>سرور</span><b id="liveServer">—</b></div>
         </div>
         <div class="ping-chart" id="pingChart"></div>
+        <div class="lag-legend">
+          <span><i class="lg good"></i> <span data-i18n>عالی</span> &lt;40</span><span><i class="lg ok"></i> <span data-i18n>خوب</span> &lt;80</span>
+          <span><i class="lg warn"></i> <span data-i18n>متوسط</span> &lt;150</span><span><i class="lg bad"></i> <span data-i18n>ضعیف</span></span>
+        </div>
+      </div>
+      <div class="game-side">
+        <div class="gs-list" id="gameServerList"></div>
+        <div class="form-grid gs-add">
+          <label class="f"><span data-i18n>نام</span><input type="text" id="gsName" placeholder="سرور من" data-i18n-ph></label>
+          <label class="f"><span data-i18n>آدرس / IP</span><input type="text" id="gsHost" dir="ltr" placeholder="1.2.3.4"></label>
+          <label class="f"><span data-i18n>پورت</span><input type="number" id="gsPort" dir="ltr" value="443"></label>
+          <button class="ghost-btn" id="btnAddGameServer" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
+        </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-head"><h3 data-i18n>تست کیفیت</h3></div>
-      <div class="btn-row"><button class="primary-btn" id="btnGamePingTest"><svg class="ic"><use href="#i-ping"/></svg> تست ۵ نمونه‌ای</button></div>
-      <div class="game-result" id="gameResult"><div class="empty-mini" data-i18n>هنوز تستی انجام نشده.</div></div>
-      <div class="lag-legend">
-        <span><i class="lg good"></i> عالی &lt;40</span><span><i class="lg ok"></i> خوب &lt;80</span>
-        <span><i class="lg warn"></i> متوسط &lt;150</span><span><i class="lg bad"></i> ضعیف</span>
-      </div>
-    </div>
+    <div class="game-result" id="gameResult"><div class="empty-mini" data-i18n>هنوز تستی انجام نشده.</div></div>
   </div>
-  <div class="card">
-    <div class="card-head"><h3 data-i18n>افزودن بازی دلخواه</h3></div>
+
+  <div class="card modal-card" id="customGamePanel" hidden>
+    <div class="card-head"><h3 data-i18n>افزودن بازی دلخواه</h3><button class="mini-btn" id="btnCloseCustomGame" type="button"><svg class="ic ic14"><use href="#i-x"/></svg></button></div>
     <div class="form-grid">
       <label class="f"><span data-i18n>نام بازی</span><input type="text" id="cgName" placeholder="مثلاً Free Fire" data-i18n-ph></label>
-      <label class="f"><span data-i18n>ایموجی</span><input type="text" id="cgEmoji" value="🎯" maxlength="4"></label>
+      <label class="f emoji-pick"><span data-i18n>ایموجی</span><input type="text" id="cgEmoji" value="🎯" maxlength="4" readonly><span class="emoji-choices" id="emojiChoices"></span></label>
       <label class="f"><span data-i18n>سرور پیش‌فرض</span><input type="text" id="cgHost" dir="ltr" placeholder="1.1.1.1"></label>
       <label class="f"><span data-i18n>پورت</span><input type="number" id="cgPort" dir="ltr" value="443"></label>
-      <button class="primary-btn" id="btnAddCustomGame"><svg class="ic"><use href="#i-plus"/></svg> افزودن بازی</button>
+      <button class="primary-btn" id="btnAddCustomGame" type="button"><svg class="ic"><use href="#i-plus"/></svg> <span data-i18n>افزودن بازی</span></button>
     </div>
-    <div class="custom-game-list" id="customGameList"></div>
   </div>
 </section>
 
@@ -541,6 +585,16 @@
       <button class="ghost-btn" id="btnLicBot"><svg class="ic"><use href="#i-bot"/></svg> ربات بله</button>
       <button class="ghost-btn danger" id="btnLicDeactivate"><svg class="ic"><use href="#i-logout"/></svg> خروج از سریال</button>
     </div>
+  </div>
+
+  <div class="card lic-proj" id="licProj">
+    <div class="card-head"><h3 data-i18n>پیش‌بینی مصرف</h3><span class="tag info" id="projTag">۷ روز اخیر</span></div>
+    <div class="kv">
+      <div><span data-i18n>میانگین مصرف روزانه</span><b id="projAvg">—</b></div>
+      <div><span data-i18n>حجم با همین روند تمام می‌شود در</span><b id="projDays">—</b></div>
+      <div><span data-i18n>روزهای باقی‌ماندهٔ اعتبار</span><b id="projExpire">—</b></div>
+    </div>
+    <div class="quota-warn" id="projWarn" hidden></div>
   </div>
 
   <div class="card buy-hero" id="purchaseGuide">
@@ -579,6 +633,19 @@
     </div>
     <div class="doctor-summary" id="doctorSummary" data-i18n>برای شروع «بررسی» را بزنید.</div>
     <div class="doctor-list" id="doctorList"></div>
+  </div>
+
+  <div class="card" id="secCard">
+    <div class="card-head"><h3 data-i18n>تست نشت و امنیت</h3><span class="tag info" id="secTag">—</span></div>
+    <p class="muted" data-i18n>IP خروجی، DNS و مسیر واقعی ترافیک را بررسی می‌کند تا مطمئن شوید چیزی از تونل بیرون نمی‌زند.</p>
+    <div class="btn-row"><button class="primary-btn" id="btnSecTest"><svg class="ic"><use href="#i-shield"/></svg> شروع تست</button></div>
+    <div class="doctor-list" id="secList" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card" id="connHistCard">
+    <div class="card-head"><h3 data-i18n>تاریخچهٔ اتصال</h3><button class="mini-btn" id="btnConnHistClear"><svg class="ic ic14"><use href="#i-trash"/></svg> <span data-i18n>پاک کردن</span></button></div>
+    <p class="muted" data-i18n>آخرین اتصال‌ها و قطع‌ها برای پیدا کردن الگوی ناپایداری.</p>
+    <div class="hist-list" id="connHist"></div>
   </div>
 </section>
 
@@ -697,6 +764,24 @@
       <label class="f"><span data-i18n>نمایش / مخفی</span><input type="text" id="hkWindow" dir="ltr"></label>
       <label class="f"><span data-i18n>اتصال / قطع</span><input type="text" id="hkConnect" dir="ltr"></label>
     </div>
+    <div class="shortcut-list">
+      <div><kbd>Ctrl</kbd>+<kbd>K</kbd><span data-i18n>جستجوی سریع بخش‌ها و دستورها</span></div>
+      <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd><span data-i18n>اتصال / قطع سریع</span></div>
+      <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd><span data-i18n>بروزرسانی اطلاعات</span></div>
+      <div><kbd>Esc</kbd><span data-i18n>بستن پنجره‌ها</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3 data-i18n>ظاهر و دسترسی</h3></div>
+    <div class="form-grid">
+      <label class="f"><span data-i18n>اندازهٔ متن</span>
+        <select id="uiTextSize"><option value="normal" data-i18n>معمولی</option><option value="large" data-i18n>بزرگ</option><option value="xlarge" data-i18n>خیلی بزرگ</option></select>
+      </label>
+      <label class="switch"><input type="checkbox" id="uiTouch"><span data-i18n>حالت لمسی (دکمه‌های بزرگ‌تر)</span></label>
+      <label class="switch"><input type="checkbox" id="uiSimple"><span data-i18n>حالت ساده (پنهان کردن بخش‌های پیشرفته)</span></label>
+    </div>
+    <p class="muted" data-i18n>در حالت ساده فقط خانه، اشتراک من، تنظیمات و پشتیبانی می‌ماند؛ بقیه با خاموش کردن همین گزینه برمی‌گردند.</p>
   </div>
 
   <div class="card">
@@ -813,10 +898,18 @@
 </div>
 
 <div class="toasts" id="toasts"></div>
+<div class="ngpal" id="ngPal" hidden>
+  <div class="ngpal-box" role="dialog" aria-label="جستجوی سریع">
+    <div class="ngpal-top"><svg class="ic"><use href="#i-search"/></svg><input id="ngPalInput" type="search" placeholder="جستجوی بخش یا دستور… (Ctrl+K)" autocomplete="off" spellcheck="false"></div>
+    <div class="ngpal-list" id="ngPalList"></div>
+    <div class="ngpal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> حرکت</span><span><kbd>Enter</kbd> اجرا</span><span><kbd>Esc</kbd> بستن</span></div>
+  </div>
+</div>
 <script src="i18n-en.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="engine.js"></script>
 <script src="extra.js"></script>
+<script src="notices.js"></script>
 </body>
 </html>

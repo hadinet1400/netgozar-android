@@ -447,6 +447,35 @@ function ngUserCreate(array $in) {
     ngLog(null, 'serial_created', $key . ' · ' . $gb . 'GB · ' . $days . 'd');
     return $key;
 }
+/** جدول اعلان‌ها — یک بار در هر درخواست بررسی و در صورت نبود ساخته می‌شود */
+function ngNoticeSchema() {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        ngDb()->exec("CREATE TABLE IF NOT EXISTS ng_notices (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            kind VARCHAR(16) NOT NULL DEFAULT 'text',
+            severity VARCHAR(12) NOT NULL DEFAULT 'info',
+            title_fa VARCHAR(190) NOT NULL DEFAULT '',
+            title_en VARCHAR(190) NOT NULL DEFAULT '',
+            body_fa TEXT NULL,
+            body_en TEXT NULL,
+            media_kind VARCHAR(8) NOT NULL DEFAULT '',
+            media_url VARCHAR(500) NOT NULL DEFAULT '',
+            media_sha256 CHAR(64) NOT NULL DEFAULT '',
+            payload TEXT NULL,
+            audience VARCHAR(16) NOT NULL DEFAULT 'all',
+            pinned TINYINT NOT NULL DEFAULT 0,
+            active TINYINT NOT NULL DEFAULT 1,
+            starts_at INT NULL,
+            expires_at INT NULL,
+            created_at INT NOT NULL DEFAULT 0,
+            views INT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
+}
+
 function ngBotProxy($method, $http) {
     $token = ngGet('bot_token', defined('BALE_BOT_TOKEN_FALLBACK') ? BALE_BOT_TOKEN_FALLBACK : '');
     if ($token === '') ngJson(array('ok' => false, 'error' => 'توکن ربات ذخیره نشده است.'), 400);
@@ -1014,6 +1043,76 @@ try {
         case 'bot-get-webhook': ngBotProxy('getWebhookInfo','GET');
         case 'bot-get-me': ngBotProxy('getMe','GET');
         case 'bot-send-message': ngBotProxy('sendMessage','POST');
+        /* ==================== اعلان‌های برنامه ==================== */
+        case 'notices-list': {
+            ngNoticeSchema();
+            $rows = ngQ("SELECT * FROM ng_notices ORDER BY pinned DESC, created_at DESC LIMIT 200")->fetchAll();
+            $out = array();
+            foreach ($rows as $r) {
+                $pl = array();
+                if (!empty($r['payload'])) { $j = json_decode((string)$r['payload'], true); if (is_array($j)) $pl = $j; }
+                $out[] = array(
+                    'id' => (int)$r['id'], 'kind' => $r['kind'], 'severity' => $r['severity'],
+                    'title_fa' => $r['title_fa'], 'title_en' => $r['title_en'],
+                    'body_fa' => $r['body_fa'], 'body_en' => $r['body_en'],
+                    'media_kind' => $r['media_kind'], 'media_url' => $r['media_url'], 'media_sha256' => $r['media_sha256'],
+                    'payload' => $pl, 'audience' => $r['audience'], 'pinned' => (int)$r['pinned'],
+                    'active' => (int)$r['active'], 'starts_at' => $r['starts_at'], 'expires_at' => $r['expires_at'],
+                    'created_at' => (int)$r['created_at'], 'views' => (int)$r['views']
+                );
+            }
+            ngJson(array('success' => true, 'notices' => $out));
+        }
+        case 'notices-save': {
+            ngNoticeSchema();
+            $in = ngBody();
+            $id = ngInt(isset($in['id']) ? $in['id'] : 0);
+            $kind = ngStr($in, 'kind', 'text');
+            if (!in_array($kind, array('text', 'discount', 'server', 'link', 'poll'), true)) $kind = 'text';
+            $sev = ngStr($in, 'severity', 'info');
+            if (!in_array($sev, array('info', 'success', 'warn', 'danger'), true)) $sev = 'info';
+            $aud = ngStr($in, 'audience', 'all');
+            if (!in_array($aud, array('all', 'licensed', 'guest'), true)) $aud = 'all';
+            $tFa = mb_substr(ngStr($in, 'title_fa'), 0, 190);
+            $tEn = mb_substr(ngStr($in, 'title_en'), 0, 190);
+            if ($tFa === '' && $tEn === '') ngJson(array('error' => 'عنوان اعلان لازم است.'), 400);
+            $bFa = ngStr($in, 'body_fa'); $bEn = ngStr($in, 'body_en');
+            $mKind = ngStr($in, 'media_kind'); if (!in_array($mKind, array('', 'image', 'video'), true)) $mKind = '';
+            $mUrl = ngStr($in, 'media_url');
+            if ($mUrl !== '' && !preg_match('#^https://#i', $mUrl)) ngJson(array('error' => 'آدرس رسانه باید https باشد.'), 400);
+            $mSha = strtolower(ngStr($in, 'media_sha256'));
+            if ($mSha !== '' && !preg_match('/^[a-f0-9]{64}$/', $mSha)) $mSha = '';
+            $payload = isset($in['payload']) ? $in['payload'] : array();
+            $plJson = is_array($payload) ? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}';
+            $pinned = !empty($in['pinned']) ? 1 : 0;
+            $active = array_key_exists('active', $in) ? (!empty($in['active']) ? 1 : 0) : 1;
+            $starts = ngInt(isset($in['starts_at']) ? $in['starts_at'] : 0);
+            $ends = ngInt(isset($in['expires_at']) ? $in['expires_at'] : 0);
+            $startsV = $starts > 0 ? $starts : null;
+            $endsV = $ends > 0 ? $ends : null;
+            if ($startsV && $endsV && $endsV <= $startsV) ngJson(array('error' => 'پایان باید بعد از شروع باشد.'), 400);
+
+            if ($id > 0) {
+                ngQ("UPDATE ng_notices SET kind=?, severity=?, title_fa=?, title_en=?, body_fa=?, body_en=?, media_kind=?, media_url=?, media_sha256=?, payload=?, audience=?, pinned=?, active=?, starts_at=?, expires_at=? WHERE id=?",
+                    array($kind, $sev, $tFa, $tEn, $bFa, $bEn, $mKind, $mUrl, $mSha, $plJson, $aud, $pinned, $active, $startsV, $endsV, $id));
+            } else {
+                ngQ("INSERT INTO ng_notices (kind,severity,title_fa,title_en,body_fa,body_en,media_kind,media_url,media_sha256,payload,audience,pinned,active,starts_at,expires_at,created_at)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    array($kind, $sev, $tFa, $tEn, $bFa, $bEn, $mKind, $mUrl, $mSha, $plJson, $aud, $pinned, $active, $startsV, $endsV, time()));
+                $id = (int)ngDb()->lastInsertId();
+            }
+            ngLog($admin['id'], 'notice_saved', 'id=' . $id . ' kind=' . $kind);
+            ngJson(array('success' => true, 'id' => $id));
+        }
+        case 'notices-delete': {
+            ngNoticeSchema();
+            $in = ngBody();
+            $id = ngInt(isset($in['id']) ? $in['id'] : 0);
+            if ($id <= 0) ngJson(array('error' => 'شناسه لازم است.'), 400);
+            ngQ("DELETE FROM ng_notices WHERE id=?", array($id));
+            ngLog($admin['id'], 'notice_deleted', 'id=' . $id);
+            ngJson(array('success' => true));
+        }
         case 'hash-url': {
             // هش SHA-256 فایل نصبی را از لینک https حساب می‌کند (بدون ذخیرهٔ فایل روی دیسک)
             $in = ngBody();

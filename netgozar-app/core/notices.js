@@ -104,16 +104,21 @@ async function refresh(manual) {
     emit('notices:state', state());
     if (fresh.length) {
       emit('notices:new', { count: fresh.length, items: fresh });
+      const en = (() => { try { return String((cfg() || {}).language || 'fa') === 'en'; } catch (e) { return false; } })();
       if (cfg().notifications !== false) {
         try {
           if (Notification.isSupported()) {
-            const n = new Notification({ title: 'NetGozar — ' + fresh.length + ' اعلان جدید', body: String(fresh[0].title.fa || '').slice(0, 120) });
+            const t0 = fresh[0].title || {};
+            const n = new Notification({
+              title: en ? ('NetGozar — ' + fresh.length + ' new notification' + (fresh.length > 1 ? 's' : '')) : ('NetGozar — ' + fresh.length + ' اعلان جدید'),
+              body: String((en ? (t0.en || t0.fa) : (t0.fa || t0.en)) || '').slice(0, 120)
+            });
             n.on('click', () => { try { BrowserWindow.getAllWindows().forEach(w => { if (!w.isDestroyed()) { w.show(); w.focus(); } }); } catch (e) {} });
             n.show();
           }
         } catch (e) {}
       }
-      log('info', fresh.length + ' اعلان جدید دریافت شد');
+      log('info', en ? (fresh.length + ' new notices received') : (fresh.length + ' اعلان جدید دریافت شد'));
     }
     return state();
   } catch (e) { if (manual) log('warn', 'notices: ' + e.message); return state(); }
@@ -137,12 +142,18 @@ function media(id) {
   if (!n || !n.media || !n.media.url) return Promise.resolve({ ok: false, error: 'رسانه ندارد' });
   if (n.media.kind === 'video') return Promise.resolve({ ok: true, kind: 'video', url: n.media.url });
   const sha = String(n.media.sha256 || '').toLowerCase();
-  const ext = (n.media.url.split('.').pop() || 'png').split('?')[0].replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'png';
+  const em = String(n.media.url).split('?')[0].match(/\.(png|jpe?g|gif|webp)$/i);
+  const ext = em ? em[1].toLowerCase().replace('jpeg', 'jpg') : 'png';
   const key = (sha || crypto.createHash('sha256').update(n.media.url).digest('hex')) + '.' + ext;
   if (!/^[a-f0-9]{64}\.(png|jpg|jpeg|gif|webp)$/i.test(key)) return Promise.resolve({ ok: false, error: 'نام رسانه نامعتبر' });
   const p = path.join(mDir(), key);
   const toUri = buf => {
-    const m = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : 'image/png';
+    // نوع واقعی فایل از روی بایت‌های اول تشخیص می‌شود، نه از نام آدرس
+    let m = 'image/png';
+    if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) m = 'image/jpeg';
+    else if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) m = 'image/png';
+    else if (buf.length > 3 && buf.slice(0, 3).toString('ascii') === 'GIF') m = 'image/gif';
+    else if (buf.length > 11 && buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') m = 'image/webp';
     return { ok: true, kind: 'image', dataUri: 'data:' + m + ';base64,' + buf.toString('base64') };
   };
   try {
