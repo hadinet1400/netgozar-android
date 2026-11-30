@@ -93,7 +93,18 @@ try {
   bad('راه‌اندازی رابط', String(e.stdout || e.message).split('\n').slice(-4).join(' | '));
 }
 
-/* ۷ — پیش‌پرواز */
+/* ۷ — مسیر اعلان‌ها (اصلی، پشتیبان، قطع سرور) */
+console.log('Notices');
+['primary', 'config', 'down'].forEach(function (mode) {
+  try {
+    execFileSync(process.execPath, [R('tools/test-notices.js'), mode], { stdio: 'pipe', timeout: 40000 });
+    ok('اعلان‌ها — ' + mode);
+  } catch (e) {
+    bad('اعلان‌ها — ' + mode, String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-2).join(' | '));
+  }
+});
+
+/* ۸ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });

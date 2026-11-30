@@ -2,7 +2,7 @@
 (function () {
   var NG = window.NetGozar;
   if (!NG) return;
-  var S = { items: [], read: [], unread: 0 }, tries = 0, modal = null;
+  var S = { items: [], read: [], unread: 0, at: 0, error: '', source: '', url: '' }, tries = 0, modal = null;
 
   function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function el(i) { return document.getElementById(i); }
@@ -123,14 +123,50 @@
       '<div class="head-tools"><span class="tag info" id="ngNcCount">0</span>' +
       '<button class="mini-btn" id="ngNcRefresh" type="button">' + (lang() === 'en' ? 'Refresh' : 'بروزرسانی') + '</button>' +
       '<button class="mini-btn" id="ngNcRead" type="button">' + (lang() === 'en' ? 'Mark all read' : 'خواندم همه') + '</button></div></div>' +
+      '<div class="notice-status" id="ngNcStatus"></div>' +
       '<div class="server-list" id="ngNcList"></div>';
     host.insertBefore(c, host.firstChild);
-    el('ngNcRefresh').onclick = function () { NG.noticesRefresh().then(paint); };
+    el('ngNcRefresh').onclick = function () {
+      var b = el('ngNcRefresh'); if (b) { b.disabled = true; }
+      status(lang() === 'en' ? 'Refreshing…' : 'در حال بروزرسانی…', '');
+      Promise.resolve(NG.noticesRefresh()).then(function (r) {
+        if (b) b.disabled = false;
+        paint(r);
+        if (r && r.error) toast((lang() === 'en' ? 'Could not refresh: ' : 'بروزرسانی ناموفق: ') + r.error, 'error');
+      }).catch(function (e) {
+        if (b) b.disabled = false;
+        status((lang() === 'en' ? 'Refresh failed: ' : 'بروزرسانی ناموفق: ') + (e && e.message || ''), 'bad');
+      });
+    };
     el('ngNcRead').onclick = function () { NG.noticesMarkAll().then(paint); };
     return true;
   }
+  function status(text, kind) {
+    var el2 = el('ngNcStatus'); if (!el2) return;
+    el2.textContent = text || '';
+    el2.className = 'notice-status' + (kind ? ' ' + kind : '');
+    el2.hidden = !text;
+  }
+  function stamp(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
+  }
   function paint(st) {
-    if (st) { S.items = st.items || []; S.read = st.read || []; S.unread = st.unread || 0; }
+    if (st) {
+      S.items = st.items || []; S.read = st.read || []; S.unread = st.unread || 0;
+      S.at = st.at || 0; S.error = st.error || ''; S.source = st.source || ''; S.url = st.url || '';
+      if (S.error) {
+        var host = '';
+        try { host = S.url ? new URL(S.url).host : ''; } catch (e) { host = ''; }
+        status((lang() === 'en' ? 'Could not fetch notices: ' : 'دریافت اعلان‌ها ناموفق بود: ') + S.error + (host ? ' (' + host + ')' : ''), 'bad');
+      }
+      else if (S.at) status((lang() === 'en' ? 'Last update: ' : 'آخرین بروزرسانی: ') + stamp(S.at) +
+        (S.items.length ? (lang() === 'en' ? ' · ' + S.items.length + ' notice(s)' : ' · ' + S.items.length + ' اعلان') : ''), '');
+    }
     var badge = el('ngNoticeBadge');
     if (badge) { badge.hidden = !S.unread; badge.textContent = String(S.unread); }
     var nav = document.querySelector('.nav-item[data-page="support"]');
@@ -141,7 +177,13 @@
     }
     var box = el('ngNcList'); if (!box) return;
     var cnt = el('ngNcCount'); if (cnt) cnt.textContent = String(S.items.length);
-    if (!S.items.length) { box.innerHTML = '<div class="empty-mini">' + (lang() === 'en' ? 'No notices.' : 'اعلانی نیست.') + '</div>'; return; }
+    if (!S.items.length) {
+      var msg = S.error
+        ? (lang() === 'en' ? 'Notices could not be loaded. Check your connection and press Refresh.' : 'اعلان‌ها دریافت نشد. اتصال اینترنت را بررسی کنید و «بروزرسانی» را بزنید.')
+        : (lang() === 'en' ? 'No notices yet.' : 'هنوز اعلانی منتشر نشده است.');
+      box.innerHTML = '<div class="empty-mini">' + msg + '</div>';
+      return;
+    }
     box.innerHTML = S.items.map(function (n) {
       var un = S.read.indexOf(n.id) < 0;
       var acts = '';

@@ -129,6 +129,52 @@ function acSupportCanon($landing){
     return array('sub'=>$sub,'items'=>$out,'hours'=>$hours,'chat'=>$chat,'chatLink'=>$link,'chatNumeric'=>acChatIsNumeric($chat));
 }
 
+/** اعلان‌های فعال برای برنامه — همان شکل routes/notices.php تا برنامه یک قالب بشناسد */
+function acNotices(){
+    static $cached=null;
+    if($cached!==null)return $cached;
+    $cached=array();
+    try{
+        $db=acDb();
+        $db->exec("CREATE TABLE IF NOT EXISTS ng_notices (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            kind VARCHAR(16) NOT NULL DEFAULT 'text',
+            severity VARCHAR(12) NOT NULL DEFAULT 'info',
+            title_fa VARCHAR(190) NOT NULL DEFAULT '',
+            title_en VARCHAR(190) NOT NULL DEFAULT '',
+            body_fa TEXT NULL, body_en TEXT NULL,
+            media_kind VARCHAR(8) NOT NULL DEFAULT '',
+            media_url VARCHAR(500) NOT NULL DEFAULT '',
+            media_sha256 CHAR(64) NOT NULL DEFAULT '',
+            payload TEXT NULL,
+            audience VARCHAR(16) NOT NULL DEFAULT 'all',
+            pinned TINYINT NOT NULL DEFAULT 0,
+            active TINYINT NOT NULL DEFAULT 1,
+            starts_at INT NULL, expires_at INT NULL,
+            created_at INT NOT NULL DEFAULT 0,
+            views INT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $now=time();
+        $st=$db->prepare("SELECT * FROM ng_notices WHERE active=1 AND (starts_at IS NULL OR starts_at<=?) AND (expires_at IS NULL OR expires_at>?) ORDER BY pinned DESC, created_at DESC LIMIT 30");
+        $st->execute(array($now,$now));
+        foreach($st->fetchAll() as $r){
+            $pl=array();
+            if(!empty($r['payload'])){ $j=json_decode((string)$r['payload'],true); if(is_array($j))$pl=$j; }
+            $cached[]=array(
+                'id'=>(int)$r['id'],'kind'=>(string)$r['kind'],'severity'=>(string)$r['severity'],
+                'title'=>array('fa'=>(string)$r['title_fa'],'en'=>(string)$r['title_en']),
+                'body'=>array('fa'=>(string)$r['body_fa'],'en'=>(string)$r['body_en']),
+                'media'=>$r['media_url']!==''?array('kind'=>$r['media_kind']?:'image','url'=>(string)$r['media_url'],'sha256'=>(string)$r['media_sha256']):null,
+                'payload'=>$pl,'audience'=>(string)$r['audience'],'pinned'=>(int)$r['pinned']===1,
+                'startsAt'=>$r['starts_at']!==null?(int)$r['starts_at']:null,
+                'expiresAt'=>$r['expires_at']!==null?(int)$r['expires_at']:null,
+                'createdAt'=>(int)$r['created_at']
+            );
+        }
+    }catch(Throwable $e){}
+    return $cached;
+}
+
 function acConfig(){
     $brand=acJson('app_brand',array());
     $bot=(string)(isset($brand['bot'])?$brand['bot']:acGet('bot_username','netgozar_bot'));
@@ -169,6 +215,7 @@ function acConfig(){
         'landing'=>$landing,
         'core'=>$coreBlock,
         'latest'=>array('version'=>acGet('app_version','1.4.0'),'url'=>acGet('app_download_url',''),'sha256'=>strtolower(acGet('app_download_sha256','')),'notes'=>acGet('app_release_notes','')),
+        'notices'=>acNotices(),
         'serverTime'=>time()
     );
 }

@@ -1717,6 +1717,8 @@ function bindAll() {
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); cm('serverModal'); } });
   ck('btnRefreshAll', async function () {
     await loadCfg(); await pullRemote(true); await refreshLic(true); await poll(); await refreshIp(true);
+    // اعلان‌ها هم با همان دکمه بروزرسانی شوند
+    try { if (hasApi('noticesRefresh')) await NG.noticesRefresh(); } catch (e) {}
     if (LOAD[S.page]) LOAD[S.page]();
     toast('بروزرسانی شد', 'info');
   });
@@ -2271,6 +2273,7 @@ var NGPAL = {
     ['سریع‌ترین سرور', function () { var b = $('btnBest'); if (b) b.click(); }],
     ['تست سرعت', function () { var b = $('btnSpeed'); if (b) b.click(); }],
     ['بررسی اتصال', function () { var b = $('btnDoctorRun'); if (b) { go('doctor'); setTimeout(function () { b.click(); }, 120); } }],
+    ['بروزرسانی اعلان‌ها', function () { try { if (hasApi('noticesRefresh')) NG.noticesRefresh(); toast('اعلان‌ها بروزرسانی شد', 'info'); } catch (e) {} }],
     ['بررسی بروزرسانی', function () { var b = $('btnUpdCheck'); if (b) { go('settings'); setTimeout(function () { b.click(); }, 120); } }],
     ['خرید اشتراک', function () { openBot(); }],
     ['تغییر زبان', function () { var b = $('btnLang'); if (b) b.click(); }],
