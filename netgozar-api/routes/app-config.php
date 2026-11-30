@@ -232,7 +232,19 @@ if($action==='build'){
 if($action==='save'){
     if(!acAuth())acOut(array('error'=>'نیاز به ورود','code'=>'AUTH'),401);
     $in=acBody(); unset($in['token']);
-    if(isset($in['landing']))acSave('app_landing',$in['landing']);
+    if(isset($in['landing'])){
+        // آینهٔ اعلان‌ها نباید با ذخیرهٔ صفحهٔ سایت پاک شود
+        $land=$in['landing'];
+        if(is_array($land) && !array_key_exists('notices',$land)){
+            $old=acJson('app_landing',array());
+            if(is_array($old) && array_key_exists('notices',$old))$land['notices']=$old['notices'];
+        }
+        acSave('app_landing',$land);
+    }
+    if(isset($in['about']) && is_array($in['about']) && !array_key_exists('notices',$in['about'])){
+        $oldAbout=acJson('app_about',array());
+        if(is_array($oldAbout) && array_key_exists('notices',$oldAbout))$in['about']['notices']=$oldAbout['notices'];
+    }
     $map=array('brand'=>'app_brand','about'=>'app_about','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites');
     foreach($map as $k=>$key) if(array_key_exists($k,$in))acSave($key,$in[$k]);
     acCacheFlush();

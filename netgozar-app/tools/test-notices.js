@@ -61,7 +61,9 @@ https.get = function (url, opts, cb) {
   res.setEncoding = () => {};
   res.resume = () => {};
   let body = '', status = 404;
-  if (hasNotices && mode !== 'config' && mode !== 'down') { status = 200; body = JSON.stringify({ ok: true, notices: [NOTICE], at: 1 }); }
+  if (hasNotices && mode !== 'config' && mode !== 'landing' && mode !== 'about' && mode !== 'down') { status = 200; body = JSON.stringify({ ok: true, notices: [NOTICE], at: 1 }); }
+  else if (hasConfig && mode === 'landing') { status = 200; body = JSON.stringify({ plans: [], landing: { notices: [NOTICE] }, serverTime: 1 }); }
+  else if (hasConfig && mode === 'about') { status = 200; body = JSON.stringify({ plans: [], about: { notices: [NOTICE] }, serverTime: 1 }); }
   else if (hasConfig && mode !== 'down') { status = 200; body = JSON.stringify({ plans: [], notices: [NOTICE], serverTime: 1 }); }
   res.statusCode = status;
   process.nextTick(() => { if (typeof cb === 'function') cb(res); res.emit('data', body || 'Not Found'); res.emit('end'); });
@@ -79,7 +81,7 @@ https.get = function (url, opts, cb) {
     if (!st.error) { fs.writeSync(2, ('FAIL: expected an error message in state').replace(/\n$/, '') + '\n'); bad++; }
   } else {
     if (n !== 1) { fs.writeSync(2, ('FAIL: expected 1 notice, got ' + n).replace(/\n$/, '') + '\n'); bad++; }
-    const want = mode === 'config' ? 'config' : 'notices';
+    const want = mode === 'config' ? 'config' : mode === 'landing' ? 'landing' : mode === 'about' ? 'about' : 'notices';
     if (st.source !== want) { fs.writeSync(2, ('FAIL: expected source ' + want + ', got ' + st.source).replace(/\n$/, '') + '\n'); bad++; }
     const handlers = require(electronPath).__handlers;
     const list = handlers.get('notices:list') ? await handlers.get('notices:list')() : null;

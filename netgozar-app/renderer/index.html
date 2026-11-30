@@ -261,6 +261,10 @@
         </select>
       </div>
     </div>
+    <div class="grp-bar">
+      <div class="grp-chips" id="srvGroupChips"></div>
+      <button class="mini-btn" id="btnGroupNew" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>گروه جدید</span></button>
+    </div>
     <div class="btn-row">
       <button class="ghost-btn sm" id="btnPingAll"><svg class="ic ic14"><use href="#i-ping"/></svg> پینگ همه</button>
       <button class="ghost-btn sm" id="btnSpeedAll"><svg class="ic ic14"><use href="#i-gauge"/></svg> تست سرعت همه</button>
@@ -820,25 +824,6 @@
   </div>
 
   <div class="card">
-    <div class="card-head"><h3 data-i18n>به‌روزرسانی</h3></div>
-    <div class="form-grid">
-      <label class="switch"><input type="checkbox" id="setUpdAutoCheck"><span data-i18n>بررسی خودکار</span></label>
-      <label class="switch"><input type="checkbox" id="setUpdAutoDownload"><span data-i18n>دانلود خودکار</span></label>
-      <label class="switch"><input type="checkbox" id="setUpdInstallOnExit"><span data-i18n>نصب هنگام خروج</span></label>
-    </div>
-    <div class="upd-state"><span class="tag" id="updTag">—</span><span class="muted" id="updText" data-i18n>بررسی نشده.</span></div>
-    <div class="progress-wrap" id="updProgWrap" hidden><div class="progress"><i id="updBar" style="width:0%"></i></div><span class="muted" id="updProgText">—</span></div>
-    <div class="btn-row">
-      <button class="primary-btn" id="btnUpdCheck"><svg class="ic"><use href="#i-refresh"/></svg> بررسی</button>
-      <button class="ghost-btn" id="btnUpdDownload" hidden><svg class="ic"><use href="#i-down"/></svg> دانلود</button>
-      <button class="ghost-btn" id="btnUpdInstall" hidden><svg class="ic"><use href="#i-bolt"/></svg> نصب</button>
-      <button class="ghost-btn" id="btnUpdCancel" hidden><svg class="ic"><use href="#i-pause"/></svg> لغو</button>
-      <button class="ghost-btn" id="btnUpdSkip" hidden data-i18n>رد این نسخه</button>
-      <button class="ghost-btn" id="btnUpdFolder"><svg class="ic"><use href="#i-folder"/></svg> پوشه</button>
-    </div>
-  </div>
-
-  <div class="card">
     <div class="card-head"><h3 data-i18n>پشتیبان</h3></div>
     <div class="btn-row">
       <button class="ghost-btn" id="btnBackupExport"><svg class="ic"><use href="#i-export"/></svg> خروجی</button>
@@ -911,13 +896,22 @@
 </main>
 </div>
 
+<div class="modal" id="groupModal">
+<div class="modal-box">
+  <div class="modal-head"><h3 data-i18n>انتقال به گروه</h3><button class="icon-btn" data-close-modal="groupModal"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <p class="muted" id="groupPickTitle"></p>
+  <div class="group-pick" id="groupPickList"></div>
+  <div class="btn-row"><button class="ghost-btn sm" id="btnGroupPickNew"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>گروه جدید و انتقال</span></button></div>
+</div>
+</div>
+
 <div class="modal" id="serverModal">
 <div class="modal-box">
   <div class="modal-head"><h3 data-i18n>ویرایش سرور</h3><button class="icon-btn" data-close-modal="serverModal"><svg class="ic"><use href="#i-x"/></svg></button></div>
   <div class="form-grid three">
     <label class="f"><span data-i18n>نام</span><input type="text" id="edName"></label>
     <label class="f"><span data-i18n>کشور</span><input type="text" id="edCountry" dir="ltr" maxlength="3"></label>
-    <label class="f"><span data-i18n>گروه</span><input type="text" id="edGroup"></label>
+    <label class="f"><span data-i18n>گروه</span><select id="edGroupSel"></select></label>
     <label class="f"><span data-i18n>آدرس</span><input type="text" id="edAddress" dir="ltr"></label>
     <label class="f"><span data-i18n>پورت</span><input type="number" id="edPort" dir="ltr"></label>
     <label class="f"><span data-i18n>پروتکل</span><select id="edType"><option>vless</option><option>vmess</option><option>trojan</option><option>ss</option></select></label>

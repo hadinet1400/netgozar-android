@@ -235,7 +235,8 @@ function run() {
 
   // init در app.js خودش اجرا می‌شود چون readyState کامل است
   return new Promise(res => {
-    setTimeout(() => {
+    setTimeout(async () => {
+      const out = [];
       // بررسی وضعیت رندر: تعداد سرور در صفحه
       ['home','servers','subs','dns','routing','gaming','license','doctor','logs','settings','support','about'].forEach(function (pg) {
         try { ctx.go(pg); } catch (e) { fail('go(' + pg + ')', e); }
@@ -244,8 +245,19 @@ function run() {
         try { if (typeof ctx[fn] === 'function') ctx[fn](); } catch (e) { fail(fn, e); }
       });
       try { ctx.go('servers'); } catch (e) { fail('go(servers) again', e); }
+      // گروه‌بندی: ساخت گروه و انتقال یک سرور
+      try {
+        const g = await ctx.createGroup('گروه آزمون');
+        if (!g) fail('createGroup', new Error('no group'));
+        else {
+          await ctx.moveServersToGroup([CONFIG.servers[0].id], g.id);
+          const sl = doc.getElementById('serverList');
+          const html = sl ? String(sl.innerHTML) : '';
+          out.push('group section: ' + (html.indexOf('grp-sec') >= 0 ? 'yes' : 'no'));
+          out.push('group name shown: ' + (html.indexOf('گروه آزمون') >= 0 ? 'yes' : 'no'));
+        }
+      } catch (e) { fail('group flow', e); }
       const srv = doc.getElementById('serverList');
-      const out = [];
       out.push('servers rendered: ' + (srv && srv.innerHTML ? (srv.innerHTML.match(/srv/g) || []).length : 0));
       const dns = doc.getElementById('dnsGroups');
       out.push('dns rendered: ' + (dns && dns.innerHTML ? dns.innerHTML.length : 0));
