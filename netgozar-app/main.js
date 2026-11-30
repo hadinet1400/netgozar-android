@@ -100,7 +100,7 @@ try { const im = require('./core/i18n-main'); mt = im.t; } catch (e) {}
 const M = {};
 ['logger', 'store', 'icons', 'firewall', 'dns', 'network', 'rules', 'serial', 'gaming', 'xray',
  'subscriptions', 'doctor', 'update', 'license', 'cloudsub', 'brand', 'extras', 'telemetry',
- 'corefetch', 'lock', 'usage', 'settings'].forEach(n => { M[n] = core[n] || load('./core/' + n); });
+ 'corefetch', 'lock', 'usage', 'settings', 'notices'].forEach(n => { M[n] = core[n] || load('./core/' + n); });
 
 function log(l, m) { try { if (M.logger && M.logger.log) M.logger.log(l, String(m)); } catch (e) {} }
 function cfg() { try { return (M.store && M.store.load ? M.store.load() : {}) || {}; } catch (e) { return {}; } }
@@ -606,27 +606,56 @@ async function gameHealth(key, onEach, conc) {
   out.sort((a, b) => (a.score == null ? 1e9 : a.score) - (b.score == null ? 1e9 : b.score));
   return out;
 }
+/**
+ * حالت بازی: DNS بازی همیشه اعمال می‌شود (نه فقط هنگام خطا).
+ * سه حالت پشتیبانی می‌شود: اختصاصی کاربر، پیشنهادی برنامه، یا بدون تغییر.
+ */
 async function gameActivate(key) {
   const r = await callMod('gaming', ['activate', 'enable', 'start'], [key], null);
   const c = cfg();
+  const prev = c.dnsGamePrev || null;
+  const mode = (c.gameDns && c.gameDns.mode) || 'auto';
   const gm = Object.assign({}, c.gameMode || {}, { enabled: true, game: key || 'pubg' });
-  saveCfg({ gameMode: gm });
-  if (!r || r.ok === false) {
-    try {
-      const g = (c.dnsProviders || []).find(p => ['gaming', 'game'].indexOf(String(p.category || '').toLowerCase()) >= 0);
-      if (g && g.primary) await applyDns(g.primary, g.secondary, c.selectedAdapter || '');
-    } catch (e) {}
-  }
+  let dnsApplied = null;
+  try {
+    if (mode !== 'off') {
+      // DNS قبلی را نگه می‌داریم تا هنگام خاموش‌کردن برگردانیم
+      if (!prev) {
+        const cur = c.dns || {};
+        saveCfg({ dnsGamePrev: { mode: cur.mode || 'default', name: cur.name || '', primary: cur.primary || '', secondary: cur.secondary || '' } });
+      }
+      let p1 = '', p2 = '', nm = '';
+      if (mode === 'custom') {
+        p1 = String((c.gameDns && c.gameDns.primary) || '').trim();
+        p2 = String((c.gameDns && c.gameDns.secondary) || '').trim();
+        nm = (c.gameDns && c.gameDns.name) || 'DNS بازی (اختصاصی)';
+      }
+      if (!p1) {
+        const g = (c.dnsProviders || []).find(p => ['gaming', 'game'].indexOf(String(p.category || '').toLowerCase()) >= 0);
+        if (g && g.primary) { p1 = g.primary; p2 = g.secondary || ''; nm = g.name || 'DNS بازی'; }
+      }
+      if (p1) { await applyDns(p1, p2, c.selectedAdapter || ''); dnsApplied = { primary: p1, secondary: p2, name: nm, mode }; }
+    }
+  } catch (e) { log('warn', 'DNS بازی اعمال نشد: ' + (e && e.message)); }
+  saveCfg({ gameMode: gm, gameDnsApplied: dnsApplied || { mode: 'off' } });
   emit('config:changed', cfg());
-  return (r && r.ok !== false) ? r : { ok: true, game: gm.game };
+  return Object.assign({ ok: true, game: gm.game, dns: dnsApplied }, (r && r.ok !== false) ? r : {});
 }
 async function gameDeactivate() {
   const r = await callMod('gaming', ['deactivate', 'disable', 'stop'], [], null);
   const c = cfg();
-  saveCfg({ gameMode: Object.assign({}, c.gameMode || {}, { enabled: false }) });
+  // DNS قبلی را برگردان تا کاربر روی تنظیم بازی گیر نکند
+  try {
+    const prev = c.dnsGamePrev;
+    if (prev) {
+      if (prev.primary) await applyDns(prev.primary, prev.secondary || '', c.selectedAdapter || '');
+      else if (M.dns && M.dns.resetDns) await M.dns.resetDns(c.selectedAdapter || '');
+    }
+  } catch (e) { log('warn', 'بازگردانی DNS ناموفق: ' + (e && e.message)); }
+  saveCfg({ gameMode: Object.assign({}, c.gameMode || {}, { enabled: false }), dnsGamePrev: null, gameDnsApplied: null });
   stopGameMon();
   emit('config:changed', cfg());
-  return (r && r.ok !== false) ? r : { ok: true };
+  return Object.assign({ ok: true }, (r && r.ok !== false) ? r : {});
 }
 async function gamePing(key, idx) {
   const list = gameServers(key);
@@ -1024,6 +1053,25 @@ function registerAll() {
   handleVal('gaming:health', async k => gameHealth(k, row => emit('gaming:health', row), 8), []);
   handleVal('gaming:best', async k => { const h = await gameHealth(k, null, 10); return h.find(x => x.ok) || null; }, null);
   handleVal('gaming:list', () => gameCatalog(), []);
+  handle('gaming:testDns', async p => {
+    const host = String((p && p.primary) || '').trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return { ok: false, error: 'آدرس DNS نامعتبر است' };
+    try {
+      if (M.dns && M.dns.probeDns) {
+        const r = await M.dns.probeDns(host);
+        return { ok: r && r.latency != null, latency: r ? r.latency : null, method: r ? r.method : null };
+      }
+    } catch (e) { return { ok: false, error: e.message }; }
+    return { ok: false, error: 'ماژول DNS نیست' };
+  });
+  handle('gaming:setDns', p => {
+    const cur = cfg();
+    const src = p && typeof p === 'object' ? p : {};
+    const mode = ['auto', 'custom', 'off'].indexOf(String(src.mode)) >= 0 ? src.mode : 'auto';
+    saveCfg({ gameDns: { mode, primary: String(src.primary || '').trim(), secondary: String(src.secondary || '').trim(), name: String(src.name || '').trim() } });
+    emit('config:changed', cfg());
+    return { ok: true, gameDns: cfg().gameDns };
+  });
   handle('gaming:activate', k => gameActivate(k));
   handle('gaming:deactivate', () => gameDeactivate());
   handleVal('gaming:pingTest', (g, i) => gamePing(typeof g === 'string' ? g : (g && g.game), i), { latency: null });

@@ -705,3 +705,132 @@ svg.ic{contain:layout}
   .conn-btns .primary-btn{grid-column:1 / -1}
   .smart-hint{text-align:center}
 }
+
+/* ================= صفحهٔ بازی — چیدمان فشرده ================= */
+.game-hero-txt{min-width:0}
+.game-status-line{
+  margin-top:6px;font-size:11.5px;line-height:1.7;color:var(--teal);
+  font-family:"Cascadia Mono",Consolas,monospace;
+}
+.game-status-line:not([hidden]){display:block}
+
+/* نوار افقی بازی‌ها */
+.game-strip{
+  display:flex;gap:9px;overflow-x:auto;padding:2px 2px 8px;
+  scroll-snap-type:x proximity;scrollbar-width:thin;
+}
+.game-strip::-webkit-scrollbar{height:6px}
+.game-chip{
+  position:relative;flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:9px 14px;border-radius:13px;background:rgba(120,180,225,.05);
+  border:1px solid var(--line);color:var(--muted);font-size:12.5px;font-weight:800;
+  transition:all var(--fast);scroll-snap-align:start;white-space:nowrap;
+}
+.game-chip .ge{font-size:18px;line-height:1}
+.game-chip:hover{color:var(--text);border-color:var(--line3)}
+.game-chip.on{
+  color:#041820;border-color:transparent;
+  background:linear-gradient(135deg,var(--acid),var(--teal));
+  box-shadow:0 6px 20px rgba(163,230,53,.22);
+}
+.game-chip .gx{
+  margin-inline-start:2px;width:17px;height:17px;border-radius:50%;
+  display:grid;place-items:center;font-size:13px;line-height:1;
+  background:rgba(0,0,0,.18);color:inherit;opacity:.7;
+}
+.game-chip .gx:hover{opacity:1;background:rgba(255,84,112,.9);color:#fff}
+
+/* کارت پینگ و کیفیت: چیدمان دو ستونی */
+.game-live{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.game-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gs-add{grid-template-columns:1fr 1fr;gap:8px}
+.gs-add .f{flex:1 1 100%}
+.gs-add button{grid-column:1 / -1}
+
+/* حالت‌های DNS بازی */
+.game-dns-modes{width:100%;display:flex}
+.game-dns-modes button{flex:1 1 0;text-align:center}
+.game-dns-custom{margin-top:12px}
+.game-dns-result{margin-top:8px;font-size:12px;font-weight:700;min-height:18px}
+.game-dns-result.ok{color:var(--ok)}
+.game-dns-result.bad{color:var(--danger)}
+.game-dns-note{margin-top:10px;font-size:11.5px}
+
+/* پنل بازی دلخواه + انتخاب ایموجی */
+.modal-card{border-color:rgba(168,121,255,.35);background:linear-gradient(160deg,rgba(168,121,255,.08),var(--surface))}
+.emoji-pick{position:relative}
+.emoji-pick input{font-size:18px;text-align:center;cursor:pointer}
+.emoji-choices{
+  display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;
+}
+.emoji-btn{
+  width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
+  font-size:16px;background:rgba(120,180,225,.05);border:1px solid var(--line);
+  transition:all var(--fast);
+}
+.emoji-btn:hover{border-color:var(--line3);transform:translateY(-1px)}
+.emoji-btn.on{border-color:var(--teal);background:rgba(45,212,191,.16)}
+
+@media(max-width:980px){
+  .game-live{grid-template-columns:1fr}
+  .game-dns-modes{flex-direction:column}
+}
+@media(max-width:640px){
+  .game-hero{gap:12px}
+  .game-hero-left{gap:11px}
+  .game-chip{padding:8px 11px;font-size:11.5px}
+  .gs-add{grid-template-columns:1fr}
+  .game-status-line{font-size:10.5px}
+}
+.seg button.on{color:#041820;background:linear-gradient(135deg,var(--teal),var(--cyan))}
+
+/* ================= صفحهٔ DNS — افزودنی‌ها ================= */
+.dns-custom-add{
+  display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:10px;
+  align-items:end;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);
+}
+.switch.compact{padding:7px 11px;font-size:11.5px;white-space:nowrap}
+.dns-row.pinned{border-color:rgba(168,121,255,.42);background:rgba(168,121,255,.06)}
+.dns-actions .mini-btn{width:30px}
+@media(max-width:860px){
+  .dns-custom-add{grid-template-columns:1fr 1fr}
+  .dns-custom-add button{grid-column:1 / -1}
+}
+
+/* ---------- جستجوی سریع (Ctrl+K) ---------- */
+.ngpal{position:fixed;inset:0;z-index:200;display:grid;place-items:start center;padding-top:12vh;background:rgba(2,6,12,.72)}
+.ngpal[hidden]{display:none}
+.ngpal-box{width:min(560px,92vw);border-radius:16px;background:var(--panel,#0d1420);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden}
+.ngpal-top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ngpal-top input{flex:1;min-width:0;background:none;border:0;outline:0;color:inherit;font:inherit;font-size:15px}
+.ngpal-list{max-height:min(52vh,380px);overflow:auto;padding:6px}
+.ngpal-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.ngpal-item em{font-style:normal;font-size:11px;opacity:.55}
+.ngpal-item.on,.ngpal-item:hover{background:rgba(34,211,238,.12)}
+.ngpal-foot{display:flex;gap:16px;padding:9px 16px;border-top:1px solid var(--line);font-size:11px;opacity:.6}
+.ngpal-foot kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-inline-end:3px;border-radius:5px;border:1px solid var(--line);font-family:inherit;font-size:10px;text-align:center}
+body.ngpal-open{overflow:hidden}
+
+/* ---------- میان‌بر صفحه‌کلید، اندازهٔ متن، حالت لمسی و ساده ---------- */
+.shortcut-list{display:grid;gap:7px;margin-top:12px;font-size:12px}
+.shortcut-list>div{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;background:rgba(4,8,15,.42);border:1px solid var(--line)}
+.shortcut-list>div>span{margin-inline-start:auto;color:var(--muted)}
+.shortcut-list kbd{min-width:22px;padding:1px 6px;border-radius:6px;border:1px solid var(--line2);font-family:inherit;font-size:10.5px;text-align:center;background:rgba(120,180,225,.08)}
+body.text-lg{font-size:15.5px}
+body.text-xlarge{font-size:17px}
+body.text-xlarge .nav-item,body.text-xlarge .btn{font-size:14px}
+body.touch .primary-btn,body.touch .ghost-btn,body.touch .mini-btn,body.touch .nav-item{min-height:44px}
+body.touch .mini-btn{padding:8px 13px}
+body.simple-mode .nav-item[data-page="servers"],body.simple-mode .nav-item[data-page="subs"],
+body.simple-mode .nav-item[data-page="dns"],body.simple-mode .nav-item[data-page="routing"],
+body.simple-mode .nav-item[data-page="gaming"],body.simple-mode .nav-item[data-page="doctor"],
+body.simple-mode .nav-item[data-page="logs"],body.simple-mode .nav-item[data-page="about"]{display:none}
+
+/* ---------- تاریخچهٔ اتصال ---------- */
+.hist-list{display:grid;gap:7px;margin-top:12px}
+.hist-row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(4,8,15,.42);border:1px solid var(--line);font-size:12px}
+.hist-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.hist-row em{font-style:normal;color:var(--muted);font-size:11px;flex:0 0 auto}
+
+/* قیمت هر گیگ روی کارت پلن */
+.plan-per{font-size:11px;color:var(--muted);margin-top:2px}

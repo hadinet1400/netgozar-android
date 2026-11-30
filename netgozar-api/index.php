@@ -77,6 +77,9 @@ try {
     elseif ($path === 'routes/panel-sync.php' || str_starts_with($path, 'routes/panel-sync')) {
         require __DIR__ . '/routes/panel-sync.php';
     }
+    elseif ($path === 'routes/notices.php' || str_starts_with($path, 'routes/notices')) {
+        require __DIR__ . '/routes/notices.php';
+    }
     elseif ($path === 'routes/site.php' || str_starts_with($path, 'routes/site.php')) {
         require __DIR__ . '/routes/site.php';
     }

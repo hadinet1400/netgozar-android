@@ -637,6 +637,7 @@ function jit(a) { if (a.length < 2) return 0; let s = 0; for (let i = 1; i < a.l
 function dsc(r) { if (!r || r.latency == null) return 9999; return Math.round(r.latency + (r.jitter || 0) * 2.5 + (r.loss || 0) * 40); }
 function renderDnsPage() {
   const c = S.cfg || {}, d = c.dns || {};
+  loadDnsCache();
   T('dnsCurrent', 'DNS فعلی: ' + (d.primary ? d.primary + (d.secondary ? ' / ' + d.secondary : '') + ' — ' + (d.name || '') : 'پیش‌فرض شبکه'));
   SV('dnsP1', d.primary || ''); SV('dnsP2', d.secondary || '');
   NG.getAdapters().then(function (l) {
@@ -649,19 +650,37 @@ function renderDnsPage() {
 }
 function dnsRow(p, r, rank, ranked) {
   const lat = r && r.latency, cl = lc(lat), best = ranked && rank === 1 && lat != null;
-  return '<div class="dns-row' + (best ? ' best' : '') + '"><div class="dns-rank">' + rank + '</div>' +
-    '<div class="dns-info"><div class="dns-name">' + E(p.name) + ' <span class="tag">' + E(p.tag || '') + '</span>' + (best ? ' <span class="tag ok">بهترین</span>' : '') + '</div>' +
+  const pinned = !!(S.cfg && (S.cfg.dnsPinned || []).indexOf(p.id) >= 0);
+  const own = String(p.id || '').indexOf('own-') === 0;
+  return '<div class="dns-row' + (best ? ' best' : '') + (pinned ? ' pinned' : '') + '"><div class="dns-rank">' + rank + '</div>' +
+    '<div class="dns-info"><div class="dns-name">' + E(p.name) + ' <span class="tag">' + E(p.tag || '') + '</span>' + (best ? ' <span class="tag ok">بهترین</span>' : '') + (pinned ? ' <span class="tag in">📌</span>' : '') + '</div>' +
     '<div class="dns-ips">' + E(p.primary) + (p.secondary ? ' · ' + E(p.secondary) : '') + '</div></div>' +
     '<div class="dns-lat"><div class="lat-bar lat-' + cl + '"><i style="width:' + lp(lat) + '%"></i></div>' +
     '<span class="lat-val lat-' + cl + '">' + (lat != null ? lat + ' ms' : (r ? 'ناموفق' : '—')) + '</span></div>' +
     '<div class="dns-extra">' + (r ? '<span>J:' + (r.jitter == null ? '—' : r.jitter) + '</span><span>L:' + (r.loss || 0) + '%</span><span>S:' + dsc(r) + '</span>' : '') + '</div>' +
     '<div class="dns-actions"><button class="mini-btn" data-d="test" data-id="' + E(p.id) + '">' + ic('ping') + '</button>' +
-    '<button class="mini-btn" data-d="use" data-id="' + E(p.id) + '">' + ic('check') + '</button></div></div>';
+    '<button class="mini-btn" data-d="copy" data-id="' + E(p.id) + '">' + ic('copy') + '</button>' +
+    '<button class="mini-btn" data-d="pin" data-id="' + E(p.id) + '">' + ic('star') + '</button>' +
+    '<button class="mini-btn" data-d="use" data-id="' + E(p.id) + '">' + ic('check') + '</button>' +
+    (own ? '<button class="mini-btn" data-d="del" data-id="' + E(p.id) + '">' + ic('trash') + '</button>' : '') +
+    '</div></div>';
+}
+function allDnsProviders() {
+  const base = (S.cfg && S.cfg.dnsProviders) || [];
+  const own = (S.cfg && S.cfg.dnsOwn) || [];
+  return base.concat(own);
 }
 function renderDnsGroups() {
   const box = $('dnsGroups'); if (!box) return;
-  const f = V('dnsCatFilter'), ps = (S.cfg && S.cfg.dnsProviders) || [], gr = {};
-  ps.forEach(function (p) { const c = p.category || 'public'; if (f && c !== f) return; (gr[c] = gr[c] || []).push(p); });
+  const f = V('dnsCatFilter'), ps = allDnsProviders(), gr = {};
+  const healthyOnly = !!($('dnsHealthyOnly') && $('dnsHealthyOnly').checked);
+  const pinned = (S.cfg && S.cfg.dnsPinned) || [];
+  ps.forEach(function (p) {
+    const c = p.category || 'public';
+    if (f && c !== f) return;
+    if (healthyOnly && S.dns[p.id] && S.dns[p.id].latency == null) return;
+    (gr[c] = gr[c] || []).push(p);
+  });
   const ks = Object.keys(gr).sort(function (a, b) { return ((DCAT[a] && DCAT[a].o) || 9) - ((DCAT[b] && DCAT[b].o) || 9); });
   if (!ks.length) { box.innerHTML = '<div class="empty">موردی نیست.</div>'; return; }
   const srt = box._s;
@@ -669,6 +688,8 @@ function renderDnsGroups() {
     const m = DCAT[k] || { l: k, i: 'globe' };
     let rows = gr[k].map(function (p) { return { p: p, r: S.dns[p.id] || null }; });
     if (srt) rows.sort(function (a, b) { return dsc(a.r) - dsc(b.r); });
+    // موارد پین‌شده همیشه بالای گروه
+    rows.sort(function (a, b) { return (pinned.indexOf(b.p.id) >= 0 ? 1 : 0) - (pinned.indexOf(a.p.id) >= 0 ? 1 : 0); });
     const dn = rows.filter(function (x) { return x.r; }).length;
     return '<div class="dns-group"><div class="dns-group-head"><span class="gi">' + ic(m.i, 'ic18') + '</span><span>' + m.l + '</span><span class="gc">' + dn + '/' + rows.length + '</span></div>' +
       '<div class="dns-rows">' + rows.map(function (x, i) { return dnsRow(x.p, x.r, i + 1, srt); }).join('') + '</div></div>';
@@ -686,9 +707,61 @@ async function dnsOne(p) {
   return { latency: Math.round(sm.reduce(function (a, b) { return a + b; }, 0) / sm.length), jitter: jit(sm), loss: loss, method: meth || 'udp', samples: sm };
 }
 async function dnsAct(a, id) {
-  const p = ((S.cfg && S.cfg.dnsProviders) || []).find(function (x) { return x.id === id; }); if (!p) return;
-  if (a === 'test') { const r = await dnsOne(p); S.dns[id] = r; renderDnsGroups(); toast(p.name + ': ' + (r.latency != null ? r.latency + ' ms' : 'پاسخ نداد'), r.latency != null ? 'success' : 'warn'); }
-  else { await G(function () { return NG.setDns({ mode: 'provider', name: p.name, primary: p.primary, secondary: p.secondary }); }, 'DNS اعمال شد'); await loadCfg(); renderDnsPage(); }
+  const p = allDnsProviders().find(function (x) { return x.id === id; }); if (!p) return;
+  if (a === 'test') {
+    const r = await dnsOne(p); S.dns[id] = r; saveDnsCache();
+    renderDnsGroups();
+    toast(p.name + ': ' + (r.latency != null ? r.latency + ' ms' : 'پاسخ نداد'), r.latency != null ? 'success' : 'warn');
+    return;
+  }
+  if (a === 'copy') { cp(p.primary + (p.secondary ? ', ' + p.secondary : ''), 'آدرس DNS کپی شد'); return; }
+  if (a === 'pin') {
+    const cur = (S.cfg && S.cfg.dnsPinned) || [];
+    const has = cur.indexOf(id) >= 0;
+    const next = has ? cur.filter(function (x) { return x !== id; }) : cur.concat([id]);
+    await saveCfg({ dnsPinned: next }, true);
+    S.cfg.dnsPinned = next; renderDnsGroups();
+    toast(has ? 'از پین خارج شد' : 'پین شد', 'info');
+    return;
+  }
+  if (a === 'del') {
+    const own = ((S.cfg && S.cfg.dnsOwn) || []).filter(function (x) { return x.id !== id; });
+    await saveCfg({ dnsOwn: own }, true);
+    S.cfg.dnsOwn = own; renderDnsGroups(); toast('حذف شد', 'info');
+    return;
+  }
+  // اعمال
+  const before = (S.cfg && S.cfg.dns && S.cfg.dns.primary) || '';
+  const bRes = S.dns[((S.cfg.dnsProviders || []).find(function (x) { return x.primary === before; }) || {}).id];
+  await G(function () { return NG.setDns({ mode: 'provider', name: p.name, primary: p.primary, secondary: p.secondary }); }, 'DNS اعمال شد');
+  await loadCfg(); renderDnsPage();
+  const after = S.dns[id];
+  if (after && after.latency != null) {
+    const msg = (bRes && bRes.latency != null)
+      ? ('از ' + bRes.latency + 'ms به ' + after.latency + 'ms')
+      : (p.name + ' · ' + after.latency + 'ms');
+    toast(msg, 'success');
+  }
+}
+
+/* کش نتیجهٔ تست DNS در تنظیمات تا بعد از بازکردن دوباره هم بماند */
+function saveDnsCache() {
+  try {
+    const slim = {};
+    Object.keys(S.dns || {}).forEach(function (k) {
+      const r = S.dns[k]; if (!r) return;
+      slim[k] = { latency: r.latency, jitter: r.jitter, loss: r.loss };
+    });
+    saveCfg({ dnsCache: slim, dnsCacheAt: Date.now() }, true);
+  } catch (e) {}
+}
+function loadDnsCache() {
+  try {
+    const c = S.cfg || {};
+    if (c.dnsCache && !Object.keys(S.dns || {}).length) {
+      Object.keys(c.dnsCache).forEach(function (k) { S.dns[k] = c.dnsCache[k]; });
+    }
+  } catch (e) {}
 }
 
 /* ---------- sanctioned sites ---------- */
@@ -843,22 +916,96 @@ function renderGaming() {
   T('gameSub', g.enabled ? 'DNS گیمینگ اعمال شد · مسیر بازی بهینه · QUIC مسدود' : 'با فعال‌سازی، DNS گیمینگ اعمال می‌شود.');
   const gb = $('gameBadge'); if (gb) gb.innerHTML = info.e && info.e.length <= 3 ? E(info.e) : ic('game', 'ic28');
   SH('navGameDot', !!g.enabled);
-  const grid = $('gameGrid');
-  if (grid) {
-    grid.innerHTML = Object.keys(games).map(function (k) {
-      return '<button class="game-pick' + (k === S.gk ? ' active' : '') + '" data-game="' + E(k) + '"><span class="ge">' + E(games[k].e) + '</span><span>' + E(games[k].n) + '</span></button>';
+
+  // خط وضعیت صادق: واقعاً چه چیزی اعمال شده
+  const sl = $('gameStatusLine');
+  if (sl) {
+    let txt = '';
+    if (g.enabled) {
+      const d = (S.cfg && S.cfg.gameDnsApplied) || {};
+      const dn = d.primary ? (d.name || 'DNS') + ' · ' + d.primary : 'بدون تغییر DNS';
+      txt = 'DNS: ' + dn + ' · ' + (S.cfg && S.cfg.routingMode === 'smart' ? 'مسیر: بهینه' : 'مسیر: سراسری') + ' · QUIC: مسدود';
+    }
+    SH('gameStatusLine', !!txt);
+    if (txt && window.NGI18N) NGI18N.setText(sl, txt); else if (sl) sl.textContent = txt;
+  }
+
+  // نوار افقی بازی‌ها
+  const strip = $('gameStrip');
+  if (strip) {
+    const keys = Object.keys(games);
+    strip.innerHTML = keys.map(function (k) {
+      return '<button type="button" class="game-chip' + (k === S.gk ? ' on' : '') + '" data-game="' + E(k) + '">' +
+        '<span class="ge">' + E(games[k].e) + '</span><span class="gn">' + E(games[k].n) + '</span>' +
+        (games[k].builtin ? '' : '<span class="gx" data-gdel="' + E(k) + '">×</span>') + '</button>';
     }).join('');
-    grid.querySelectorAll('[data-game]').forEach(function (b) {
-      b.addEventListener('click', async function () {
-        S.gk = b.dataset.game; S.gsel = 0; S.pingHist = [];
+    strip.querySelectorAll('[data-game]').forEach(function (b) {
+      b.addEventListener('click', async function (e) {
+        if (e.target && e.target.getAttribute('data-gdel')) return;
+        S.gk = b.getAttribute('data-game'); S.gsel = 0; S.pingHist = [];
         if (CH('gameModeToggle')) await G(function () { return NG.gamingActivate(S.gk); });
         await loadCfg(); renderGaming();
       });
     });
+    strip.querySelectorAll('[data-gdel]').forEach(function (x) {
+      x.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        const key = x.getAttribute('data-gdel');
+        if (!confirm('این بازی حذف شود؟')) return;
+        const c = S.cfg || await loadCfg();
+        c.customGames = (c.customGames || []).filter(function (g2) { return g2.id !== key; });
+        await saveCfg({ customGames: c.customGames }, true);
+        S.gk = 'pubg'; renderGaming();
+      });
+    });
   }
+
+  renderGameDns();
   renderGameServers(); renderCustomGames();
   sweepUI();
 }
+
+/* ---------- DNS بازی: سه حالت ---------- */
+function renderGameDns() {
+  const c = S.cfg || {}, gd = c.gameDns || { mode: 'auto' };
+  const mode = ['auto', 'custom', 'off'].indexOf(gd.mode) >= 0 ? gd.mode : 'auto';
+  qa('[data-gdm]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-gdm') === mode); });
+  SH('gameDnsCustom', mode === 'custom');
+  SV('gameDnsP1', gd.primary || '');
+  SV('gameDnsP2', gd.secondary || '');
+  const tag = $('gameDnsTag');
+  if (tag) {
+    const applied = c.gameDnsApplied || null;
+    const label = !c.gameMode || !c.gameMode.enabled ? 'غیرفعال' : (applied && applied.primary ? 'فعال · ' + applied.primary : 'فعال · بدون تغییر');
+    tag.textContent = label;
+    tag.className = 'tag ' + (c.gameMode && c.gameMode.enabled ? 'ok' : '');
+  }
+}
+
+async function saveGameDns(mode) {
+  const c = S.cfg || {};
+  const cur = c.gameDns || {};
+  const payload = {
+    mode: mode || cur.mode || 'auto',
+    primary: V('gameDnsP1').trim(),
+    secondary: V('gameDnsP2').trim(),
+    name: 'DNS بازی'
+  };
+  if (payload.mode === 'custom' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(payload.primary)) {
+    toast('آدرس DNS اول را درست وارد کن', 'warn'); return null;
+  }
+  const r = await G(function () { return NG.gamingSetDns(payload); });
+  if (!r) return null;
+  await loadCfg(); renderGameDns();
+  // اگر حالت بازی روشن است، همان لحظه اعمال شود
+  if (S.cfg && S.cfg.gameMode && S.cfg.gameMode.enabled) {
+    await G(function () { return NG.gamingActivate(S.cfg.gameMode.game); });
+    await loadCfg(); renderGaming();
+  }
+  toast('DNS بازی ذخیره شد', 'success');
+  return r;
+}
+
 function renderGameServers() {
   const box = $('gameServerList'); if (!box) return;
   const info = gameInfo(S.gk), list = (info && info.servers) || [];
@@ -974,8 +1121,55 @@ function renderLic() {
     else if (l.daysLeft != null && l.daysLeft <= 3) m = 'کمتر از ۳ روز مانده — تمدید کنید.';
     w.textContent = m; w.hidden = !m; w.classList.toggle('bad', bad);
   }
-  renderPurchase(); renderQuota();
+  renderPurchase(); renderQuota(); renderForecast(l);
   sweepUI();
+}
+function renderForecast(l) {
+  const avgEl = $('projAvg'), daysEl = $('projDays'), expEl = $('projExpire'), warn = $('projWarn');
+  if (!avgEl || !daysEl) return;
+  l = l || S.lic || {};
+  const t = Number(l.total || 0), used = Number(l.used || 0);
+  if (!l.active || t <= 0) {
+    T('projAvg', '—'); T('projDays', '—');
+    T('projExpire', l.daysLeft != null ? l.daysLeft + ' روز' : '∞');
+    if (warn) { warn.textContent = l.active ? 'برای برآورد، اشتراک باید حجم محدود داشته باشد.' : 'برای پیش‌بینی مصرف، ابتدا سریال را فعال کنید.'; warn.hidden = false; }
+    return;
+  }
+  T('projExpire', l.daysLeft != null ? l.daysLeft + ' روز' : '∞');
+  Promise.resolve(NG.usageWeek()).then(function (s) {
+    const spanDays = Math.max(1, (s && s.days) || 7);
+    const total = ((s && s.up) || 0) + ((s && s.down) || 0);
+    const avg = total / spanDays;
+    const remain = Math.max(0, t - used);
+    const poor = avg < 512 * 1024;                     // کمتر از نیم مگابایت در روز = دادهٔ کافی نیست
+    T('projAvg', poor ? 'دادهٔ کافی نیست' : fb(avg));
+    let days = null;
+    if (!poor) days = Math.floor(remain / avg);
+    T('projDays', days == null ? '—' : (days > 999 ? 'بیش از ۹۹۹ روز' : days + ' روز'));
+    let m = '', bad = false;
+    if (poor) m = 'برای پیش‌بینی دقیق‌تر، چند روز از برنامه استفاده کنید.';
+    else if (remain <= 0) { m = 'حجم اشتراک تمام شده است — برای ادامه تمدید کنید.'; bad = true; }
+    else if (l.daysLeft != null && days != null && days < l.daysLeft) { m = 'با این روند، حجم پیش از پایان اعتبار تمام می‌شود.'; bad = days <= 3; }
+    else if (l.daysLeft != null && days != null && days > l.daysLeft) m = 'اعتبار اشتراک پیش از اتمام حجم تمام می‌شود.';
+    if (warn) { warn.textContent = m; warn.hidden = !m; warn.classList.toggle('bad', bad); }
+  }).catch(function () { T('projAvg', '—'); T('projDays', '—'); });
+}
+/* هشدار پله‌ای مصرف: ۵۰٪، ۷۵٪، ۹۰٪ و ۱۰۰٪؛ برای هر حجم فقط یک بار */
+function licAlert(u) {
+  const t = Number(u && u.total || 0), used = Number(u && u.used || 0);
+  if (!t || !used) return;
+  const p = Math.min(100, used / t * 100);
+  const c = S.cfg || {};
+  let tier = Number(c.usageAlertTier || 0);
+  if (Number(c.usageAlertTotal || 0) !== t) tier = 0;      // حجم تازه = شروع دوباره
+  const next = p >= 100 ? 100 : p >= 90 ? 90 : p >= 75 ? 75 : p >= 50 ? 50 : 0;
+  if (next <= tier) return;
+  c.usageAlertTier = next; c.usageAlertTotal = t;
+  try { NG.saveConfig({ usageAlertTier: next, usageAlertTotal: t }); } catch (e) {}
+  const msg = next === 100 ? 'حجم اشتراک تمام شد — برای ادامه تمدید کنید.'
+    : next === 90 ? '۹۰٪ حجم اشتراک مصرف شد — نزدیک اتمام است.'
+    : next === 75 ? '۷۵٪ حجم اشتراک مصرف شد.' : '۵۰٪ حجم اشتراک مصرف شد.';
+  toast(msg, next >= 90 ? 'error' : 'warn');
 }
 function renderPurchase() {
   const r = S.remote || {};
@@ -1001,11 +1195,14 @@ function renderPlans() {
   }
   box.innerHTML = plans.map(function (p, i) {
     const feats = Array.isArray(p.features) ? p.features : [];
+    const gb = Number(p.traffic_gb || p.gb || 0), price = Number(p.price_toman || p.price || 0);
+    const perGb = gb > 0 && price > 0 ? Math.round(price / gb) : 0;
     return '<div class="plan' + (p.badge ? ' hot' : '') + '">' + (p.badge ? '<span class="plan-badge">' + E(p.badge) + '</span>' : '') +
       '<div class="plan-name">' + E(p.name || ('پلن ' + (i + 1))) + '</div>' +
       '<div class="plan-vol">' + Number(p.traffic_gb || p.gb || 0) + '<small> GB</small></div>' +
       '<div class="plan-days">' + ic('clock', 'ic14') + ' ' + E(p.days || 30) + ' روز اعتبار</div>' +
       '<div class="plan-price">' + money(p.price_toman || p.price) + ' <small>تومان</small></div>' +
+      (perGb ? '<div class="plan-per">هر گیگ ' + money(perGb) + ' تومان</div>' : '') +
       (feats.length ? '<ul class="plan-feats">' + feats.map(function (f) { return '<li>' + ic('check') + '<span>' + E(f) + '</span></li>'; }).join('') + '</ul>' : '<div class="plan-feats"></div>') +
       '<button class="primary-btn" data-plan="' + i + '">' + ic('cart') + ' خرید از ربات</button></div>';
   }).join('');
@@ -1019,6 +1216,89 @@ function renderPlans() {
 }
 
 /* ---------- doctor ---------- */
+/* ==================== تاریخچهٔ اتصال ==================== */
+function connLogList() {
+  const a = (S.cfg && S.cfg.connLog) || [];
+  return Array.isArray(a) ? a : [];
+}
+var connSaveT = null;
+function connLogRecord(connected, unexpected) {
+  try {
+    const srv = (S.cfg && (S.cfg.servers || []).find(function (x) { return x.id === S.cfg.activeServerId; })) || {};
+    const list = connLogList().slice(0, 39);
+    const last = list[0];
+    if (last && last.c === (connected ? 1 : 0) && Date.now() - last.t < 4000) return;   // رویداد تکراری
+    list.unshift({ t: Date.now(), c: connected ? 1 : 0, u: unexpected ? 1 : 0, n: String(srv.name || srv.address || '') });
+    S.cfg = Object.assign({}, S.cfg || {}, { connLog: list });
+    if (connSaveT) clearTimeout(connSaveT);
+    connSaveT = setTimeout(function () { connSaveT = null; saveCfg({ connLog: list }, true).catch(function () {}); }, 1500);
+    renderConnHist();
+  } catch (e) {}
+}
+function renderConnHist() {
+  const box = $('connHist'); if (!box) return;
+  const list = connLogList();
+  if (!list.length) { box.innerHTML = '<div class="empty-mini">هنوز اتصالی ثبت نشده است.</div>'; return; }
+  box.innerHTML = list.slice(0, 12).map(function (e) {
+    const d = new Date(e.t);
+    const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const day = String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+    const label = e.c ? (e.u ? 'قطع ناگهانی' : 'قطع') : 'اتصال';
+    return '<div class="hist-row"><span class="tag ' + (e.u ? 'bad' : e.c ? 'warn' : 'ok') + '">' + E(label) + '</span>' +
+      '<b>' + E(e.n || '—') + '</b><em>' + day + ' · ' + hh + '</em></div>';
+  }).join('');
+}
+
+/* ==================== تست نشت و امنیت ==================== */
+function secRow(status, title, detail) {
+  const ico = status === 'ok' ? 'check' : status === 'warn' ? 'warn' : 'x';
+  return '<div class="doc ' + status + '"><div class="doc-ico">' + ic(ico) + '</div>' +
+    '<div class="doc-main"><b>' + E(title) + '</b><span>' + E(detail || '') + '</span></div></div>';
+}
+async function runSecTest() {
+  const box = $('secList'), tag = $('secTag'), btn = $('btnSecTest');
+  if (!box) return;
+  if (btn) btn.disabled = true;
+  box.innerHTML = '<div class="empty-mini">در حال بررسی…</div>';
+  try {
+    const st = (await NG.status()) || {};
+    const c = S.cfg || {};
+    const rows = [];
+    let bad = 0, warn = 0;
+
+    if (!st.connected) {
+      rows.push(secRow('warn', 'تونل غیرفعال است', 'برای تست واقعی نشت، اول به یک سرور وصل شوید.'));
+      warn++;
+    } else {
+      rows.push(secRow('ok', 'تونل فعال است', 'ترافیک برنامه از سرور عبور می‌کند.'));
+    }
+
+    let tun = S.ipTunnel;
+    if (st.connected) {
+      try { const t = normIp(await NG.getIPInfo(true)); if (t) { tun = t; S.ipTunnel = t; } } catch (e) {}
+      if (tun && tun.ip) rows.push(secRow('ok', 'IP خروجی از تونل', tun.ip + (tun.country ? ' · ' + tun.country : '') + (tun.isp ? ' · ' + tun.isp : '')));
+      else { rows.push(secRow('fail', 'IP خروجی پاسخ نداد', 'ممکن است ترافیک از تونل رد نشود؛ سرور دیگری امتحان کنید.')); bad++; }
+      if (tun && tun.ip && S.ipDirect && S.ipDirect.ip && tun.ip === S.ipDirect.ip) {
+        rows.push(secRow('fail', 'IP عوض نشده است', 'همان IP مستقیم دیده می‌شود — اتصال محافظت نمی‌کند.')); bad++;
+      }
+    }
+
+    const d = c.dns || {}, sd = c.secureDns || {};
+    if (sd.enabled) rows.push(secRow('ok', 'DNS امن', 'DoH فعال است؛ کوئری‌ها از شبکهٔ شما خوانده نمی‌شوند.'));
+    else if (d.mode === 'custom' && d.primary) rows.push(secRow('ok', 'DNS سفارشی', d.primary + (d.secondary ? ' · ' + d.secondary : '')));
+    else { rows.push(secRow('warn', 'DNS پیش‌فرض شبکه', 'DNS امن را از صفحهٔ DNS فعال کنید تا کوئری‌ها نشت نکنند.')); warn++; }
+
+    rows.push(secRow('ok', 'WebRTC', 'برنامه WebRTC را اجرا نمی‌کند و صفحهٔ خارجی باز نمی‌کند.'));
+    if (c.ks && c.ks.enabled) rows.push(secRow('ok', 'Kill Switch', 'با افت تونل، اینترنت موقتاً قطع می‌شود.'));
+    else { rows.push(secRow('warn', 'Kill Switch خاموش', 'برای جلوگیری از نشت هنگام قطعی، آن را روشن کنید.')); warn++; }
+
+    if (tag) { tag.textContent = bad ? (bad + ' مشکل') : warn ? (warn + ' هشدار') : 'سالم'; tag.className = 'tag ' + (bad ? 'bad' : warn ? 'warn' : 'ok'); }
+    box.innerHTML = rows.join('');
+  } catch (e) {
+    box.innerHTML = secRow('fail', 'تست انجام نشد', e.message || '');
+  } finally { if (btn) btn.disabled = false; }
+}
+
 async function runDoctor() {
   const box = $('doctorList');
   if (box) box.innerHTML = '<div class="empty-mini">در حال بررسی…</div>';
@@ -1064,8 +1344,26 @@ function renderReadonly() {
   T('roChat', b.chat || 'دریافت نشده');
   T('roMail', b.email || 'دریافت نشده');
 }
+/* ---------- ظاهر: اندازهٔ متن، حالت لمسی و ساده ---------- */
+var SIMPLE_PAGES = ['servers', 'subs', 'dns', 'routing', 'gaming', 'doctor', 'logs', 'about'];
+function applyUi() {
+  const ui = (S.cfg && S.cfg.ui) || {};
+  document.body.classList.toggle('text-lg', ui.textSize === 'large');
+  document.body.classList.toggle('text-xlarge', ui.textSize === 'xlarge');
+  document.body.classList.toggle('touch', !!ui.touch);
+  document.body.classList.toggle('simple-mode', !!ui.simple);
+  if (ui.simple && SIMPLE_PAGES.indexOf(S.page) >= 0) { try { go('home'); } catch (e) {} }
+}
+async function setUi(patch) {
+  const ui = Object.assign({}, (S.cfg && S.cfg.ui) || {}, patch || {});
+  S.cfg = await saveCfg({ ui: ui }, true);
+  applyUi();
+}
 function renderSettings() {
   const c = S.cfg || {};
+  const ui = c.ui || {};
+  SV('uiTextSize', ui.textSize || 'normal');
+  SC('uiTouch', !!ui.touch); SC('uiSimple', !!ui.simple);
   SC('setSystemProxy', c.systemProxy); SC('setKillSwitch', c.killSwitch);
   SC('setAutoConnect', c.autoConnect); SC('setAutoSwitch', c.autoSwitch);
   SC('setWatchdog', c.watchdog && c.watchdog.enabled);
@@ -1223,6 +1521,15 @@ function bindAll() {
   ck('btnLang', function () { setLang(NGI18N.lang === 'en' ? 'fa' : 'en'); });
   const selLang = $('setLanguage');
   if (selLang) selLang.addEventListener('change', function () { setLang(selLang.value); });
+  const uiSize = $('uiTextSize');
+  if (uiSize) uiSize.addEventListener('change', function () { setUi({ textSize: uiSize.value }); });
+  const uiTouch = $('uiTouch');
+  if (uiTouch) uiTouch.addEventListener('change', function () { setUi({ touch: uiTouch.checked }); });
+  const uiSimple = $('uiSimple');
+  if (uiSimple) uiSimple.addEventListener('change', function () {
+    setUi({ simple: uiSimple.checked });
+    toast(uiSimple.checked ? 'حالت ساده فعال شد' : 'حالت ساده خاموش شد', 'info');
+  });
   ck('btnCloseNav', function () { document.body.classList.remove('nav-open'); });
   const sc = $('scrim'); if (sc) sc.addEventListener('click', function () { document.body.classList.remove('nav-open'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('nav-open'); cm('serverModal'); } });
@@ -1352,24 +1659,75 @@ function bindAll() {
     if (S.dnsBusy) return;
     S.dnsBusy = true; S.dns = {};
     SH('dnsProgWrap', true); bar($('dnsProgBar'), 0);
-    const l = (S.cfg && S.cfg.dnsProviders) || [];
+    const l = allDnsProviders();
     T('dnsProgText', '0/' + l.length); renderDnsGroups();
     let dn = 0; const q = l.slice();
-    await Promise.all(Array.from({ length: 5 }, async function () {
+    await Promise.all(Array.from({ length: 8 }, async function () {
       while (q.length) { const p = q.shift(); S.dns[p.id] = await dnsOne(p); dn++; bar($('dnsProgBar'), dn / l.length * 100); T('dnsProgText', dn + '/' + l.length); renderDnsGroups(); }
     }));
-    S.dnsBusy = false; $('dnsGroups')._s = true; renderDnsGroups();
+    S.dnsBusy = false; $('dnsGroups')._s = true; saveDnsCache(); renderDnsGroups();
     toast('تست DNS کامل شد', 'success');
   });
   ck('btnSortDns', function () { const b = $('dnsGroups'); b._s = !b._s; renderDnsGroups(); });
   ck('btnBestDns', async function () {
-    const l = ((S.cfg && S.cfg.dnsProviders) || []).map(function (p) { return { p: p, r: S.dns[p.id] }; }).filter(function (x) { return x.r && x.r.latency != null; });
+    const l = allDnsProviders().map(function (p) { return { p: p, r: S.dns[p.id] }; }).filter(function (x) { return x.r && x.r.latency != null; });
     if (!l.length) { toast('اول تست DNS را اجرا کن.', 'warn'); return; }
     l.sort(function (a, b) { return dsc(a.r) - dsc(b.r); });
-    const b = l[0].p;
+    const b = l[0].p, cur = (S.cfg && S.cfg.dns) || {};
+    const before = (S.cfg.dnsProviders || []).concat(S.cfg.dnsOwn || []).find(function (x) { return x.primary === cur.primary; });
+    const bRes = before ? S.dns[before.id] : null;
     await G(function () { return NG.setDns({ mode: 'provider', name: b.name, primary: b.primary, secondary: b.secondary }); }, 'بهترین DNS: ' + b.name);
     await loadCfg(); renderDnsPage();
+    const msg = (bRes && bRes.latency != null)
+      ? ('از ' + bRes.latency + 'ms به ' + l[0].r.latency + 'ms')
+      : (b.name + ' · ' + l[0].r.latency + 'ms');
+    toast(msg, 'success');
   });
+
+  /* DNS خودکار: تست و اعمال بهترین با یک کلیک */
+  ck('btnAutoDns', async function () {
+    if (S.dnsBusy) return;
+    const b = $('btnAutoDns'); if (b) b.disabled = true;
+    S.dnsBusy = true;
+    try {
+      SH('dnsProgWrap', true); bar($('dnsProgBar'), 0);
+      const l = allDnsProviders();
+      let dn = 0; const q = l.slice();
+      T('dnsProgText', '0/' + l.length);
+      await Promise.all(Array.from({ length: 8 }, async function () {
+        while (q.length) {
+          const p = q.shift(); S.dns[p.id] = await dnsOne(p); dn++;
+          bar($('dnsProgBar'), l.length ? dn / l.length * 100 : 100);
+          T('dnsProgText', dn + '/' + l.length);
+        }
+      }));
+      saveDnsCache();
+      const ok = l.map(function (p) { return { p: p, r: S.dns[p.id] }; }).filter(function (x) { return x.r && x.r.latency != null; });
+      if (!ok.length) { toast('هیچ DNS پاسخ نداد', 'error'); return; }
+      ok.sort(function (a, b2) { return dsc(a.r) - dsc(b2.r); });
+      const best = ok[0];
+      await G(function () { return NG.setDns({ mode: 'provider', name: best.p.name, primary: best.p.primary, secondary: best.p.secondary }); });
+      await loadCfg(); renderDnsPage();
+      toast('بهترین: ' + best.p.name + ' · ' + best.r.latency + 'ms', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+    finally { S.dnsBusy = false; if (b) b.disabled = false; $('dnsGroups')._s = true; renderDnsGroups(); }
+  });
+
+  /* افزودن DNS اختصاصی */
+  ck('btnAddDns', async function () {
+    const name = V('dnsNewName').trim(), p1 = V('dnsNewP1').trim(), p2 = V('dnsNewP2').trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(p1)) { toast('آدرس DNS نامعتبر است', 'warn'); return; }
+    if (p2 && !/^\d{1,3}(\.\d{1,3}){3}$/.test(p2)) { toast('آدرس DNS دوم نامعتبر است', 'warn'); return; }
+    const own = ((S.cfg && S.cfg.dnsOwn) || []).concat([{
+      id: 'own-' + Date.now().toString(36), name: name || 'DNS من', primary: p1, secondary: p2,
+      tag: 'اختصاصی', category: 'public'
+    }]);
+    await saveCfg({ dnsOwn: own }, true);
+    S.cfg.dnsOwn = own;
+    SV('dnsNewName', ''); SV('dnsNewP1', ''); SV('dnsNewP2', '');
+    renderDnsPage(); toast('DNS اضافه شد', 'success');
+  });
+  on('dnsHealthyOnly', 'change', renderDnsGroups);
 
   $$('#routingMode button').forEach(function (b) {
     b.addEventListener('click', async function () {
@@ -1443,19 +1801,64 @@ function bindAll() {
 
   /* gaming */
   on('gameModeToggle', 'change', async function () {
+    // DNS بازی و بازگردانی آن، در فرایند اصلی انجام می‌شود
     if (CH('gameModeToggle')) {
       await G(function () { return NG.gamingActivate(S.gk); }, 'حالت بازی فعال شد');
-      await loadCfg();
-      const g = ((S.cfg && S.cfg.dnsProviders) || []).find(function (d) { return d.category === 'gaming'; });
-      if (g) await G(function () { return NG.setDns({ mode: 'provider', name: g.name, primary: g.primary, secondary: g.secondary }); });
       startMon();
-    } else { await G(function () { return NG.gamingDeactivate(); }, 'حالت بازی خاموش شد'); stopMon(); }
+    } else {
+      await G(function () { return NG.gamingDeactivate(); }, 'حالت بازی خاموش شد');
+      stopMon();
+    }
     await loadCfg(); renderGaming();
     if (S.st && S.st.connected) toast('برای اعمال کامل دوباره وصل شو.', 'warn');
   });
   ck('btnReloadGames', renderGaming);
-  ck('btnStartMonitor', function () { startMon(); toast('پایش شروع شد', 'info'); });
-  ck('btnStopMonitor', function () { stopMon(); toast('پایش متوقف شد', 'info'); });
+  ck('btnStartMonitor', function () { startMon(); SH('btnStartMonitor', false); SH('btnStopMonitor', true); toast('پایش شروع شد', 'info'); });
+  ck('btnStopMonitor', function () { stopMon(); SH('btnStartMonitor', true); SH('btnStopMonitor', false); toast('پایش متوقف شد', 'info'); });
+
+  /* DNS بازی */
+  qa('[data-gdm]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      const m = b.getAttribute('data-gdm');
+      if (m === 'custom') {
+        S.gameDnsMode = 'custom';
+        const c = S.cfg || {}, gd = c.gameDns || {};
+        qa('[data-gdm]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-gdm') === 'custom'); });
+        SH('gameDnsCustom', true);
+        SV('gameDnsP1', gd.primary || '');
+        SV('gameDnsP2', gd.secondary || '');
+        return;
+      }
+      S.gameDnsMode = m;
+      await saveGameDns(m);
+    });
+  });
+  ck('btnGameDnsTest', async function () {
+    const host = V('gameDnsP1').trim(), out = $('gameDnsResult');
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) { toast('آدرس DNS اول را درست وارد کن', 'warn'); return; }
+    if (out) out.textContent = 'در حال تست…';
+    const r = await G(function () { return NG.gamingTestDns({ primary: host }); });
+    if (!out) return;
+    out.textContent = r && r.latency != null ? ('پاسخ داد — ' + r.latency + ' ms') : 'پاسخ نداد';
+    out.className = 'game-dns-result ' + (r && r.latency != null ? 'ok' : 'bad');
+  });
+  ck('btnGameDnsSave', function () { saveGameDns('custom'); });
+
+  /* بازی دلخواه: پنل کوچک + انتخاب ایموجی */
+  ck('btnCustomGame', function () {
+    const pnl = $('customGamePanel');
+    if (pnl) { pnl.hidden = !pnl.hidden; if (!pnl.hidden) pnl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+  ck('btnCloseCustomGame', function () { SH('customGamePanel', false); });
+  (function emojiPicker() {
+    const box = $('emojiChoices'), input = $('cgEmoji');
+    if (!box || !input) return;
+    const list = ['🎯', '🎮', '🕹️', '⚔️', '🛡️', '🏆', '🚀', '👾', '🎲', '⚽', '🏎️', '🃏'];
+    box.innerHTML = list.map(function (e) { return '<button type="button" class="emoji-btn" data-em="' + e + '">' + e + '</button>'; }).join('');
+    box.querySelectorAll('[data-em]').forEach(function (b) {
+      b.addEventListener('click', function () { input.value = b.getAttribute('data-em'); box.querySelectorAll('.emoji-btn').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); });
+    });
+  })();
   ck('btnGamePingTest', async function () {
     const box = $('gameResult');
     if (box) box.innerHTML = '<div class="empty-mini">در حال تست…</div>';
@@ -1514,6 +1917,11 @@ function bindAll() {
   });
 
   ck('btnDoctorRun', runDoctor);
+  ck('btnSecTest', runSecTest);
+  ck('btnConnHistClear', async function () {
+    S.cfg = await saveCfg({ connLog: [] }, true);
+    renderConnHist(); toast('تاریخچه پاک شد', 'info');
+  });
   ck('btnDoctorFixAll', async function () {
     const rows = await G(function () { return NG.doctor(); }); if (!rows) return;
     for (const f of rows.filter(function (r) { return r.fix; })) { try { await NG.doctorFix(f.id); } catch (e) { toast(f.title + ': ' + e.message, 'warn'); } }
@@ -1544,8 +1952,10 @@ function bindAll() {
       requireLicense: false,
       usageReportInterval: Math.max(60, parseInt(V('setUsageInterval')) || 120),
       hotkeys: { window: V('hkWindow').trim(), connect: V('hkConnect').trim() },
-      updateAutoCheck: CH('setUpdAutoCheck'), updateAutoDownload: CH('setUpdAutoDownload'), installOnExit: CH('setUpdInstallOnExit')
+      updateAutoCheck: CH('setUpdAutoCheck'), updateAutoDownload: CH('setUpdAutoDownload'), installOnExit: CH('setUpdInstallOnExit'),
+      ui: { textSize: V('uiTextSize') || 'normal', touch: CH('uiTouch'), simple: CH('uiSimple') }
     });
+    applyUi();
   });
   ck('btnKsAddApp', async function () {
     const c = S.cfg || await loadCfg();
@@ -1594,6 +2004,7 @@ function bindAll() {
   NG.onConnectionChange(async function (st) {
     if (st && typeof st.connected === 'boolean') S.st = st; else await poll();
     renderConn(); if (S.page === 'servers') renderServers();
+    if (st && typeof st.connected === 'boolean') connLogRecord(st.connected, !st.connected && st.unexpected);
     if (st && st.connected) setTimeout(function () { refreshIp(true); }, 1500);
     if (st && st.unexpected) { toast('اتصال ناگهانی قطع شد!', 'error'); S.ipTunnel = null; renderConn(); }
     if (st && st.unhealthy) toast('تونل ناپایدار است', 'warn');
@@ -1625,7 +2036,7 @@ function bindAll() {
   NG.onUpdateState(renderUpd);
   NG.onConfigChanged(async function (c) { S.cfg = c || await loadCfg(); S.san = uniq((S.cfg && S.cfg.sanctionSites) || []); if (LOAD[S.page]) LOAD[S.page](); renderConn(); });
   NG.onLicenseChanged(async function (l) { S.lic = l; renderLic(); renderQuota(); if (S.page === 'subs') renderSubs(); });
-  NG.onLicenseUsage(function (u) { if (S.lic) { S.lic.used = u.used; S.lic.total = u.total; S.lic.remain = u.remain; S.lic.exhausted = u.exhausted; } renderQuota(); if (S.page === 'license') renderLic(); if (u.exhausted) toast('حجم تمام شد', 'error'); });
+  NG.onLicenseUsage(function (u) { if (S.lic) { S.lic.used = u.used; S.lic.total = u.total; S.lic.remain = u.remain; S.lic.exhausted = u.exhausted; } renderQuota(); if (S.page === 'license') renderLic(); if (u.exhausted) toast('حجم تمام شد', 'error'); else licAlert(u); });
   NG.onCloudSync(async function (r) { await loadCfg(); if (S.page === 'subs') renderSubs(); if (S.page === 'servers') renderServers(); if (r && !r.ok && r.note) toast(r.note, 'warn'); });
   NG.onAppConfig(function (d) { S.remote = d; applyBrand(); if (S.page === 'about') renderAbout(); if (S.page === 'license') renderPurchase(); });
 }
@@ -1638,12 +2049,92 @@ function setLang(lang) {
   if (S.cfg) S.cfg.language = l;
   // متن‌هایی که با جاوااسکریپت ساخته می‌شوند دوباره رندر شوند
   try { if (S.page) go(S.page); } catch (e) {}
-  try { renderSupport(); renderAbout(); renderConn(); renderQuota(); } catch (e) {}
+  try { renderSupport(); renderAbout(); renderConn(); renderQuota(); renderConnHist(); } catch (e) {}
   try { if (window.NGI18N) NGI18N.paint(); } catch (e) {}
+}
+
+/* ==================== جستجوی سریع (Ctrl+K) و میان‌بر صفحه‌کلید ==================== */
+var NGPAL = {
+  pages: [['home','خانه'],['servers','سرورها'],['subs','اشتراک‌ها'],['dns','DNS'],['routing','مسیریابی'],
+          ['gaming','حالت بازی'],['license','اشتراک من'],['doctor','عیب‌یابی'],['logs','گزارش‌ها'],
+          ['settings','تنظیمات'],['support','پشتیبانی'],['about','درباره ما']],
+  acts: [
+    ['اتصال / قطع', function () { toggle(); }],
+    ['سریع‌ترین سرور', function () { var b = $('btnBest'); if (b) b.click(); }],
+    ['تست سرعت', function () { var b = $('btnSpeed'); if (b) b.click(); }],
+    ['بررسی اتصال', function () { var b = $('btnDoctorRun'); if (b) { go('doctor'); setTimeout(function () { b.click(); }, 120); } }],
+    ['بررسی بروزرسانی', function () { var b = $('btnUpdCheck'); if (b) { go('settings'); setTimeout(function () { b.click(); }, 120); } }],
+    ['خرید اشتراک', function () { openBot(); }],
+    ['تغییر زبان', function () { var b = $('btnLang'); if (b) b.click(); }],
+    ['پاک کردن کش DNS', function () { G(function () { return NG.flushDns(); }, 'کش پاک شد'); }]
+  ],
+  items: [], idx: 0, open: false
+};
+function ngpalAll() {
+  var out = [];
+  NGPAL.pages.forEach(function (p) { out.push({ label: p[1], kind: 'صفحه', run: function () { go(p[0]); } }); });
+  NGPAL.acts.forEach(function (a) { out.push({ label: a[0], kind: 'دستور', run: a[1] }); });
+  return out;
+}
+function ngpalRender() {
+  var box = $('ngPalList'); if (!box) return;
+  var q = ($('ngPalInput').value || '').trim().toLowerCase();
+  NGPAL.items = ngpalAll().filter(function (it) {
+    return !q || it.label.toLowerCase().indexOf(q) >= 0 || (window.NGI18N && NGI18N.t(it.label).toLowerCase().indexOf(q) >= 0);
+  });
+  if (NGPAL.idx >= NGPAL.items.length) NGPAL.idx = 0;
+  if (!NGPAL.items.length) { box.innerHTML = '<div class="empty-mini">موردی پیدا نشد.</div>'; return; }
+  box.innerHTML = NGPAL.items.map(function (it, i) {
+    return '<button type="button" class="ngpal-item' + (i === NGPAL.idx ? ' on' : '') + '" data-i="' + i + '">' +
+      '<span>' + E(it.label) + '</span><em>' + E(it.kind) + '</em></button>';
+  }).join('');
+}
+function ngpalShow() {
+  var o = $('ngPal'); if (!o) return;
+  NGPAL.open = true; NGPAL.idx = 0;
+  o.hidden = false; document.body.classList.add('ngpal-open');
+  var inp = $('ngPalInput'); inp.value = '';
+  ngpalRender(); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 30);
+}
+function ngpalHide() {
+  var o = $('ngPal'); if (!o) return;
+  NGPAL.open = false; o.hidden = true; document.body.classList.remove('ngpal-open');
+}
+function ngpalRun(i) {
+  var it = NGPAL.items[i]; if (!it) return;
+  ngpalHide();
+  setTimeout(function () { try { it.run(); } catch (e) {} }, 20);
+}
+function bindNgPal() {
+  if (window.__ngPalBound) return; window.__ngPalBound = true;
+  var inp = $('ngPalInput');
+  if (inp) {
+    inp.addEventListener('input', function () { NGPAL.idx = 0; ngpalRender(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); NGPAL.idx = Math.min(NGPAL.items.length - 1, NGPAL.idx + 1); ngpalRender(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); NGPAL.idx = Math.max(0, NGPAL.idx - 1); ngpalRender(); }
+      else if (e.key === 'Enter') { e.preventDefault(); ngpalRun(NGPAL.idx); }
+      else if (e.key === 'Escape') { e.preventDefault(); ngpalHide(); }
+    });
+  }
+  var list = $('ngPalList');
+  if (list) list.addEventListener('click', function (e) { var b = e.target.closest('[data-i]'); if (b) ngpalRun(parseInt(b.getAttribute('data-i'), 10) || 0); });
+  var ov = $('ngPal');
+  if (ov) ov.addEventListener('click', function (e) { if (e.target === ov) ngpalHide(); });
+  document.addEventListener('keydown', function (e) {
+    var k = e.key ? e.key.toLowerCase() : '';
+    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); if (NGPAL.open) ngpalHide(); else ngpalShow(); return; }
+    if (e.key === 'Escape' && NGPAL.open) { ngpalHide(); return; }
+    // Ctrl+Shift+C = اتصال/قطع، Ctrl+Shift+R = بروزرسانی لیست‌ها
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'c') { e.preventDefault(); toggle(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'r') { e.preventDefault(); var b = $('btnRefreshAll'); if (b) b.click(); }
+  });
+  if (NG.onUiSearch) NG.onUiSearch(function (q) { ngpalShow(); var i = $('ngPalInput'); if (i) { i.value = q || ''; ngpalRender(); } });
 }
 
 async function init() {
   bindAll();
+  bindNgPal();
   await loadCfg();
   try { if (window.NGI18N) { await NGI18N.init((S.cfg && S.cfg.language) || 'fa'); T('langLabel', NGI18N.lang === 'en' ? 'فا' : 'EN'); } } catch (e) {}
   await loadAssets();
@@ -1651,6 +2142,7 @@ async function init() {
   try { S.info = await NG.appInfo(); } catch (e) {}
   try { S.admin = await NG.isAdmin(); } catch (e) { S.admin = true; }
   if (S.info) T('brandVersion', 'v' + S.info.version);
+  try { applyUi(); } catch (e) {}
   applyBrand(); renderAdmin();
   await refreshLic(true);
   await poll();

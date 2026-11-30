@@ -6,7 +6,15 @@
 
   function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function el(i) { return document.getElementById(i); }
-  function lang() { return (localStorage.getItem('ng_lang') === 'en') ? 'en' : 'fa'; }
+  function lang() { try { return (window.NGI18N && NGI18N.lang === 'en') ? 'en' : 'fa'; } catch (e) { return 'fa'; } }
+  var KIND = {
+    text: { fa: 'اطلاعیه', en: 'Notice' },
+    discount: { fa: 'تخفیف', en: 'Discount' },
+    server: { fa: 'سرور جدید', en: 'New servers' },
+    link: { fa: 'لینک', en: 'Link' },
+    poll: { fa: 'نظرسنجی', en: 'Poll' }
+  };
+  function kindLabel(k, l) { var m = KIND[k]; return m ? m[l || lang()] : String(k || ''); }
   function tx(o) { if (!o) return ''; return (lang() === 'en' ? (o.en || o.fa) : o.fa) || ''; }
   function sev(n) { return n.severity === 'danger' ? 'bad' : n.severity === 'warn' ? 'warn' : n.severity === 'success' ? 'ok' : 'info'; }
   function toast(m, k) {
@@ -95,7 +103,7 @@
     b.className = 'icon-btn'; b.id = 'ngNoticeBell'; b.type = 'button';
     b.title = lang() === 'en' ? 'Notifications' : 'اعلان‌ها';
     b.style.position = 'relative';
-    b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-about"></use></svg>' +
+    b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg>' +
       '<span id="ngNoticeBadge" hidden style="position:absolute;top:-4px;inset-inline-end:-4px;min-width:17px;height:17px;border-radius:99px;background:var(--danger);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px">0</span>';
     host.insertBefore(b, host.firstChild);
     b.onclick = function () {
@@ -142,7 +150,7 @@
       if (n.kind === 'link' && n.payload && n.payload.url) acts += '<button class="mini-btn" data-nl="' + n.id + '">' + (lang() === 'en' ? 'Open' : 'باز کردن') + '</button>';
       acts += '<button class="mini-btn" data-nd="' + n.id + '">' + (lang() === 'en' ? 'Dismiss' : 'بستن') + '</button>';
       return '<div class="srv' + (un ? ' active' : '') + '"><div class="srv-main">' +
-        '<div class="srv-name">' + (n.pinned ? '📌 ' : '') + h(tx(n.title)) + ' <span class="tag ' + sev(n) + '">' + h(n.kind) + '</span>' +
+        '<div class="srv-name">' + (n.pinned ? '📌 ' : '') + h(tx(n.title)) + ' <span class="tag ' + sev(n) + '">' + h(kindLabel(n.kind)) + '</span>' +
         (un ? ' <span class="tag ok">' + (lang() === 'en' ? 'new' : 'جدید') + '</span>' : '') + '</div>' +
         '<div class="srv-sub" style="font-family:inherit;font-size:12px">' + h(tx(n.body)).slice(0, 400) + '</div>' +
         '<div class="srv-sub">' + h(ago(n.createdAt)) + '</div></div>' +
@@ -160,7 +168,8 @@
     if ((!a || !b) && ++tries < 30) { setTimeout(boot, 700); return; }
     if (NG.noticesList) NG.noticesList().then(paint);
     if (NG.onNoticesState) NG.onNoticesState(paint);
-    if (NG.onNoticesNew) NG.onNoticesNew(function (d) {
+    if (window.NGI18N) window.addEventListener('ng:lang', function () { try { if (NG.noticesList) NG.noticesList().then(paint); } catch (e) {} });
+  if (NG.onNoticesNew) NG.onNoticesNew(function (d) {
       toast((d.count || 1) + (lang() === 'en' ? ' new notice(s)' : ' اعلان جدید'), 'info');
       if (NG.noticesList) NG.noticesList().then(paint);
     });
