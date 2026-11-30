@@ -60,6 +60,23 @@ cd netgozar-android
 
 اگر `./gradlew` اجازهٔ اجرا نداشت: `chmod +x gradlew`.
 
+### بیلد ابری با GitHub Actions (بدون نصب چیزی)
+اگر Android Studio نداری، فایل `.github/workflows/android.yml` در ریشهٔ همین مخزن
+کار را انجام می‌دهد:
+
+1. کل پروژه (پوشهٔ `netgozar-android` و پوشهٔ `.github`) را در یک مخزن GitHub بگذار و push کن.
+2. در GitHub → تب **Actions** → ورک‌فلوی **Build APK** → **Run workflow**.
+3. بعد از چند دقیقه، در همان صفحهٔ اجرا بخش **Artifacts** → `NetGozar-Android-APK` را دانلود کن.
+4. فایل `app-debug.apk` داخل بسته، روی گوشی نصب می‌شود.
+
+مخزن می‌تواند خصوصی باشد؛ Actions برای مخزن‌های خصوصی هم رایگان است.
+
+> **چرا Code Assist روی گوشی جواب نمی‌دهد؟** خطای
+> «dependencies couldn't be resolved / Couldn't download from the configured repositories»
+> یعنی برنامه نتوانسته کتابخانه‌های اندروید را از Google دانلود کند (دسترسی شبکه یا حافظه).
+> بیلد این پروژه روی گوشی خیلی سنگین است (Compose + Android SDK + هستهٔ بومی) و
+> عملاً نتیجه نمی‌دهد؛ از Android Studio یا بیلد ابری استفاده کن.
+
 ---
 
 ## ۴) امضای نسخهٔ انتشار (Release)
