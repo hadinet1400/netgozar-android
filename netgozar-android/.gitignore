@@ -13,9 +13,6 @@ keystore.properties
 *.jks
 *.keystore
 
-# هستهٔ بومی داخل مخزن نگه داشته نمی‌شود
-app/libs/*.aar
-
 # سیستم
 .DS_Store
 Thumbs.db

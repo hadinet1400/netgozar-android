@@ -167,9 +167,9 @@ class TunnelService : VpnService() {
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p
 
-                XrayEngine.registerProtector { fd -> protect(fd) }
+                XrayEngine.install { fd -> protect(fd) }
                 val json = XrayConfig.build(server, p.fd)
-                val err = XrayEngine.start(json)
+                val err = XrayEngine.start(json, "1.1.1.1:53")
                 if (err != null) throw IllegalStateException(err)
 
                 VpnState.setRunning()

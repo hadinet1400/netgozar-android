@@ -61,7 +61,7 @@
     <string name="notifications">Notifications</string>
     <string name="about">About</string>
     <string name="version">Version</string>
-    <string name="core_missing">The connection core is not installed. Put libxray.aar in app/libs and rebuild.</string>
+    <string name="core_missing">The connection core is not compatible with this device. This build is intended for Android phones.</string>
     <string name="help_bot">Bale bot</string>
     <string name="support">Support</string>
     <string name="buy">Buy / renew</string>

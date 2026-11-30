@@ -68,7 +68,7 @@
     <string name="notifications">اعلان‌ها</string>
     <string name="about">درباره</string>
     <string name="version">نسخه</string>
-    <string name="core_missing">هستهٔ اتصال نصب نشده است. فایل libxray.aar را در پوشهٔ app/libs بگذار و دوباره بیلد کن.</string>
+    <string name="core_missing">هستهٔ اتصال با این دستگاه سازگار نیست. این نسخه برای گوشی‌های اندرویدی ساخته شده است.</string>
     <string name="help_bot">ربات بله</string>
     <string name="support">پشتیبانی</string>
     <string name="buy">خرید / تمدید</string>
