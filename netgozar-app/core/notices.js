@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const crypto = require('crypto');
-const { app, ipcMain, BrowserWindow, Notification, safeStorage } = require('electron');
+const { app, ipcMain, BrowserWindow, Notification, safeStorage, net: enet } = require('electron');
 
 const settings = require('./settings');
 const DEFAULT_API = settings.DEFAULT_API;
@@ -30,6 +30,7 @@ function load() {
   if (!Array.isArray(db.items)) db.items = [];
   if (!Array.isArray(db.read)) db.read = [];
   if (!Array.isArray(db.dismissed)) db.dismissed = [];
+  if (typeof db.lastError !== 'string') db.lastError = '';
   return db;
 }
 function save() { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(db)); } catch (e) {} }
@@ -55,16 +56,62 @@ function get(url, timeout, cb, hops) {
   req.on('timeout', () => req.destroy(new Error('timeout')));
   req.on('error', e => cb(e));
 }
-function fetchList() {
+let lastDiag = { at: 0, url: '', status: 0, error: '', source: '' };
+
+function diag(url, status, error, source) {
+  lastDiag = { at: Date.now(), url: String(url || ''), status: Number(status) || 0, error: String(error || ''), source: String(source || '') };
+}
+
+/** دریافت با net.fetch الکترون — پروکسی و TLS سیستم را رعایت می‌کند */
+async function fetchJson(url, timeout) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), timeout || 15000);
+  try {
+    const r = await enet.fetch(url, { signal: ac.signal, cache: 'no-store', headers: { Accept: 'application/json' } });
+    const txt = await r.text();
+    if (!r.ok) { diag(url, r.status, 'HTTP ' + r.status, 'net'); return null; }
+    try { const j = JSON.parse(txt); diag(url, r.status, '', 'net'); return j; }
+    catch (e) { diag(url, r.status, 'پاسخ JSON نیست', 'net'); return null; }
+  } catch (e) {
+    diag(url, 0, (e && e.name === 'AbortError') ? 'زمان تمام شد' : ((e && e.message) || 'خطای شبکه'), 'net');
+    return null;
+  } finally { clearTimeout(t); }
+}
+
+/** دریافت با https خالص — اگر net در دسترس نبود یا شکست خورد */
+function fetchJsonHttps(url, timeout) {
   return new Promise(res => {
-    get(apiBase() + '/routes/notices.php?action=list&_ts=' + Date.now(), 15000, (e, r) => {
-      if (e || !r || r.statusCode !== 200) { if (r) r.resume(); return res(null); }
+    get(url, timeout || 15000, (e, r) => {
+      if (e || !r) { if (r) r.resume(); return res(null); }
+      if (r.statusCode !== 200) { r.resume(); return res(null); }
       let b = '', n = 0; r.setEncoding('utf8');
       r.on('data', d => { n += d.length; if (n > 4e6) { r.destroy(); return res(null); } b += d; });
       r.on('end', () => { try { res(JSON.parse(b)); } catch (x) { res(null); } });
     });
   });
 }
+
+/** اعلان‌ها را از notices.php می‌خواند؛ اگر آن نبود، از app-config.php */
+async function fetchList() {
+  const base = apiBase();
+  const urls = [
+    base + '/routes/notices.php?action=list&_ts=' + Date.now(),
+    base + '/routes/app-config.php?_ts=' + Date.now()
+  ];
+  for (let i = 0; i < urls.length; i++) {
+    const u = urls[i];
+    let d = null;
+    if (enet && typeof enet.fetch === 'function') d = await fetchJson(u, 15000);
+    if (!d) d = await fetchJsonHttps(u, 15000);
+    if (!d) continue;
+    // پاسخ ok:false یعنی سرور خطا داده، نه «لیست خالی» — باید مسیر بعدی امتحان شود
+    if (d.ok === false) { diag(u, 200, String(d.error || 'خطای سرور'), 'notices'); continue; }
+    if (Array.isArray(d.notices)) { diag(u, 200, '', i === 0 ? 'notices' : 'config'); return d.notices; }
+    if (Array.isArray(d.items) && d.ok) { diag(u, 200, '', 'notices'); return d.items; }
+  }
+  return null;
+}
+
 function audienceOk(n) {
   const a = String(n.audience || 'all');
   if (a === 'all') return true;
@@ -84,18 +131,28 @@ function visible() {
 function unread() { load(); return visible().filter(n => db.read.indexOf(n.id) < 0).length; }
 function state() {
   load();
-  return { ok: true, items: visible(), read: db.read.slice(), unread: unread(), at: db.at || 0 };
+  return {
+    ok: true, items: visible(), read: db.read.slice(), unread: unread(), at: db.at || 0,
+    error: db.lastError || '', source: lastDiag.source || '', url: lastDiag.url || '',
+    status: lastDiag.status || 0
+  };
 }
 async function refresh(manual) {
   if (busy) return state();
   busy = true;
   try {
-    const d = await fetchList();
-    if (!d || !Array.isArray(d.notices)) { emit('notices:state', state()); return state(); }
+    const list = await fetchList();
+    if (!list) {
+      load();
+      db.lastError = lastDiag.error || 'دریافت ناموفق';
+      emit('notices:state', state());
+      return state();
+    }
     load();
     const prev = db.items.map(x => x.id);
-    const fresh = d.notices.filter(n => prev.indexOf(n.id) < 0 && db.read.indexOf(n.id) < 0 && audienceOk(n));
-    db.items = d.notices;
+    const fresh = list.filter(n => prev.indexOf(n.id) < 0 && db.read.indexOf(n.id) < 0 && audienceOk(n));
+    db.items = list;
+    db.lastError = '';
     db.at = Date.now();
     const ids = db.items.map(x => x.id);
     db.read = db.read.filter(i => ids.indexOf(i) >= 0);
@@ -194,8 +251,8 @@ function wire() {
 }
 function start() {
   wire(); load();
-  const period = Math.max(POLL_MIN, (Number(cfg().noticesPollSec) || 300) * 1000);
-  const run = () => setTimeout(() => { refresh(false).catch(() => {}); }, 6000);
+  const period = Math.max(POLL_MIN, (Number(cfg().noticesPollSec) || 60) * 1000);
+  const run = () => setTimeout(() => { refresh(false).catch(() => {}); }, 2500);
   try { if (app.isReady()) run(); else app.whenReady().then(run); } catch (e) { run(); }
   if (timer) clearInterval(timer);
   timer = setInterval(() => { refresh(false).catch(() => {}); }, period);

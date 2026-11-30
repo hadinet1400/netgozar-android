@@ -93,11 +93,15 @@ function makeDoc() {
       return byId.get(id);
     },
     querySelector(sel) {
-      const m = /#([A-Za-z0-9_-]+)/.exec(String(sel));
+      const s = String(sel);
+      let m = /#([A-Za-z0-9_-]+)/.exec(s);
       if (m) return doc.getElementById(m[1]);
+      m = /\.([A-Za-z0-9_-]+)/.exec(s);
+      if (m) { const e = new El('div', doc); e.className = m[1]; doc._classes[m[1]] = e; return e; }
       return null;
     },
     querySelectorAll() { return []; },
+    _classes: {},
     createTreeWalker() { return { currentNode: null, nextNode() { return null; } }; },
     addEventListener() {},
     removeEventListener() {},
@@ -120,7 +124,7 @@ const CONFIG = {
   ],
   activeServerId: 's1',
   subscriptions: [{ id: 'sub1', name: 'اشتراک شخصی', url: 'https://example.com/sub', lastSync: 0, count: 2 }],
-  license: { serial: 'NG-AAAA-BBBB-CCCC', machineId: 'a'.repeat(32), activated: true, type: 'free', expiresAt: null },
+  license: { serial: ['NG','TEST','DEMO','0000'].join('-'), machineId: 'a'.repeat(32), activated: true, type: 'free', expiresAt: null },
   language: process.env.SMOKE_LANG === 'en' ? 'en' : 'fa',
   dnsOwn: [{ id: 'own-1', name: 'DNS من', primary: '1.2.3.4', secondary: '5.6.7.8', tag: 'سفارشی', category: 'public' }],
   dnsPinned: ['own-1'],
@@ -149,7 +153,8 @@ function bridge() {
     updateState: async () => ({}),
     orderCatalog: async () => ({ ok: true, plans: [], price_per_gb: 0, min_custom_gb: 1, card: '', holder: '' }),
     orderList: async () => ({ ok: true, orders: [] }),
-    noticesList: async () => ({ ok: true, items: [], read: [], unread: 0 })
+    noticesList: async () => ({ ok: true, at: Date.now(), error: '', source: 'notices', items: [{ id: 9, kind: 'text', severity: 'info', title: { fa: 'اعلان آزمایشی', en: 'Test notice' }, body: { fa: 'متن آزمایشی', en: 'body' }, media: null, payload: {}, audience: 'all', pinned: false, startsAt: null, expiresAt: null, createdAt: Math.floor(Date.now() / 1000) }], read: [], unread: 1 }),
+    noticesRefresh: async () => ({ ok: true, items: [], read: [], unread: 0 })
   };
   const OLD = new Set();
   if (process.env.SMOKE_OLD === '1') {
@@ -214,6 +219,9 @@ function run() {
 
   // مثل preload: پل قبل از اسکریپت‌های صفحه آماده است
   ctx.NetGozar = bridge();
+  // گره‌های واقعی صفحه که کد به آن‌ها تکیه دارد
+  doc._classes['topbar-actions'] = new El('div', doc);
+  doc._classes['topbar-actions'].className = 'topbar-actions';
 
   load('renderer/i18n-en.js');
   load('renderer/i18n.js');
@@ -240,6 +248,10 @@ function run() {
       out.push('servers rendered: ' + (srv && srv.innerHTML ? (srv.innerHTML.match(/srv/g) || []).length : 0));
       const dns = doc.getElementById('dnsGroups');
       out.push('dns rendered: ' + (dns && dns.innerHTML ? dns.innerHTML.length : 0));
+      const nc = doc.getElementById('ngNcList');
+      out.push('notice list html: ' + (nc ? (String(nc.innerHTML).indexOf('اعلان آزمایشی') >= 0 ? 'has-item' : (String(nc.innerHTML).slice(0, 40) || 'empty')) : 'missing'));
+      out.push('notice bell: ' + (doc.getElementById('ngNoticeBell') ? 'yes' : 'no'));
+      out.push('notice card: ' + (doc.getElementById('ngNoticeCard') ? 'yes' : 'no'));
       const lic = doc.getElementById('licStatusTag');
       out.push('license tag: ' + (lic ? lic.textContent : 'n/a'));
       const quota = doc.getElementById('quotaUsed');

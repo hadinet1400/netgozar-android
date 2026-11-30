@@ -1102,6 +1102,7 @@ try {
                 $id = (int)ngDb()->lastInsertId();
             }
             ngLog($admin['id'], 'notice_saved', 'id=' . $id . ' kind=' . $kind);
+            ngCacheFlush();
             ngJson(array('success' => true, 'id' => $id));
         }
         case 'notices-delete': {
@@ -1111,6 +1112,7 @@ try {
             if ($id <= 0) ngJson(array('error' => 'شناسه لازم است.'), 400);
             ngQ("DELETE FROM ng_notices WHERE id=?", array($id));
             ngLog($admin['id'], 'notice_deleted', 'id=' . $id);
+            ngCacheFlush();
             ngJson(array('success' => true));
         }
         case 'hash-url': {

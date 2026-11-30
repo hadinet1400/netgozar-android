@@ -875,5 +875,13 @@
  "· رسید ثبت شده": "· receipt received",
  "خرید داخل برنامه در این نسخه در دسترس نیست": "In-app purchase is not available in this build",
  "ارسال رسید در این نسخه در دسترس نیست": "Sending a receipt is not available in this build",
- "فهرست سفارش‌ها در دسترس نیست.": "Order list is unavailable."
+ "فهرست سفارش‌ها در دسترس نیست.": "Order list is unavailable.",
+ "بروزرسانی اعلان‌ها": "Refresh notices",
+ "اعلان‌ها بروزرسانی شد": "Notices refreshed",
+ "آخرین بروزرسانی: ": "Last update: ",
+ "دریافت اعلان‌ها ناموفق بود: ": "Could not fetch notices: ",
+ "بروزرسانی ناموفق: ": "Refresh failed: ",
+ "اعلان‌ها دریافت نشد. اتصال اینترنت را بررسی کنید و «بروزرسانی» را بزنید.": "Notices could not be loaded. Check your connection and press Refresh.",
+ "هنوز اعلانی منتشر نشده است.": "No notices have been published yet.",
+ "در حال بروزرسانی…": "Refreshing…"
 }
