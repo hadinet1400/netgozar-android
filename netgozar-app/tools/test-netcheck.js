@@ -99,6 +99,13 @@ https.get = function (url, opt, cb) {
     say(!rep.ok, 'expected not ok');
     say(/http:fail/.test(ids.join(' ')), 'expected http fail — got ' + ids.join(','));
   }
+  // چیزی که کاربر می‌بیند نباید آدرس سرویس، IP یا مشخصات گواهی داشته باشد
+  const uiJson = JSON.stringify(nc.uiSteps(rep));
+  const leaks = [];
+  if (/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(uiJson)) leaks.push('IP');
+  if (/https?:\/\//.test(uiJson)) leaks.push('URL');
+  if (/[A-Z]{2,}-?\d|CA\b|صادرکننده/.test(uiJson)) leaks.push('issuer');
+  if (leaks.length) { fs.writeSync(2, 'FAIL: technical detail leaked to UI: ' + leaks.join(', ') + '\n' + uiJson + '\n'); bad++; }
   if (bad) process.exit(1);
   fs.writeSync(1, 'netcheck ' + mode + ': OK [' + ids.join(' ') + ']\n');
   process.exit(0);

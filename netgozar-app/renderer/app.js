@@ -1640,9 +1640,10 @@ async function sendReceipt() {
   }
 }
 function renderNetSteps(r) {
-  if (!r || !Array.isArray(r.steps) || !r.steps.length) return '<div class="quota-warn bad">' + E((r && r.summary) || 'بررسی نشد') + '</div>';
+  const steps = (r && Array.isArray(r.steps)) ? r.steps.filter(function (st) { return st.ui !== false; }) : [];
+  if (!steps.length) return '<div class="quota-warn bad">' + E((r && r.summary) || 'بررسی نشد') + '</div>';
   return '<div class="netstep-head ' + (r.ok ? 'ok' : 'bad') + '">' + E(r.summary || '') + '</div>' +
-    '<div class="netstep-list">' + r.steps.map(function (st) {
+    '<div class="netstep-list">' + steps.map(function (st) {
       const ico = st.status === 'ok' ? 'check' : 'x';
       return '<div class="netstep ' + st.status + '"><span class="ns-ico">' + ic(ico, 'ic14') + '</span><b>' + E(st.title) + '</b><span>' + E(st.detail || '') + '</span></div>';
     }).join('') + '</div>';

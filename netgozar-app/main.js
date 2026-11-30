@@ -1334,8 +1334,12 @@ function registerAll() {
   // تست مرحله‌به‌مرحلهٔ ارتباط با سایت (برای دکمهٔ «بررسی اتصال»)
   handleVal('net:resolve', () => resolveApiBase(), { ok: false });
   handleVal('net:check', async () => {
-    try { const nc = require('./core/netcheck'); const rep = await nc.run(); rep.summary = nc.summary(rep); return rep; }
-    catch (e) { return { ok: false, summary: 'بررسی ناموفق', steps: [] }; }
+    try {
+      const nc = require('./core/netcheck');
+      const rep = await nc.run();
+      // فقط مراحل قابل‌نمایش به رابط می‌رود؛ جزئیات فنی (IP/گواهی/آدرس) نگه داشته نمی‌شود
+      return { ok: !!rep.ok, summary: nc.summary(rep), steps: nc.uiSteps(rep) };
+    } catch (e) { return { ok: false, summary: 'بررسی ناموفق', steps: [] }; }
   }, { ok: false, steps: [] });
   handle('doctor:fix', id => callMod('doctor', ['fix', 'repair'], [id], { ok: false }));
   handle('doctor:fixAll', () => callMod('doctor', ['fixAll'], [], { ok: false }));
