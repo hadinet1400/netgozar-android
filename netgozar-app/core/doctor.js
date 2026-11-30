@@ -41,6 +41,26 @@ async function runDiagnostics(xrayIsConnected, verifyTunnelFn) {
   const ksLeft = (await fw.run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=NetGozar-KS-Block'])).code === 0;
   add('fw', 'قوانین فایروال', (ksLeft && !c.killSwitch) ? 'warn' : 'ok', ksLeft ? 'قوانین NetGozar نصب است' : 'پاک', (ksLeft && !c.killSwitch) ? 'firewall' : null);
 
+  /* سریال و ارتباط با سرور — علت «مهمان/آفلاین» همین‌جا معلوم می‌شود */
+  try {
+    const lic = require('./license');
+    const serial = lic.currentSerial ? lic.currentSerial() : '';
+    let stt = null;
+    try { stt = await lic.getStatus(true); } catch (e) { stt = null; }
+    const ns = lic.netState || {};
+    const netOk = !!ns.ok && Date.now() - ns.ok < 60000;
+    const methodFa = ns.method === 'net' ? 'شبکهٔ برنامه' : ns.method === 'https' ? 'اتصال مستقیم' : ns.method === 'https-lenient' ? 'اتصال با گواهی ساده‌شده' : '—';
+    if (!serial) add('serial', 'سریال', 'warn', 'سریال وارد نشده — برنامه به‌صورت مهمان کار می‌کند.', null);
+    else if (stt && stt.active && !stt.offline) add('serial', 'سریال', 'ok', 'فعال · ' + (stt.type || '') + (stt.expiresAt ? ' · تا ' + stt.expiresAt : ''), null);
+    else if (stt && stt.active && stt.offline) add('serial', 'سریال', 'warn', 'فعال ولی آفلاین — آخرین عدد ذخیره‌شده نمایش داده می‌شود.', null);
+    else add('serial', 'سریال', 'fail', (stt && stt.reason) ? stt.reason : 'وضعیت سریال خوانده نشد.', stt && stt.networkError ? 'servernet' : null);
+    add('servernet', 'ارتباط با سرور', netOk ? 'ok' : 'fail',
+      netOk ? ('برقرار · ' + methodFa + (ns.at ? '' : '')) : ('برقرار نشد' + (ns.error ? ' — ' + ns.error : '')),
+      netOk ? null : 'servernet');
+  } catch (e) {
+    add('servernet', 'ارتباط با سرور', 'fail', 'بررسی نشد', 'servernet');
+  }
+
   const now = Date.now() / 1000;
   for (const s of c.subscriptions) {
     const i = s.info; if (!i) continue;
@@ -58,6 +78,13 @@ async function fixIssue(id, xrayModule) {
   if (id === 'firewall') { await fw.ksDisable(); return true; }
   if (id === 'dns') { await dns.resetDns(c.selectedAdapter); await dns.flushDns(); return true; }
   if (id === 'ports') { c.socksPort = await network.freePort(); c.httpPort = await network.freePort(); store.save(c); return true; }
+  if (id === 'servernet') {
+    // گواهی/پروکسی/فایروال مزاحم را کنار می‌زند و اتصال را دوباره امتحان می‌کند
+    try { await fw.systemProxy(false, c.httpPort); } catch (e) {}
+    try { await dns.flushDns(); } catch (e) {}
+    try { const lic = require('./license'); await lic.getStatus(true); } catch (e) {}
+    return true;
+  }
   if (id === 'reconnect') { if (xrayModule) { await xrayModule.stopXray(logger.send, true); const s = c.servers.find(x => x.id === c.activeServerId) || c.servers[0]; if (s) await xrayModule.startXray(s, logger.send); } return true; }
   return false;
 }

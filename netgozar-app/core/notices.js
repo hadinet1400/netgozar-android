@@ -14,6 +14,7 @@ if (!store) { try { store = require('./store'); } catch (e) {} }
 if (!logger) { try { logger = require('./logger'); } catch (e) {} }
 
 let db = null, file = null, timer = null, busy = false, wired = false;
+let centralFetch = null;   // تابع شبکهٔ مرکزی main (سه‌مرحله‌ای) — توسط main تزریق می‌شود
 let mediaDir = null;
 
 function cfg() { try { return (store && store.load ? store.load() : {}) || {}; } catch (e) { return {}; } }
@@ -91,49 +92,19 @@ async function fetchJson(url, timeout) {
 
 /** دریافت با https خالص — اگر net در دسترس نبود یا شکست خورد */
 function fetchJsonHttps(url, timeout, legacyTls) {
-  if (legacyTls) {
-    return new Promise(res => {
-      // بعضی شبکه‌ها زنجیرهٔ گواهی را کامل نمی‌دهند؛ مثل مسیری که «دریافت از سایت» جواب می‌دهد
-      const req = https.get(url, { timeout: timeout || 15000, rejectUnauthorized: false, headers: { 'User-Agent': 'NetGozar-Notices', Accept: 'application/json' } }, r => {
-        if (r.statusCode !== 200) { r.resume(); return res(null); }
-        let b = ''; r.setEncoding('utf8');
-        r.on('data', d => { b += d; if (b.length > 4e6) { r.destroy(); res(null); } });
-        r.on('end', () => { try { res(JSON.parse(b)); } catch (x) { res(null); } });
-      });
-      req.on('timeout', () => { try { req.destroy(); } catch (e) {} res(null); });
-      req.on('error', () => res(null));
-    });
-  }
   return new Promise(res => {
-    get(url, timeout || 15000, (e, r) => {
-      if (e || !r) { if (r) r.resume(); return res(null); }
+    let u; try { u = new URL(url); } catch (e) { return res(null); }
+    const opt = { timeout: timeout || 15000, headers: { 'User-Agent': 'NetGozar-Notices', Accept: 'application/json' } };
+    if (legacyTls && u.protocol === 'https:') opt.rejectUnauthorized = false;
+    const req = https.get(url, opt, r => {
       if (r.statusCode !== 200) { r.resume(); return res(null); }
-      let b = '', n = 0; r.setEncoding('utf8');
-      r.on('data', d => { n += d.length; if (n > 4e6) { r.destroy(); return res(null); } b += d; });
+      let b = ''; r.setEncoding('utf8');
+      r.on('data', d => { b += d; if (b.length > 4e6) { r.destroy(); res(null); } });
       r.on('end', () => { try { res(JSON.parse(b)); } catch (x) { res(null); } });
     });
+    req.on('timeout', () => { try { req.destroy(); } catch (e) {} res(null); });
+    req.on('error', () => res(null));
   });
-}
-
-/** هر آرایه‌ای در پاسخ JSON که شکل اعلان دارد را پیدا می‌کند (هر عمقی) */
-function deepNotices(node, depth) {
-  depth = depth || 0;
-  if (depth > 6 || !node || typeof node !== 'object') return null;
-  if (Array.isArray(node)) {
-    if (!node.length) return null;
-    const ok = node.filter(function (x) {
-      return x && typeof x === 'object' && x.title && (x.title.fa != null || x.title.en != null) && x.id != null;
-    });
-    if (ok.length && ok.length >= Math.ceil(node.length * 0.6)) return ok;
-    for (let i = 0; i < node.length; i++) { const r = deepNotices(node[i], depth + 1); if (r) return r; }
-    return null;
-  }
-  const keys = Object.keys(node);
-  for (let i = 0; i < keys.length; i++) {
-    const v = node[keys[i]];
-    if (v && typeof v === 'object') { const r = deepNotices(v, depth + 1); if (r) return r; }
-  }
-  return null;
 }
 
 /** اعلان‌ها را از notices.php می‌خواند؛ اگر آن نبود، از app-config.php */
@@ -148,7 +119,9 @@ async function fetchList() {
   for (let i = 0; i < urls.length; i++) {
     const u = urls[i];
     let d = null;
-    if (enet && typeof enet.fetch === 'function') d = await fetchJson(u, 15000);
+    // مسیر اول: تابع شبکهٔ مرکزی برنامه (همان چیزی که «دریافت از سایت» استفاده می‌کند)
+    if (centralFetch) { try { d = await centralFetch(u); } catch (e) { d = null; } }
+    if (!d && enet && typeof enet.fetch === 'function') d = await fetchJson(u, 15000);
     if (!d) d = await fetchJsonHttps(u, 15000);
     if (!d) d = await fetchJsonHttps(u, 15000, true);
     if (!d) continue;
@@ -322,5 +295,7 @@ function start() {
 }
 function stop() { if (timer) { clearInterval(timer); timer = null; } }
 
-module.exports = { start, stop, refresh, state, markRead, markAll, dismiss, media };
+function setFetcher(fn) { centralFetch = typeof fn === 'function' ? fn : null; }
+
+module.exports = { start, stop, refresh, state, markRead, markAll, dismiss, media, setFetcher };
 if (require.main !== module) { try { start(); } catch (e) {} }

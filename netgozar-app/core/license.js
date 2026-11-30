@@ -38,18 +38,81 @@ function getMachineId() {
 }
 
 /* ---------------- HTTP ---------------- */
-async function req(path, opts = {}, timeout = 15000) {
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), timeout);
-  try {
-    const r = await enet.fetch(settings.api(path.replace(/^\/routes\//, '')), {
-      ...opts, signal: ac.signal,
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'NetGozar/' + app.getVersion(), ...(opts.headers || {}) }
+const http = require('http');
+const https = require('https');
+
+function friendly(code) {
+  const c = String(code || '');
+  if (/ENOTFOUND|EAI_AGAIN/.test(c)) return 'آدرس سایت پیدا نشد';
+  if (/ECONNREFUSED/.test(c)) return 'سرور اتصال را رد کرد';
+  if (/ECONNRESET|socket hang up/.test(c)) return 'اتصال قطع شد';
+  if (/ETIMEDOUT|timeout/i.test(c)) return 'زمان پاسخ سرور تمام شد';
+  if (/CERT|SSL|TLS|self.signed/i.test(c)) return 'خطای گواهی امنیتی سایت';
+  return c || 'خطای شبکه';
+}
+
+/** درخواست خام با https/http — روش پشتیبان وقتی net کار نمی‌کند */
+function rawReq(url, opts, timeout, lenient) {
+  return new Promise((resolve, reject) => {
+    let u; try { u = new URL(url); } catch (e) { return reject(new Error('آدرس نامعتبر')); }
+    const mod = u.protocol === 'https:' ? https : http;
+    const body = opts && opts.body ? String(opts.body) : '';
+    const headers = Object.assign({ 'Content-Type': 'application/json', 'User-Agent': 'NetGozar/' + app.getVersion(), 'Content-Length': Buffer.byteLength(body) }, (opts && opts.headers) || {});
+    const ro = {
+      method: (opts && opts.method) || (body ? 'POST' : 'GET'),
+      hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search, headers, timeout
+    };
+    // فقط برای دامنهٔ خودمان و فقط در تلاش آخر (برخی آنتی‌ویروس‌ها زنجیرهٔ گواهی را ناقص می‌دهند)
+    if (lenient && u.protocol === 'https:') {
+      try { if (settings.isOwnHost(url)) { ro.rejectUnauthorized = false; ro.agent = new https.Agent({ rejectUnauthorized: false }); } } catch (e) {}
+    }
+    const req = mod.request(ro, res => {
+      let b = ''; res.setEncoding('utf8');
+      res.on('data', d => { b += d; });
+      res.on('end', () => resolve({ status: res.statusCode, text: b }));
     });
-    const text = await r.text();
-    let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
-    return { ok: r.ok, status: r.status, data };
-  } finally { clearTimeout(t); }
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', e => reject(e));
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+/** وضعیت آخرین ارتباط — برای عیب‌یابی */
+const netState = { ok: 0, error: '', method: '', at: 0 };
+
+async function req(path, opts = {}, timeout = 15000) {
+  const url = settings.api(path.replace(/^\/routes\//, ''));
+  let lastErr = '';
+  // ۱) net الکترون (پروکسی و گواهی سیستم)
+  try {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), timeout);
+    try {
+      const r = await enet.fetch(url, {
+        ...opts, signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'NetGozar/' + app.getVersion(), ...(opts.headers || {}) }
+      });
+      const text = await r.text();
+      let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      netState.ok = Date.now(); netState.error = ''; netState.method = 'net'; netState.at = Date.now();
+      return { ok: r.ok, status: r.status, data };
+    } finally { clearTimeout(t); }
+  } catch (e) { lastErr = (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : friendly(e && (e.code || e.message)); }
+  // ۲ و ۳) https خالص؛ در تلاش آخر زنجیرهٔ گواهی ساده می‌شود
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await rawReq(url, opts, timeout, i === 1);
+      // خطای ۵xx یعنی مسیر شکست خورد؛ مسیر بعدی امتحان شود
+      if (r.status >= 500) { lastErr = 'خطای سرور (HTTP ' + r.status + ')'; continue; }
+      let data; try { data = JSON.parse(r.text); } catch { data = { raw: r.text }; }
+      netState.ok = Date.now(); netState.error = ''; netState.method = i ? 'https-lenient' : 'https'; netState.at = Date.now();
+      return { ok: r.status >= 200 && r.status < 300, status: r.status, data };
+    } catch (e) { lastErr = friendly(e && (e.code || e.message)); }
+  }
+  netState.ok = 0; netState.error = lastErr; netState.method = ''; netState.at = Date.now();
+  throw new Error(lastErr || 'ارتباط با سرور برقرار نشد');
 }
 
 /* ---------------- Serial ---------------- */
@@ -195,7 +258,7 @@ function stopReporter() { if (reportTimer) { clearInterval(reportTimer); reportT
 function resetReporterBaseline() { lastSent = { up: 0, down: 0 }; }
 
 module.exports = {
-  API_BASE, GB, getMachineId, currentSerial, hasSerial,
+  API_BASE, GB, getMachineId, currentSerial, hasSerial, netState,
   activate, deactivate, getStatus, subUrl, fetchCloudSubscription,
   startReporter, stopReporter, resetReporterBaseline, onExhausted
 };

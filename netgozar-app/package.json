@@ -1,6 +1,6 @@
 {
   "name": "netgozar",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "NetGozar — Secure anti-sanction client, DNS manager and gaming optimizer",
   "main": "main.js",
   "author": "NetGozar",

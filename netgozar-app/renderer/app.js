@@ -412,7 +412,9 @@ function renderQuota() {
   }
   const ch = $('chipLicense');
   if (ch) {
-    const lb = l.active ? (t > 0 ? fb(Math.max(0, t - u)) : 'فعال') : 'مهمان';
+    // اگر سریال هست ولی معتبر/متصل نیست، «مهمان» گمراه‌کننده است
+    const lb = l.active ? (t > 0 ? fb(Math.max(0, t - u)) : 'فعال')
+      : (l.networkError ? 'آفلاین' : (l.serial ? 'نیاز به فعال‌سازی' : 'مهمان'));
     ch.innerHTML = ic('key', 'ic14') + ' <span>' + E(lb) + '</span>';
     ch.className = 'chip ' + (!l.active ? 'warn' : (l.exhausted ? 'bad' : p >= 90 ? 'warn' : 'good'));
   }
@@ -1395,6 +1397,8 @@ function renderLic() {
   if (w) {
     let m = '', bad = false;
     if (l.exhausted) { m = 'حجم تمام شده — از ربات بله خرید کنید.'; bad = true; }
+    else if (!l.active && l.networkError) m = 'ارتباط با سرور برقرار نشد — یک بار «بررسی» در عیب‌یابی را بزن.';
+    else if (!l.active && l.serial) m = 'سریال ' + l.serial + ' روی این دستگاه فعال نیست — از ربات بله «ریست دستگاه» بگیر یا سریال را دوباره فعال کن.';
     else if (!l.active) m = 'سریالی وارد نشده. برنامه آزاد است؛ برای سرورهای تحریم‌شکن از ربات سریال بگیرید.';
     else if (t > 0 && p >= 90) m = 'حجم رو به اتمام است.';
     else if (l.daysLeft != null && l.daysLeft <= 3) m = 'کمتر از ۳ روز مانده — تمدید کنید.';
