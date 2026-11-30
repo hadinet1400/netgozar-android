@@ -1,6 +1,14 @@
 package top.netgozar.app.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,29 +20,44 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DataUsage
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Lang
@@ -47,159 +70,399 @@ fun HomeScreen(
     onToggle: () -> Unit,
     onGoServers: () -> Unit
 ) {
-    val connected = vpn.running
-    val connecting = vpn.connecting
-    val err = vpn.error
+    val en = Lang.isEn()
+    val selected = ui.servers.firstOrNull { it.id == ui.selectedId } ?: ui.servers.firstOrNull()
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
     ) {
+        Spacer(Modifier.height(4.dp))
+
+        // ---- صحنهٔ اتصال ----
+        NgCard(big = true) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ConnectOrbit(
+                    running = vpn.running,
+                    connecting = vpn.connecting,
+                    enabled = !vpn.connecting,
+                    onClick = onToggle
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    when {
+                        vpn.connecting -> stringResource(R.string.connecting)
+                        vpn.running -> stringResource(R.string.connected)
+                        else -> stringResource(R.string.disconnected)
+                    },
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        vpn.connecting -> NG.Amber
+                        vpn.running -> NG.Ok
+                        else -> NG.Text
+                    }
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    selected?.name?.ifBlank { selected.address } ?: stringResource(R.string.no_servers),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = NG.Muted,
+                    maxLines = 1
+                )
+                if (vpn.running) {
+                    Spacer(Modifier.height(8.dp))
+                    SessionTimer(vpn.since)
+                }
+                if (vpn.error.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(vpn.error, fontSize = 11.5.sp, color = NG.Danger, maxLines = 3,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+                Spacer(Modifier.height(14.dp))
+                if (vpn.running || vpn.connecting) {
+                    GhostButton(
+                        text = stringResource(R.string.disconnect),
+                        danger = true,
+                        enabled = !vpn.connecting,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { onToggle() }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton(
+                            text = stringResource(R.string.connect),
+                            icon = Icons.Filled.PowerSettingsNew,
+                            modifier = Modifier.weight(1.6f)
+                        ) { onToggle() }
+                        GhostButton(
+                            text = stringResource(R.string.test_all),
+                            icon = Icons.Filled.NetworkCheck,
+                            modifier = Modifier.weight(1f)
+                        ) { AppState.pingAll() }
+                    }
+                }
+            }
+        }
+
+        // ---- متریک‌ها ----
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard(stringResource(R.string.download), bytesText(vpn.down), icon = Icons.Filled.ArrowDownward,
+                tone = NG.Cyan, modifier = Modifier.weight(1f))
+            MetricCard(stringResource(R.string.upload), bytesText(vpn.up), icon = Icons.Filled.ArrowUpward,
+                tone = NG.Violet, modifier = Modifier.weight(1f))
+        }
         Spacer(Modifier.height(8.dp))
-        Text("NetGozar", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard(
+                if (en) "Traffic" else "حجم",
+                if (ui.plan.total > 0) bytesText(ui.plan.used) else "—",
+                foot = if (ui.plan.total > 0) (if (en) "of " else "از ") + bytesText(ui.plan.total)
+                else (if (en) "Unlimited" else "نامحدود"),
+                icon = Icons.Filled.DataUsage, tone = NG.Amber, modifier = Modifier.weight(1f)
+            )
+            MetricCard(
+                stringResource(R.string.days_left),
+                if (ui.plan.daysLeft >= 0) "${ui.plan.daysLeft}" else "—",
+                icon = Icons.Filled.CalendarMonth, tone = NG.Acid, modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
 
-        Spacer(Modifier.height(28.dp))
+        // ---- کارت اشتراک ----
+        val plan = ui.plan
+        NgCard(
+            title = if (en) "My plan" else "اشتراک من",
+            icon = Icons.Filled.DataUsage,
+            action = {
+                MiniButton(if (en) "Refresh" else "بروزرسانی", Icons.Filled.Refresh) {
+                    AppState.refreshPlan()
+                }
+            }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        plan.active && !plan.exhausted -> if (en) "Active" else "فعال"
+                        plan.active && plan.exhausted -> if (en) "Traffic finished" else "حجم تمام شده"
+                        ui.loadingPlan -> if (en) "Checking…" else "در حال بررسی…"
+                        else -> if (en) "Guest" else "مهمان"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = if (plan.active) NG.Ok else NG.Muted
+                )
+                Spacer(Modifier.weight(1f))
+                Text(plan.serial.ifBlank { "—" },
+                    style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal), color = NG.Cyan)
+            }
+            if (plan.active) {
+                Spacer(Modifier.height(10.dp))
+                NgProgress(plan.percent)
+                Spacer(Modifier.height(9.dp))
+                LabelValue(
+                    if (en) "Used" else "مصرف",
+                    if (plan.total > 0) "${bytesText(plan.used)} / ${bytesText(plan.total)}"
+                    else (if (en) "Unlimited" else "نامحدود")
+                )
+                LabelValue(if (en) "Remaining" else "باقی‌مانده", bytesText(plan.remain), NG.Cyan)
+                if (plan.expiresAt.isNotBlank()) {
+                    LabelValue(stringResource(R.string.expires), plan.expiresAt.take(10), NG.Text)
+                }
+                if (plan.offline) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (en) "Offline — showing the last known figures"
+                        else "آفلاین — آخرین عدد ثبت‌شده",
+                        fontSize = 10.5.sp, color = NG.Amber
+                    )
+                }
+            } else {
+                if (!ui.loadingPlan) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        plan.reason.ifBlank {
+                            if (en) "Enter your serial to activate the plan." else "برای فعال‌سازی اشتراک، سریال را وارد کن."
+                        },
+                        fontSize = 12.sp, color = NG.Muted
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = stringResource(R.string.buy),
+                        icon = Icons.Filled.ShoppingCart,
+                        modifier = Modifier.weight(1f)
+                    ) { onGoServers() }
+                }
+            }
+        }
 
+        // ---- سرور فعال ----
+        NgCard(
+            title = if (en) "Current server" else "سرور فعال",
+            icon = Icons.Filled.PowerSettingsNew,
+            action = {
+                MiniButton(stringResource(R.string.servers), null) { onGoServers() }
+            }
+        ) {
+            if (selected == null) {
+                Text(stringResource(R.string.no_servers), fontSize = 12.5.sp, color = NG.Faint)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+                            .background(NG.Void.copy(alpha = 0.55f))
+                            .border(1.dp, NG.Line, RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            selected.type.take(1).uppercase(),
+                            fontWeight = FontWeight.Bold, fontSize = 15.sp, color = NG.Teal
+                        )
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(selected.name.ifBlank { selected.address }, fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp, color = NG.Text, maxLines = 1)
+                        Text(
+                            "${selected.address}:${selected.port}",
+                            style = Mono.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
+                            color = NG.Muted, maxLines = 1
+                        )
+                    }
+                    NgTag(selected.network.uppercase(), NG.Blue)
+                    Spacer(Modifier.width(5.dp))
+                    NgTag(selected.security.uppercase(), if (selected.security == "reality") NG.Violet else NG.Muted)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** حلقهٔ اتصال: مدارهای چرخان + دکمهٔ مرکزی مثل نسخهٔ ویندوز */
+@Composable
+private fun ConnectOrbit(running: Boolean, connecting: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val accent = when {
+        connecting -> NG.Amber
+        running -> NG.Ok
+        else -> NG.Cyan
+    }
+    val infinite = rememberInfiniteTransition(label = "orbit")
+    val spinDur = when {
+        connecting -> 1100
+        running -> 4500
+        else -> 9000
+    }
+    val spin by infinite.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(spinDur, easing = LinearEasing), RepeatMode.Restart),
+        label = "spin"
+    )
+    val rev by infinite.animateFloat(
+        0f, -360f,
+        infiniteRepeatable(tween(13000, easing = LinearEasing), RepeatMode.Restart),
+        label = "rev"
+    )
+    val slow by infinite.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
+        label = "slow"
+    )
+    val halo by infinite.animateFloat(
+        0.55f, 1f,
+        infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "halo"
+    )
+
+    Box(Modifier.size(152.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            // هاله
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.20f * halo), Color.Transparent),
+                    center = center,
+                    radius = r
+                ),
+                radius = r,
+                center = center
+            )
+            // مسیر پایه
+            drawCircle(
+                color = NG.Line.copy(alpha = 0.55f),
+                radius = r - 3.dp.toPx(),
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+        }
+
+        // تیک‌های محیطی
+        Canvas(Modifier.fillMaxSize().rotate(if (running) slow * 0.6f else slow)) {
+            val r = size.minDimension / 2f - 3.dp.toPx()
+            drawCircle(
+                color = accent.copy(alpha = 0.28f),
+                radius = r,
+                style = Stroke(
+                    width = 6.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5f, 12f), 0f)
+                )
+            )
+        }
+
+        // کمان چرخان
+        Canvas(Modifier.fillMaxSize().rotate(spin)) {
+            val pad = 6.dp.toPx()
+            drawArc(
+                brush = Brush.sweepGradient(listOf(Color.Transparent, accent)),
+                startAngle = 0f,
+                sweepAngle = 92f,
+                useCenter = false,
+                topLeft = Offset(pad, pad),
+                size = Size(size.width - pad * 2, size.height - pad * 2),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        // کمان معکوس
+        Canvas(Modifier.fillMaxSize().rotate(rev)) {
+            val pad = 17.dp.toPx()
+            drawArc(
+                color = NG.Violet.copy(alpha = 0.55f),
+                startAngle = 0f,
+                sweepAngle = 46f,
+                useCenter = false,
+                topLeft = Offset(pad, pad),
+                size = Size(size.width - pad * 2, size.height - pad * 2),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = NG.Magenta.copy(alpha = 0.45f),
+                startAngle = 190f,
+                sweepAngle = 30f,
+                useCenter = false,
+                topLeft = Offset(pad, pad),
+                size = Size(size.width - pad * 2, size.height - pad * 2),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        // ماهواره
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val rad = size.minDimension / 2f - 3.dp.toPx()
+            val a = Math.toRadians(spin.toDouble())
+            val dot = Offset(
+                (cx + rad * Math.cos(a)).toFloat(),
+                (cy + rad * Math.sin(a)).toFloat()
+            )
+            drawCircle(if (running) NG.Acid else NG.Cyan, radius = 3.5.dp.toPx(), center = dot)
+            val b = Math.toRadians(rev.toDouble())
+            val dot2 = Offset(
+                (cx + rad * 0.78f * Math.cos(b)).toFloat(),
+                (cy + rad * 0.78f * Math.sin(b)).toFloat()
+            )
+            drawCircle(NG.Violet, radius = 2.5.dp.toPx(), center = dot2)
+        }
+
+        // هسته
         Box(
-            modifier = Modifier
-                .size(190.dp)
+            Modifier
+                .size(88.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
                         listOf(
-                            if (connected) Color(0xFF2DD4BF) else Color(0xFF24344F),
-                            if (connected) Color(0xFF0F766E) else Color(0xFF121C2E)
+                            if (running) NG.Ok.copy(alpha = 0.22f) else NG.Surface3,
+                            NG.Void
                         )
                     )
                 )
-                .clickable(enabled = !connecting) { onToggle() },
+                .border(2.dp, if (running) NG.Ok.copy(alpha = 0.65f) else NG.Line2, CircleShape)
+                .clickable(enabled = enabled) { onClick() },
             contentAlignment = Alignment.Center
         ) {
-            if (connecting) {
-                CircularProgressIndicator(color = Color(0xFF2DD4BF), strokeWidth = 3.dp,
-                    modifier = Modifier.size(64.dp))
-            } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    Icons.Filled.PowerSettingsNew, contentDescription = null,
-                    tint = if (connected) Color(0xFF04231F) else Color(0xFF9FB3D1),
-                    modifier = Modifier.size(78.dp)
+                    Icons.Filled.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(32.dp)
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (running) "ON" else if (connecting) "…" else "OFF",
+                    style = Mono.copy(fontSize = 9.5.sp, letterSpacing = 1.sp),
+                    color = if (running) NG.Ok else NG.Faint
                 )
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        val statusText = when {
-            connecting -> stringResource(R.string.connecting)
-            connected -> stringResource(R.string.connected)
-            else -> stringResource(R.string.disconnected)
-        }
-        val statusColor = when {
-            connecting -> MaterialTheme.colorScheme.secondary
-            connected -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Dot(statusColor, 10)
-            Spacer(Modifier.size(8.dp))
-            Text(statusText, color = statusColor, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        }
-        if (err.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(err, color = MaterialTheme.colorScheme.error, fontSize = 12.sp, textAlign = TextAlign.Center)
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        val srv = ui.servers.firstOrNull { it.id == ui.selectedId } ?: ui.servers.firstOrNull()
-        SectionCard(title = srv?.name?.ifBlank { stringResource(R.string.servers) }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                val s = srv
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (s == null) stringResource(R.string.no_servers)
-                        else "${s.address}:${s.port}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (s != null) {
-                        Spacer(Modifier.height(2.dp))
-                        Text("${s.type.uppercase()} · ${s.network} · ${s.security}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Text(stringResource(R.string.nav_servers), color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { onGoServers() })
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (connected || vpn.up > 0 || vpn.down > 0) {
-            SectionCard(title = stringResource(R.string.session)) {
-                LabelValue(stringResource(R.string.download), bytesText(vpn.down))
-                LabelValue(stringResource(R.string.upload), bytesText(vpn.up))
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-
-        PlanCard(ui)
-        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-fun PlanCard(ui: AppState.Ui) {
-    val plan = ui.plan
-    val en = Lang.isEn()
-    SectionCard(title = if (en) "My plan" else "اشتراک من") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when {
-                    plan.active -> if (en) "Active" else "فعال"
-                    ui.loadingPlan -> if (en) "Checking…" else "در حال بررسی…"
-                    else -> if (en) "Guest" else "مهمان"
-                },
-                fontWeight = FontWeight.Bold,
-                color = if (plan.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            IconButton(onClick = { AppState.refreshPlan() }) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+private fun SessionTimer(since: Long) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
         }
-        if (plan.active) {
-            Spacer(Modifier.height(6.dp))
-            val pct = if (plan.percent > 0) plan.percent else 0
-            LinearProgressIndicator(
-                progress = { pct / 100f },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-                color = if (pct >= 90) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (plan.total > 0) "${bytesText(plan.used)} / ${bytesText(plan.total)}"
-                else (if (en) "Unlimited" else "نامحدود"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (plan.daysLeft >= 0) {
-                LabelValue(if (en) "Days left" else "روز مانده", plan.daysLeft.toString())
-            }
-            if (plan.offline) {
-                Text(if (en) "Offline — showing the last known figures" else "آفلاین — آخرین عدد ثبت‌شده",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary)
-            }
-        } else if (plan.reason.isNotBlank()) {
-            Text(plan.reason, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+    val secs = ((now - since) / 1000).coerceAtLeast(0)
+    val text = String.format(java.util.Locale.US, "%02d:%02d:%02d", secs / 3600, (secs % 3600) / 60, secs % 60)
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(NG.Void.copy(alpha = 0.55f))
+            .border(1.dp, NG.Line, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Dot(NG.Teal, 6.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal), color = NG.Muted)
     }
 }

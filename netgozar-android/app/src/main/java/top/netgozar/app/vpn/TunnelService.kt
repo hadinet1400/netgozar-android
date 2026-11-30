@@ -15,7 +15,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.runBlocking
 import top.netgozar.app.MainActivity
-import top.netgozar.app.NgApp
 import top.netgozar.app.R
 import top.netgozar.app.core.Api
 import top.netgozar.app.core.Prefs
