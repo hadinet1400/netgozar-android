@@ -82,7 +82,18 @@ try {
   bad('ترجمهٔ گمشده', String(e.stdout || '').trim().split('\n').slice(0, 6).join(' | '));
 }
 
-/* ۶ — پیش‌پرواز */
+/* ۶ — اجرای واقعی رابط کاربری با DOM تقلبی */
+console.log('UI smoke');
+try {
+  const out = execFileSync(process.execPath, [R('tools/smoke.js')], { stdio: 'pipe', timeout: 60000, encoding: 'utf8' });
+  const m = /servers rendered: (\d+)/.exec(out);
+  if (!m || Number(m[1]) === 0) bad('رندر سرورها', 'هیچ سروری در صفحهٔ سرورها رندر نشد');
+  else ok('راه‌اندازی و رندر صفحه‌ها');
+} catch (e) {
+  bad('راه‌اندازی رابط', String(e.stdout || e.message).split('\n').slice(-4).join(' | '));
+}
+
+/* ۷ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });
