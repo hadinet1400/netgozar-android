@@ -334,23 +334,25 @@
       <span class="tag" id="dnsHealth">—</span>
     </div>
     <div class="dns-hero-actions">
-      <button class="primary-btn" id="btnAutoDns"><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>انتخاب خودکار بهترین</span></button>
-      <button class="ghost-btn" id="btnResetDns"><svg class="ic"><use href="#i-refresh"/></svg> <span data-i18n>پیش‌فرض شبکه</span></button>
-      <button class="ghost-btn" id="btnFlushDns"><svg class="ic"><use href="#i-sparkle"/></svg> <span data-i18n>پاک کردن کش</span></button>
+      <button class="primary-btn" id="btnAutoDns" title="همهٔ DNSها را تست می‌کند و سریع‌ترین را خودکار اعمال می‌کند" data-i18n-title><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>انتخاب خودکار بهترین</span></button>
+      <button class="ghost-btn" id="btnResetDns" title="DNS را به حالت پیش‌فرض ویندوز (دریافت خودکار از شبکه) برمی‌گرداند" data-i18n-title><svg class="ic"><use href="#i-refresh"/></svg> <span data-i18n>پیش‌فرض شبکه</span></button>
+      <button class="ghost-btn" id="btnFlushDns" title="حافظهٔ موقت DNS ویندوز را پاک می‌کند تا آدرس‌های قدیمی دوباره خوانده شوند" data-i18n-title><svg class="ic"><use href="#i-sparkle"/></svg> <span data-i18n>پاک کردن کش</span></button>
     </div>
   </div>
 
   <!-- تنظیم دستی -->
   <div class="card">
-    <div class="card-head"><h3 data-i18n>تنظیم دستی</h3><button class="mini-btn" id="btnDnsManualToggle" type="button"><svg class="ic ic14"><use href="#i-chev"/></svg> <span data-i18n>نمایش</span></button></div>
+    <div class="card-head"><h3 data-i18n>تنظیم دستی</h3><button class="mini-btn" id="btnDnsManualToggle" type="button" title="باز کردن فرم تنظیم دستی DNS و کارت شبکه" data-i18n-title><svg class="ic ic14"><use href="#i-chev"/></svg> <span data-i18n>نمایش</span></button></div>
     <div id="dnsManual" hidden>
       <div class="form-grid">
         <label class="f"><span data-i18n>کارت شبکه</span><select id="adapterSelect"><option value="" data-i18n>همه کارت‌های فعال</option></select></label>
         <label class="f"><span data-i18n>DNS اول</span><input type="text" id="dnsP1" dir="ltr" placeholder="1.1.1.1"></label>
         <label class="f"><span data-i18n>DNS دوم</span><input type="text" id="dnsP2" dir="ltr" placeholder="1.0.0.1"></label>
       </div>
-      <div class="btn-row"><button class="primary-btn" id="btnApplyDns"><svg class="ic"><use href="#i-check"/></svg> <span data-i18n>اعمال</span></button>
-      <button class="ghost-btn" id="btnDnsPaste"><svg class="ic"><use href="#i-copy"/></svg> <span data-i18n>چسباندن</span></button></div>
+      <div class="dns-manual-actions">
+        <button class="primary-btn" id="btnApplyDns" title="این دو آدرس DNS را روی کارت شبکهٔ انتخاب‌شده تنظیم می‌کند" data-i18n-title><svg class="ic"><use href="#i-check"/></svg> <span data-i18n>اعمال</span></button>
+        <button class="ghost-btn" id="btnDnsPaste" title="آدرس‌های DNS را از حافظه (کلیپ‌بورد) می‌خواند و در کادرها می‌گذارد" data-i18n-title><svg class="ic"><use href="#i-copy"/></svg> <span data-i18n>چسباندن</span></button>
+      </div>
     </div>
     <div class="dns-current" id="dnsCurrent" data-i18n>DNS فعلی: —</div>
   </div>
@@ -359,12 +361,12 @@
   <div class="card">
     <div class="card-head"><h3 data-i18n>ارائه‌دهنده‌ها</h3>
       <div class="head-tools"><span class="tag" id="dnsCount">0</span>
-        <button class="mini-btn" id="btnTestAllDns"><svg class="ic ic14"><use href="#i-ping"/></svg> <span data-i18n>تست همه</span></button></div>
+        <button class="mini-btn" id="btnTestAllDns" title="سرعت پاسخ همهٔ DNSهای فهرست را با هم اندازه می‌گیرد" data-i18n-title><svg class="ic ic14"><use href="#i-ping"/></svg> <span data-i18n>تست همه</span></button></div>
     </div>
     <div class="dns-toolbar">
-      <input type="search" id="dnsSearch" class="mini-input" placeholder="جستجوی نام یا DNS…">
-      <label class="switch compact"><input type="checkbox" id="dnsHealthyOnly"><span data-i18n>فقط سالم‌ها</span></label>
-      <button class="mini-btn" id="btnSortDns"><svg class="ic ic14"><use href="#i-list"/></svg> <span data-i18n>مرتب‌سازی</span></button>
+      <input type="search" id="dnsSearch" class="mini-input" placeholder="جستجوی نام یا DNS…" data-i18n-ph>
+      <label class="switch compact" title="DNSهایی که پاسخ نداده‌اند پنهان شوند" data-i18n-title><input type="checkbox" id="dnsHealthyOnly"><span data-i18n>فقط سالم‌ها</span></label>
+      <button class="mini-btn sort-btn" id="btnSortDns" title="مرتب کردن فهرست از کمترین تأخیر به بیشترین" data-i18n-title><svg class="ic ic14"><use href="#i-list"/></svg> <span data-i18n>مرتب‌سازی</span></button>
     </div>
     <div class="dns-cats" id="dnsCats"></div>
     <div class="progress-wrap" id="dnsProgWrap" hidden><div class="progress"><i id="dnsProgBar" style="width:0%"></i></div><span class="muted" id="dnsProgText">—</span></div>
@@ -375,7 +377,7 @@
         <label class="f"><span data-i18n>نام</span><input id="dnsNewName" placeholder="DNS من"></label>
         <label class="f"><span data-i18n>DNS اول</span><input id="dnsNewP1" dir="ltr" placeholder="10.0.0.1"></label>
         <label class="f"><span data-i18n>DNS دوم</span><input id="dnsNewP2" dir="ltr" placeholder="10.0.0.2"></label>
-        <button class="primary-btn" id="btnAddDns" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
+        <button class="primary-btn add-btn" id="btnAddDns" type="button" title="این DNS را به فهرست خودت اضافه می‌کند تا بعداً تست یا اعمال کنی" data-i18n-title><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
       </div>
     </div>
   </div>

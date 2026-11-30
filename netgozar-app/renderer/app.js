@@ -10,6 +10,10 @@ const SV = function (i, v) { const e = $(i); if (e) e.value = (v == null ? '' : 
 const CH = function (i) { const e = $(i); return e ? !!e.checked : false; };
 const SC = function (i, v) { const e = $(i); if (e) e.checked = !!v; };
 function hasApi(name) { try { return typeof NG[name] === 'function'; } catch (e) { return false; } }
+/** ترجمهٔ فوری یک رشته در لحظهٔ ساخت DOM (مستقل از sweep) */
+function TL(x) {
+  try { return (window.NGI18N && NGI18N.lang === 'en') ? NGI18N.txt(String(x == null ? '' : x)) : String(x == null ? '' : x); } catch (e) { return String(x == null ? '' : x); }
+}
 function O(fa, en) { try { return (window.NGI18N && NGI18N.lang === 'en') ? en : fa; } catch (e) { return fa; } }
 function L(x) { try { return window.NGI18N ? NGI18N.tp(x) : String(x == null ? '' : x); } catch (e) { return String(x == null ? '' : x); } }
 const T = function (i, v) { const e = $(i); if (!e) return; if (window.NGI18N) NGI18N.setText(e, v == null ? '—' : v); else e.textContent = (v == null ? '—' : String(v)); };
@@ -937,24 +941,29 @@ function renderDnsCats() {
   const d = (S.cfg && S.cfg.dns) || {};
   const isCur = d.primary && String(d.primary) === String(p.primary);
   const score = r ? dsc(r) : null;
+  const tipApply = TL('این DNS را روی سیستم اعمال می‌کند');
+  const tipTest = TL('سرعت و پایداری این DNS را اندازه می‌گیرد');
+  const tipPin = TL(pinned ? 'از نشان‌دار خارج می‌کند' : 'بالای فهرست نشان‌دار می‌کند');
+  const tipCopy = TL('آدرس‌های این DNS را کپی می‌کند');
+  const tipDel = TL('این DNS اختصاصی را از فهرست حذف می‌کند');
   return '<div class="dns-row' + (best ? ' best' : '') + (pinned ? ' pinned' : '') + (isCur ? ' cur' : '') + '">' +
     '<div class="dns-rank">' + (isCur ? ic('check', 'ic14') : rank) + '</div>' +
     '<div class="dns-info">' +
-      '<div class="dns-name">' + E(p.name) + (p.tag ? ' <span class="tag">' + E(p.tag) + '</span>' : '') +
-        (best ? ' <span class="tag ok">بهترین</span>' : '') + (isCur ? ' <span class="tag in">فعال</span>' : '') + (pinned ? ' <span class="tag in">★</span>' : '') + '</div>' +
+      '<div class="dns-name">' + E(TL(p.name)) + (p.tag ? ' <span class="tag">' + E(TL(p.tag)) + '</span>' : '') +
+        (best ? ' <span class="tag ok">' + TL('بهترین') + '</span>' : '') + (isCur ? ' <span class="tag in">' + TL('فعال') + '</span>' : '') + (pinned ? ' <span class="tag in">★</span>' : '') + '</div>' +
       '<div class="dns-ips" dir="ltr">' + E(p.primary) + (p.secondary ? ' · ' + E(p.secondary) : '') + '</div>' +
     '</div>' +
     '<div class="dns-lat">' +
       '<div class="lat-bar lat-' + cl + '"><i style="width:' + lp(lat) + '%"></i></div>' +
-      '<span class="lat-val lat-' + cl + '">' + (lat != null ? lat + ' ms' : (r ? 'ناموفق' : '—')) + '</span>' +
-      (r && score != null ? '<span class="dns-score">امتیاز ' + score + '</span>' : '') +
+      '<span class="lat-val lat-' + cl + '">' + (lat != null ? lat + ' ms' : (r ? TL('ناموفق') : '—')) + '</span>' +
+      (r && score != null ? '<span class="dns-score">' + TL('امتیاز ') + score + '</span>' : '') +
     '</div>' +
     '<div class="dns-actions">' +
-      '<button class="mini-btn" data-d="use" data-id="' + E(p.id) + '" title="اعمال">' + ic('check') + ' اعمال</button>' +
-      '<button class="mini-btn" data-d="test" data-id="' + E(p.id) + '" title="تست">' + ic('ping') + '</button>' +
-      '<button class="mini-btn" data-d="pin" data-id="' + E(p.id) + '" title="نشان‌دار">' + ic('star') + '</button>' +
-      '<button class="mini-btn" data-d="copy" data-id="' + E(p.id) + '" title="کپی">' + ic('copy') + '</button>' +
-      (own ? '<button class="mini-btn" data-d="del" data-id="' + E(p.id) + '" title="حذف">' + ic('trash') + '</button>' : '') +
+      '<button class="mini-btn act-apply" data-d="use" data-id="' + E(p.id) + '" title="' + tipApply + '">' + ic('check') + '<span>' + TL('اعمال') + '</span></button>' +
+      '<button class="mini-btn icon" data-d="test" data-id="' + E(p.id) + '" title="' + tipTest + '">' + ic('ping') + '</button>' +
+      '<button class="mini-btn icon' + (pinned ? ' on' : '') + '" data-d="pin" data-id="' + E(p.id) + '" title="' + tipPin + '">' + ic('star') + '</button>' +
+      '<button class="mini-btn icon" data-d="copy" data-id="' + E(p.id) + '" title="' + tipCopy + '">' + ic('copy') + '</button>' +
+      (own ? '<button class="mini-btn icon danger" data-d="del" data-id="' + E(p.id) + '" title="' + tipDel + '">' + ic('trash') + '</button>' : '') +
     '</div></div>';
 }
 function renderDnsGroups() {
@@ -973,7 +982,7 @@ function renderDnsGroups() {
   });
   const cntEl = $('dnsCount'); if (cntEl) cntEl.textContent = String(shown);
   const ks = Object.keys(gr).sort(function (a, b) { return ((DCAT[a] && DCAT[a].o) || 9) - ((DCAT[b] && DCAT[b].o) || 9); });
-  if (!ks.length) { box.innerHTML = '<div class="empty">موردی با این فیلتر پیدا نشد.</div>'; return; }
+  if (!ks.length) { box.innerHTML = '<div class="empty">' + E(TL('موردی با این فیلتر پیدا نشد.')) + '</div>'; return; }
   const srt = DNSV.sort;
   box.innerHTML = ks.map(function (k) {
     const m = DCAT[k] || { l: k, i: 'globe' };
@@ -981,10 +990,11 @@ function renderDnsGroups() {
     if (srt) rows.sort(function (a, b) { return dsc(a.r) - dsc(b.r); });
     rows.sort(function (a, b) { return (pinned.indexOf(b.p.id) >= 0 ? 1 : 0) - (pinned.indexOf(a.p.id) >= 0 ? 1 : 0); });
     const dn = rows.filter(function (x) { return x.r && x.r.latency != null; }).length;
-    return '<div class="dns-group"><div class="dns-group-head"><span class="gi">' + ic(m.i, 'ic18') + '</span><span>' + m.l + '</span><span class="gc">' + dn + '/' + rows.length + '</span></div>' +
+    return '<div class="dns-group"><div class="dns-group-head"><span class="gi">' + ic(m.i, 'ic18') + '</span><span>' + E(TL(m.l)) + '</span><span class="gc">' + dn + '/' + rows.length + '</span></div>' +
       '<div class="dns-rows">' + rows.map(function (x, i) { return dnsRow(x.p, x.r, i + 1, srt); }).join('') + '</div></div>';
   }).join('');
   box.querySelectorAll('[data-d]').forEach(function (b) { b.addEventListener('click', function () { dnsAct(b.dataset.d, b.dataset.id); }); });
+  sweepUI();   // برچسب دسته‌ها، تگ‌ها و راهنماها در حالت انگلیسی ترجمه شوند
 }
 function allDnsProviders() {
   const base = (S.cfg && S.cfg.dnsProviders) || [];
