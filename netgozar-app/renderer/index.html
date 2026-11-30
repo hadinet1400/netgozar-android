@@ -599,20 +599,55 @@
 
   <div class="card buy-hero" id="purchaseGuide">
     <div class="buy-head">
-      <div class="buy-title"><span class="buy-ico"><svg class="ic ic24"><use href="#i-cart"/></svg></span><div><h3 data-i18n>خرید اشتراک تحریم‌شکن</h3><p class="muted" data-i18n>خرید و تمدید از طریق ربات بله انجام می‌شود — سریع، خودکار و بدون نیاز به ثبت‌نام.</p></div></div>
-      <button class="primary-btn" id="btnBuyOpenBot"><svg class="ic"><use href="#i-bot"/></svg> باز کردن ربات بله</button>
+      <div class="buy-title"><span class="buy-ico"><svg class="ic ic24"><use href="#i-cart"/></svg></span><div><h3 data-i18n>خرید و تمدید از داخل برنامه</h3><p class="muted" data-i18n>پلن را انتخاب کنید، مبلغ را کارت‌به‌کارت کنید و عکس رسید را همین‌جا بفرستید. پس از تأیید، حجم خودکار اضافه می‌شود.</p></div></div>
+      <button class="ghost-btn" id="btnBuyOpenBot"><svg class="ic"><use href="#i-bot"/></svg> <span data-i18n>خرید از ربات بله</span></button>
     </div>
-    <div class="buy-steps" id="buySteps"></div>
-    <div class="pay-box" id="payBox" hidden>
-      <div class="pay-row"><span data-i18n>شماره کارت</span><code id="payCard">—</code><button class="mini-btn" id="btnCopyCard"><svg class="ic ic14"><use href="#i-copy"/></svg></button></div>
-      <div class="pay-row"><span data-i18n>به نام</span><b id="payHolder">—</b></div>
-      <div class="pay-note" id="payNote"></div>
+
+    <div class="order-need" id="orderNeed" hidden>
+      <svg class="ic"><use href="#i-warn"/></svg>
+      <span data-i18n>برای ثبت سفارش، اول سریال خود را فعال کنید.</span>
+      <button class="mini-btn" id="btnOrderActivate" type="button" data-i18n>فعال‌سازی سریال</button>
+    </div>
+
+    <div class="plan-grid" id="planGrid"></div>
+
+    <div class="custom-buy" id="customBuy">
+      <div class="custom-buy-head"><b data-i18n>خرید حجم دلخواه</b><span class="muted" id="customRate">—</span></div>
+      <div class="custom-buy-row">
+        <label class="f"><span data-i18n>حجم (گیگابایت)</span><input type="number" id="customGb" min="1" max="1000" step="1" dir="ltr" placeholder="5"></label>
+        <div class="custom-total"><span data-i18n>مبلغ</span><b id="customAmount">—</b></div>
+        <button class="primary-btn" id="btnBuyCustom" type="button"><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>ثبت سفارش</span></button>
+      </div>
+    </div>
+
+    <div class="pay-panel" id="payPanel" hidden>
+      <div class="pay-top">
+        <div><span class="muted" data-i18n>سفارش</span><b id="payOrder" dir="ltr">—</b></div>
+        <div><span class="muted" data-i18n>مبلغ قابل پرداخت</span><b id="payAmount">—</b></div>
+        <button class="mini-btn" id="btnPayClose" type="button" title="بستن"><svg class="ic ic14"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="pay-row"><span data-i18n>شماره کارت</span><code id="payCard2">—</code><button class="mini-btn" id="btnCopyCard2"><svg class="ic ic14"><use href="#i-copy"/></svg></button></div>
+      <div class="pay-row"><span data-i18n>به نام</span><b id="payHolder2">—</b></div>
+      <ol class="pay-steps">
+        <li data-i18n>مبلغ بالا را کارت‌به‌کارت کنید.</li>
+        <li data-i18n>عکس رسید را اینجا انتخاب و ارسال کنید.</li>
+        <li data-i18n>پس از تأیید مدیر، حجم خودکار به سریال اضافه می‌شود.</li>
+      </ol>
+      <div class="receipt-drop" id="rcDrop">
+        <input type="file" id="rcFile2" accept="image/png,image/jpeg,image/webp" hidden>
+        <button class="receipt-pick" id="btnPickReceipt" type="button"><svg class="ic"><use href="#i-up"/></svg> <span data-i18n>انتخاب عکس رسید</span></button>
+        <img id="rcPreview" alt="" hidden>
+        <span class="rc-name" id="rcName"></span>
+      </div>
+      <label class="f all" style="margin-top:10px"><span data-i18n>توضیح (اختیاری)</span><input type="text" id="rcNote" maxlength="200" placeholder="مثلاً ۴ رقم آخر کارت"></label>
+      <div class="btn-row"><button class="primary-btn" id="btnSendReceipt" type="button" disabled><svg class="ic"><use href="#i-send"/></svg> <span data-i18n>ارسال رسید</span></button></div>
+      <p class="muted" id="rcMsg" hidden></p>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-head"><h3 data-i18n>پلن‌های فروش</h3><button class="mini-btn" id="btnReloadPlans"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
-    <div class="plan-grid" id="planGrid"></div>
+  <div class="card" id="ordersCard">
+    <div class="card-head"><h3 data-i18n>سفارش‌های من</h3><button class="mini-btn" id="btnOrdersRefresh"><svg class="ic ic14"><use href="#i-refresh"/></svg></button></div>
+    <div class="order-list" id="orderList"><div class="empty-mini" data-i18n>سفارشی ثبت نشده است.</div></div>
   </div>
 
   <div class="card">

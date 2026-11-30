@@ -1251,7 +1251,7 @@ class BaleBotService
      * اطلاع به مدیران دربارهٔ سفارش تازه از سایت (رسید روی سرور ذخیره شده است).
      * از سایت صدا زده می‌شود تا مدیر همان‌جا در بله تأیید کند.
      */
-    public static function notifyAdminsSiteOrder($orderId)
+    public static function notifyAdminsSiteOrder($orderId, $source = 'site')
     {
         try {
             $order = null;
@@ -1271,7 +1271,8 @@ class BaleBotService
             $uName = (string)($order['username'] ?? '');
             if ($uName === '') $uName = 'کاربر سایت';
 
-            $txt = "🌐 <b>سفارش تازه از سایت #" . (int)$orderId . "</b>\n"
+            $from = $source === 'app' ? 'برنامه' : 'سایت';
+            $txt = "🌐 <b>سفارش تازه از {$from} #" . (int)$orderId . "</b>\n"
                 . "━━━━━━━━━━━━━━━━━━\n"
                 . "👤 " . htmlspecialchars($uName) . "\n"
                 . "🔑 <code>" . htmlspecialchars((string)$order['serial_key']) . "</code>\n"
