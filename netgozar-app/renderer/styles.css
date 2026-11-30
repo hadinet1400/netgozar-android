@@ -927,3 +927,16 @@ body.simple-mode .nav-item[data-page="logs"],body.simple-mode .nav-item[data-pag
 .dns-add-head{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px}
 .dns-add-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .dns-add-row .f{flex:1;min-width:120px}
+
+/* ---------- تست مرحله‌به‌مرحلهٔ اتصال ---------- */
+.netsteps{margin-top:10px;padding:12px;border-radius:12px;background:rgba(4,8,15,.45);border:1px solid var(--line)}
+.netstep-head{font-size:12.5px;font-weight:800;margin-bottom:8px}
+.netstep-head.ok{color:var(--ok)}
+.netstep-head.bad{color:var(--danger)}
+.netstep-list{display:grid;gap:6px}
+.netstep{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:6px 9px;border-radius:9px;background:rgba(120,180,225,.05);flex-wrap:wrap}
+.netstep b{font-weight:700;flex:0 0 auto}
+.netstep span:last-child{color:var(--muted);flex:1;min-width:0;overflow-wrap:anywhere;direction:ltr;text-align:start}
+.netstep.fail{background:rgba(255,84,112,.09)}
+.netstep.ok .ns-ico{color:var(--ok)}
+.netstep.fail .ns-ico{color:var(--danger)}

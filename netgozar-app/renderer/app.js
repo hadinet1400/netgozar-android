@@ -850,11 +850,26 @@ async function activateSerial(inputId, msgId) {
   }
   if (msg) { msg.textContent = 'در حال اعتبارسنجی…'; msg.className = 'serial-msg info'; }
   try {
-    await NG.licenseActivate(raw);
+    const r = await NG.licenseActivate(raw);
+    if (!r || r.ok === false) {
+      const why = (r && r.error) || 'فعال‌سازی ناموفق بود.';
+      if (msg) { msg.textContent = why; msg.className = 'serial-msg err'; }
+      toast(why, 'error');
+      // اگر مشکل شبکه بود، تست اتصال را پیشنهاد بده
+      if (/ارتباط|قابل دسترس|پاسخ نداد|زمان/.test(why)) {
+        const nc = await (NG.netCheck ? NG.netCheck() : null);
+        if (nc && nc.summary && msg) msg.textContent = why + ' — ' + nc.summary;
+      }
+      return;
+    }
     if (msg) { msg.textContent = 'فعال شد — سرورها دریافت شدند'; msg.className = 'serial-msg ok'; }
     toast('سریال فعال شد', 'success'); SV(inputId, '');
     await loadCfg(); await refreshLic(true); renderSubs(); renderServers();
-  } catch (e) { if (msg) { msg.textContent = e.message; msg.className = 'serial-msg err'; } toast(e.message, 'error'); }
+  } catch (e) {
+    const why = (e && e.message) || 'فعال‌سازی ناموفق بود.';
+    if (msg) { msg.textContent = why; msg.className = 'serial-msg err'; }
+    toast(why, 'error');
+  }
 }
 async function refreshLic(force) {
   try { S.lic = await NG.licenseStatus(!!force); } catch (e) { S.lic = { active: false, reason: 'خطا در بررسی' }; }
@@ -1613,6 +1628,14 @@ async function sendReceipt() {
     if (msg) msg.textContent = e.message || 'خطا';
     if (btn) btn.disabled = false;
   }
+}
+function renderNetSteps(r) {
+  if (!r || !Array.isArray(r.steps) || !r.steps.length) return '<div class="quota-warn bad">' + E((r && r.summary) || 'بررسی نشد') + '</div>';
+  return '<div class="netstep-head ' + (r.ok ? 'ok' : 'bad') + '">' + E(r.summary || '') + '</div>' +
+    '<div class="netstep-list">' + r.steps.map(function (st) {
+      const ico = st.status === 'ok' ? 'check' : 'x';
+      return '<div class="netstep ' + st.status + '"><span class="ns-ico">' + ic(ico, 'ic14') + '</span><b>' + E(st.title) + '</b><span>' + E(st.detail || '') + '</span></div>';
+    }).join('') + '</div>';
 }
 function orderStatusFa(st) {
   if (st === 'approved') return O('تأیید شده', 'Approved');
@@ -2449,6 +2472,18 @@ function bindAll() {
     if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   ck('btnLicBot', openBot); ck('btnBuyOpenBot', openBot);
+  ck('btnNetCheck', async function () {
+    const box = $('licNetSteps'), b = $('btnNetCheck');
+    if (!hasApi('netCheck')) { toast('بررسی اتصال در این نسخه نیست', 'warn'); return; }
+    if (b) b.disabled = true;
+    if (box) { box.hidden = false; box.innerHTML = '<div class="empty-mini">در حال بررسی…</div>'; }
+    try {
+      const r = await NG.netCheck();
+      if (box) box.innerHTML = renderNetSteps(r);
+      toast((r && r.summary) || 'بررسی تمام شد', r && r.ok ? 'success' : 'warn');
+    } catch (e) { if (box) box.innerHTML = '<div class="quota-warn bad">بررسی ناموفق بود</div>'; }
+    finally { if (b) b.disabled = false; }
+  });
   ck('btnReloadPlans', async function () { await pullRemote(true); await orderCatalog(true); renderPurchase(); toast('پلن‌ها بروزرسانی شد', 'success'); });
   ck('btnCopyCard', function () { cp((($('payCard') || {}).textContent) || '', 'شماره کارت کپی شد'); });
   /* سفارش و رسید از داخل برنامه */

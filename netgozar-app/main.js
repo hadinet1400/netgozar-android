@@ -683,13 +683,21 @@ function stopGameMon() { if (gameMon) { clearInterval(gameMon); gameMon = null; 
 
 /* ================= هویت / هسته / برند ================= */
 function machineId() {
+  // یک منبع واحد با ماژول لایسنس تا شناسهٔ نمایش‌داده‌شده و شناسهٔ ارسالی یکی باشد
+  try { if (M.license && typeof M.license.getMachineId === 'function') return M.license.getMachineId(); } catch (e) {}
   try {
     const seed = [os.hostname(), ((os.userInfo && os.userInfo()) || {}).username || '', String(os.cpus() ? os.cpus().length : 0), os.platform()].join('|');
     return crypto.createHash('sha256').update(seed).digest('hex').slice(0, 32);
   } catch (e) { return 'machine'; }
 }
 function apiBase() { try { return M.settings ? M.settings.apiBase() : 'https://netgozar.top/netgozar-api'; } catch (e) { return 'https://netgozar.top/netgozar-api'; } }
-function subUrl(serial) { if (!serial) return ''; return apiBase() + '/routes/subscription.php?serial=' + encodeURIComponent(serial); }
+function subUrl(serial) {
+  if (!serial) return '';
+  // سرور شناسهٔ دستگاه را اجباری می‌خواهد؛ بدون آن لینک رد می‌شد
+  let mid = '';
+  try { mid = (M.license && M.license.getMachineId) ? M.license.getMachineId() : machineId(); } catch (e) { mid = ''; }
+  return apiBase() + '/routes/subscription.php?serial=' + encodeURIComponent(serial) + (mid ? '&machine_id=' + encodeURIComponent(mid) : '');
+}
 let adminCache = null;
 function isAdmin() {
   if (adminCache !== null) return adminCache;
@@ -726,7 +734,18 @@ function ensureAdminStartup() {
     if (r && r.ok) { setTimeout(() => { try { quitting = true; app.exit(0); } catch (e) {} }, 500); }
   } catch (e) {}
 }
-/** درخواست JSON سه‌مرحله‌ای: شبکهٔ برنامه ← https ← https با گواهی ساده‌شده (فقط دامنهٔ خودمان) */
+/**
+ * نشست اختصاصی API — عمداً direct است تا پروکسی سیستم (که هنگام اتصال تونل
+ * روی 127.0.0.1 ست می‌شود) درخواست‌های خود برنامه را قطع نکند.
+ */
+let apiSession = null;
+function getApiSession() {
+  if (apiSession) return apiSession;
+  try { apiSession = session.fromPartition('ng-api'); apiSession.setProxy({ mode: 'direct' }).catch(() => {}); } catch (e) { apiSession = null; }
+  return apiSession;
+}
+
+/** درخواست JSON سه‌مرحله‌ای: شبکهٔ مستقیم برنامه ← net ← https ← https با گواهی ساده‌شده */
 let netDiag = { ok: 0, error: '', method: '' };
 function rawJson(url, timeout, lenient) {
   return new Promise(res => {
@@ -749,6 +768,25 @@ function rawJson(url, timeout, lenient) {
   });
 }
 async function fetchJson(url, timeout) {
+  const hdrs = { 'User-Agent': 'NetGozar', Accept: 'application/json' };
+  // ۰) نشست مستقیم API — مستقل از پروکسی سیستم
+  try {
+    const s0 = getApiSession();
+    if (s0 && typeof s0.fetch === 'function') {
+      const ac = new AbortController(); const t0 = setTimeout(() => ac.abort(), timeout || 12000);
+      try {
+        const r = await s0.fetch(url, { signal: ac.signal, cache: 'no-store', headers: hdrs });
+        if (r.ok) {
+          const j = JSON.parse(await r.text());
+          netDiag = { ok: Date.now(), error: '', method: 'direct' };
+          return j && typeof j === 'object' ? j : null;
+        }
+        netDiag = { ok: 0, error: 'HTTP ' + r.status, method: '' };
+      } finally { clearTimeout(t0); }
+    }
+  } catch (e) {
+    netDiag = { ok: 0, error: (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : String((e && (e.code || e.message)) || 'خطای شبکه'), method: '' };
+  }
   // ۱) net الکترون: پروکسی و گواهی سیستم را رعایت می‌کند
   try {
     const { net: enet } = require('electron');
@@ -776,6 +814,94 @@ async function fetchJson(url, timeout) {
   return null;
 }
 function netDiagState() { return { ...netDiag }; }
+
+/**
+ * آدرس API را «کشف» می‌کند: اگر آدرس ذخیره‌شده جواب ندهد، مسیرهای رایج
+ * (netgozar-api و api) روی همان دامنه امتحان می‌شوند و آدرس سالم ذخیره می‌شود.
+ * این کار جلوی «وصل نمی‌شود» را وقتی فایل‌ها جای دیگری هستند می‌گیرد.
+ */
+async function resolveApiBase() {
+  let cur = '';
+  try { cur = apiBase(); } catch (e) { cur = ''; }
+  const candidates = [];
+  const push = u => { u = String(u || '').replace(/\/+$/, ''); if (u && candidates.indexOf(u) < 0) candidates.push(u); };
+  push(cur);
+  let site = 'https://netgozar.top';
+  try { site = (require('./core/settings').siteBase && require('./core/settings').siteBase()) || site; } catch (e) {}
+  push(site + '/netgozar-api');
+  push('https://netgozar.top/netgozar-api');
+  push(site + '/api');
+  push('https://netgozar.top/api');
+  // اگر فایل‌ها روی ریشهٔ دامنه نصب شده باشند
+  push(site);
+  push('https://netgozar.top');
+
+  for (const base of candidates) {
+    try {
+      const j = await fetchJson(base + '/?check=' + Date.now(), 9000);
+      if (j && (j.app || (j.status === 'ok') || j.version)) {
+        if (base !== cur) { try { saveCfg({ apiBase: base }); } catch (e) {} log('info', 'آدرس API اصلاح شد: ' + base); }
+        return { base, changed: base !== cur, tried: candidates.length };
+      }
+    } catch (e) {}
+  }
+  return { base: cur, changed: false, tried: candidates.length, failed: true };
+}
+
+/** نسخهٔ چندمنظورهٔ fetchJson برای لایسنس: status و بدنه را هم برمی‌گرداند */
+async function fetchJsonRaw(url, opts, timeout) {
+  const method = String((opts && opts.method) || 'GET').toUpperCase();
+  const body = (opts && opts.body) ? String(opts.body) : '';
+  const hdrs = { 'Content-Type': 'application/json', 'User-Agent': 'NetGozar', Accept: 'application/json' };
+  let lastErr = '';
+  const attempt = async (fn, name) => {
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeout || 15000);
+    try {
+      const r = await fn(url, { method, body: body || undefined, headers: hdrs, signal: ac.signal, cache: 'no-store' });
+      const text = await r.text();
+      netDiag = { ok: r.ok ? Date.now() : 0, error: r.ok ? '' : ('HTTP ' + r.status), method: name };
+      return { status: r.status, text };
+    } finally { clearTimeout(t); }
+  };
+  try {
+    const s0 = getApiSession();
+    if (s0 && typeof s0.fetch === 'function') return await attempt((u, o) => s0.fetch(u, o), 'direct');
+  } catch (e) { lastErr = (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : String((e && (e.code || e.message)) || 'خطای شبکه'); }
+  try {
+    const { net: enet } = require('electron');
+    if (enet && typeof enet.fetch === 'function') return await attempt((u, o) => enet.fetch(u, o), 'net');
+  } catch (e) { lastErr = (e && e.name === 'AbortError') ? 'زمان پاسخ سرور تمام شد' : String((e && (e.code || e.message)) || 'خطای شبکه'); }
+  // https خالص با دو سطح سخت‌گیری گواهی
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await rawRequest(url, method, body, timeout, i === 1);
+      if (r.status >= 500) { lastErr = 'خطای سرور (HTTP ' + r.status + ')'; continue; }
+      netDiag = { ok: r.status >= 200 && r.status < 300 ? Date.now() : 0, error: '', method: i ? 'https-lenient' : 'https' };
+      return r;
+    } catch (e) { lastErr = String((e && (e.code || e.message)) || 'خطای شبکه'); }
+  }
+  netDiag = { ok: 0, error: lastErr, method: '' };
+  throw new Error(lastErr || 'ارتباط با سرور برقرار نشد');
+}
+
+function rawRequest(url, method, body, timeout, lenient) {
+  return new Promise((res, rej) => {
+    let u; try { u = new URL(url); } catch (e) { return rej(new Error('آدرس نامعتبر')); }
+    const mod = u.protocol === 'https:' ? https : http;
+    const opt = { method, hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname + u.search, timeout: timeout || 15000,
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'NetGozar', Accept: 'application/json', 'Content-Length': Buffer.byteLength(body || '') } };
+    if (lenient && u.protocol === 'https:') { try { if (M.settings && M.settings.isOwnHost && M.settings.isOwnHost(url)) opt.rejectUnauthorized = false; } catch (e) {} }
+    const rq = mod.request(opt, r => {
+      let b = ''; r.setEncoding('utf8');
+      r.on('data', d => { b += d; });
+      r.on('end', () => res({ status: r.statusCode, text: b }));
+    });
+    rq.on('timeout', () => rq.destroy(new Error('زمان پاسخ سرور تمام شد')));
+    rq.on('error', e => rej(e));
+    if (body) rq.write(body);
+    rq.end();
+  });
+}
 function httpText(url, timeout, hops) {
   hops = hops || 0;
   return new Promise((resolve, reject) => {
@@ -859,7 +985,14 @@ let remoteCache = { at: 0, data: null };
 async function appConfig(force) {
   let r = remoteCache.data;
   if (force || !r || Date.now() - remoteCache.at > 120000) {
-    const d = await fetchJson(apiBase() + '/routes/app-config.php?_ts=' + Date.now(), 12000);
+    let d = await fetchJson(apiBase() + '/routes/app-config.php?_ts=' + Date.now(), 12000);
+    if (!d) {
+      // آدرس جواب نداد: مسیر درست را پیدا کن و یک بار دیگر تلاش کن
+      try {
+        const res = await resolveApiBase();
+        if (res && res.base && res.base !== apiBase()) d = await fetchJson(res.base + '/routes/app-config.php?_ts=' + Date.now(), 12000);
+      } catch (e) {}
+    }
     if (d && typeof d === 'object') { d.remote = true; r = d; remoteCache = { at: Date.now(), data: d }; }
   }
   if (!r) r = { remote: false };
@@ -964,8 +1097,9 @@ function registerAll() {
   handle('settings:import', d => callMod('store', ['import', 'importBackup'], [d], { ok: false }));
 
   try { if (M.orders && M.orders.wire) M.orders.wire(handleVal); } catch (e) {}
-  // اعلان‌ها از همان تابع شبکهٔ مرکزی استفاده کنند (سه‌مرحله‌ای)
+  // اعلان‌ها و لایسنس از همان تابع شبکهٔ مرکزی استفاده کنند (سه‌مرحله‌ای + نشست مستقیم)
   try { if (M.notices && M.notices.setFetcher) M.notices.setFetcher(url => fetchJson(url, 15000)); } catch (e) {}
+  try { if (M.license && M.license.setFetcher) M.license.setFetcher((url, opts, timeout) => fetchJsonRaw(url, opts, timeout)); } catch (e) {}
   handleVal('usage:today', () => uSummary(1), null);
   handleVal('usage:week', () => uSummary(7), null);
   handleVal('usage:month', () => uSummary(30), null);
@@ -1173,7 +1307,14 @@ function registerAll() {
   handleVal('core:remoteManifest', () => (M.corefetch && M.corefetch.remoteManifest ? M.corefetch.remoteManifest() : null), null);
 
   handleVal('license:status', f => callMod('license', ['status', 'getStatus', 'current'], [!!f], () => ({ active: !!cfg().serial, serial: cfg().serial || '', type: 'free', used: 0, total: 0, expiresAt: null, daysLeft: null, exhausted: false, offline: false })), {});
-  handle('license:activate', s => callMod('license', ['activate'], [s], { ok: false, error: 'ماژول لایسنس نیست' }));
+  handle('license:activate', async s => {
+    // خطای واقعی (سریال نامعتبر، دستگاه دیگر، قطع ارتباط) باید به رابط برسد
+    try {
+      if (!M.license || typeof M.license.activate !== 'function') return { ok: false, error: 'ماژول لایسنس بارگذاری نشد.' };
+      const r = await M.license.activate(s);
+      return Object.assign({ ok: true }, r || {});
+    } catch (e) { return { ok: false, error: (e && e.message) || 'فعال‌سازی ناموفق بود.' }; }
+  });
   handle('license:deactivate', () => callMod('license', ['deactivate', 'remove'], [], { ok: true }));
   handleVal('license:machineId', () => machineId(), '');
   handleVal('license:subUrl', () => subUrl(cfg().serial || ''), '');
@@ -1190,6 +1331,12 @@ function registerAll() {
   handle('rules:import', () => callMod('rules', ['import'], [], { ok: false }));
   handleVal('rules:export', () => callMod('rules', ['export'], [], ''), '');
   handleVal('doctor:run', () => callMod('doctor', ['run', 'scan', 'check'], [], []), []);
+  // تست مرحله‌به‌مرحلهٔ ارتباط با سایت (برای دکمهٔ «بررسی اتصال»)
+  handleVal('net:resolve', () => resolveApiBase(), { ok: false });
+  handleVal('net:check', async () => {
+    try { const nc = require('./core/netcheck'); const rep = await nc.run(); rep.summary = nc.summary(rep); return rep; }
+    catch (e) { return { ok: false, summary: 'بررسی ناموفق', steps: [] }; }
+  }, { ok: false, steps: [] });
   handle('doctor:fix', id => callMod('doctor', ['fix', 'repair'], [id], { ok: false }));
   handle('doctor:fixAll', () => callMod('doctor', ['fixAll'], [], { ok: false }));
   handleVal('logs:get', () => callMod('logger', ['list', 'getLogs', 'read'], [], []), []);
@@ -1642,6 +1789,8 @@ app.whenReady().then(() => {
   });
   /* ۲) بعد کانال‌های اصلی بازنویسی کنند — این ترتیب باگ [object Object] را رفع می‌کند */
   registerAll();
+  // آدرس API را قبل از هر درخواست رابط کاربری بررسی و در صورت نیاز اصلاح کن
+  try { resolveApiBase().then(r => { if (r && r.failed) log('warn', 'هیچ آدرسی برای سرویس پاسخ نداد — بررسی اتصال لازم است'); }).catch(() => {}); } catch (e) {}
   loadErrors.forEach(e => log('warn', 'ماژول: ' + e.module + ' — ' + e.error));
   log('info', 'هندلرها: ' + registered.size);
   createWindow();

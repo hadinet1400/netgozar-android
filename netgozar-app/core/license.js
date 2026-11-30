@@ -82,8 +82,24 @@ function rawReq(url, opts, timeout, lenient) {
 /** وضعیت آخرین ارتباط — برای عیب‌یابی */
 const netState = { ok: 0, error: '', method: '', at: 0 };
 
+let centralFetcher = null;   // تابع شبکهٔ مرکزی main (نشست مستقیم + سه روش) — تزریق می‌شود
+function setFetcher(fn) { centralFetcher = typeof fn === 'function' ? fn : null; }
+
 async function req(path, opts = {}, timeout = 15000) {
   const url = settings.api(path.replace(/^\/routes\//, ''));
+  // ۰) تابع مرکزی برنامه: مستقل از پروکسی سیستم
+  if (centralFetcher) {
+    try {
+      const r = await centralFetcher(url, opts, timeout);
+      if (r && typeof r.status === 'number') {
+        let data; try { data = JSON.parse(r.text); } catch { data = { raw: r.text }; }
+        netState.ok = r.status >= 200 && r.status < 300 ? Date.now() : 0;
+        netState.error = r.status >= 400 ? ('HTTP ' + r.status) : '';
+        netState.method = 'central'; netState.at = Date.now();
+        if (r.status < 500) return { ok: r.status >= 200 && r.status < 300, status: r.status, data };
+      }
+    } catch (e) { /* مسیرهای بعدی امتحان شوند */ }
+  }
   let lastErr = '';
   // ۱) net الکترون (پروکسی و گواهی سیستم)
   try {
@@ -199,13 +215,31 @@ function subUrl() {
 async function fetchCloudSubscription() {
   const url = subUrl();
   if (!url) throw new Error('اول سریال را فعال کن.');
+  // اول از مسیر شبکهٔ مرکزی (مستقل از پروکسی سیستم)، بعد net
+  let text = '', ui = '';
+  if (centralFetcher) {
+    try {
+      const r = await centralFetcher(url, { method: 'GET' }, 20000);
+      if (r && typeof r.status === 'number') {
+        const body = String(r.text || '').trim();
+        if (r.status >= 400) {
+          let msg = '';
+          try { const j = JSON.parse(body); msg = String(j.error || j.message || ''); } catch (e) {}
+          throw new Error(msg || ('سرور لینک اشتراک را نپذیرفت (HTTP ' + r.status + ')'));
+        }
+        text = body;
+      }
+    } catch (e) { if (e && e.message && !/central/i.test(e.message)) throw e; }
+  }
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 25000);
   try {
-    const r = await enet.fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'v2rayN/6.0 NetGozar' } });
-    const ui = r.headers.get('subscription-userinfo') || '';
+    if (!text) {
+      const r = await enet.fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'v2rayN/6.0 NetGozar' } });
+      ui = r.headers.get('subscription-userinfo') || '';
+      text = (await r.text()).trim();
+    }
     const info = {};
     ui.split(';').forEach(p => { const [k, v] = p.split('='); if (k && v) info[k.trim()] = Number(v.trim()) || 0; });
-    const text = (await r.text()).trim();
     const links = [...new Set(text.split(/\r?\n/).map(x => x.trim()).filter(x => /^(vmess|vless|trojan|ss):\/\//i.test(x)))];
     const blocked = links.length === 0;
     const note = blocked ? (text.split('\n').find(l => l.startsWith('#') && !l.includes('NetGozar')) || '# حجم تمام شده یا سروری موجود نیست').replace(/^#\s*/, '') : null;
@@ -258,7 +292,7 @@ function stopReporter() { if (reportTimer) { clearInterval(reportTimer); reportT
 function resetReporterBaseline() { lastSent = { up: 0, down: 0 }; }
 
 module.exports = {
-  API_BASE, GB, getMachineId, currentSerial, hasSerial, netState,
+  API_BASE, GB, getMachineId, currentSerial, hasSerial, netState, setFetcher,
   activate, deactivate, getStatus, subUrl, fetchCloudSubscription,
   startReporter, stopReporter, resetReporterBaseline, onExhausted
 };

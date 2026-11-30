@@ -119,7 +119,7 @@ console.log('Update');
 
 /* ۹ — وضعیت سریال از سه مسیر شبکه */
 console.log('License');
-['netok', 'netfail', 'tlsfail', 'down'].forEach(function (mode) {
+['netok', 'netfail', 'tlsfail', 'mismatch', 'down'].forEach(function (mode) {
   try {
     execFileSync(process.execPath, [R('tools/test-license.js'), mode], { stdio: 'pipe', timeout: 40000 });
     ok('سریال — ' + mode);
@@ -128,7 +128,27 @@ console.log('License');
   }
 });
 
-/* ۱۰ — پیش‌پرواز */
+/* ۱۰ — تست مرحله‌به‌مرحلهٔ اتصال با سایت */
+console.log('Netcheck');
+['ok', 'dnsfail', 'tcpfail', 'tlsfail', 'httpfail'].forEach(function (mode) {
+  try {
+    execFileSync(process.execPath, [R('tools/test-netcheck.js'), mode], { stdio: 'pipe', timeout: 40000 });
+    ok('اتصال — ' + mode);
+  } catch (e) {
+    bad('اتصال — ' + mode, String(e.stderr || e.stdout || e.message).trim().split('\n').slice(-2).join(' | '));
+  }
+});
+
+/* ۱۱ — یکسان‌سازی آدرس API */
+console.log('Settings');
+try {
+  execFileSync(process.execPath, [R('tools/test-settings.js')], { stdio: 'pipe', timeout: 30000 });
+  ok('آدرس API');
+} catch (e) {
+  bad('آدرس API', String(e.stderr || e.stdout || '').trim().split('\n').slice(-2).join(' | '));
+}
+
+/* ۱۲ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });

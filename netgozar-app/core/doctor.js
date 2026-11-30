@@ -41,6 +41,18 @@ async function runDiagnostics(xrayIsConnected, verifyTunnelFn) {
   const ksLeft = (await fw.run('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'name=NetGozar-KS-Block'])).code === 0;
   add('fw', 'قوانین فایروال', (ksLeft && !c.killSwitch) ? 'warn' : 'ok', ksLeft ? 'قوانین NetGozar نصب است' : 'پاک', (ksLeft && !c.killSwitch) ? 'firewall' : null);
 
+  /* تست مرحله‌به‌مرحلهٔ سایت: DNS ← TCP ← TLS ← HTTP */
+  try {
+    const nc = require('./netcheck');
+    const rep = await nc.run();
+    for (const st of (rep.steps || [])) {
+      add('nc-' + st.id, st.title, st.status, st.detail, st.status === 'fail' ? 'servernet' : null);
+    }
+    if (rep.ok) add('nc-ok', 'ارتباط با سایت', 'ok', 'همهٔ مراحل سالم است', null);
+  } catch (e) {
+    add('nc-ok', 'ارتباط با سایت', 'warn', 'بررسی ناموفق', 'servernet');
+  }
+
   /* سریال و ارتباط با سرور — علت «مهمان/آفلاین» همین‌جا معلوم می‌شود */
   try {
     const lic = require('./license');

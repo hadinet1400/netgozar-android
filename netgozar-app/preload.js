@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('NetGozar', {
   stats: () => call('stats:get'),
   usage: () => call('stats:usage'),
   doctor: () => call('doctor:run'),
+  netCheck: () => call('net:check'),
   doctorFix: id => call('doctor:fix', [id]),
   ensureCore: () => call('core:ensure'),
   coreVersion: () => call('core:version'),
