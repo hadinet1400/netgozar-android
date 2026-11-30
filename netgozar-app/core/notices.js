@@ -115,13 +115,35 @@ function fetchJsonHttps(url, timeout, legacyTls) {
   });
 }
 
+/** هر آرایه‌ای در پاسخ JSON که شکل اعلان دارد را پیدا می‌کند (هر عمقی) */
+function deepNotices(node, depth) {
+  depth = depth || 0;
+  if (depth > 6 || !node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    if (!node.length) return null;
+    const ok = node.filter(function (x) {
+      return x && typeof x === 'object' && x.title && (x.title.fa != null || x.title.en != null) && x.id != null;
+    });
+    if (ok.length && ok.length >= Math.ceil(node.length * 0.6)) return ok;
+    for (let i = 0; i < node.length; i++) { const r = deepNotices(node[i], depth + 1); if (r) return r; }
+    return null;
+  }
+  const keys = Object.keys(node);
+  for (let i = 0; i < keys.length; i++) {
+    const v = node[keys[i]];
+    if (v && typeof v === 'object') { const r = deepNotices(v, depth + 1); if (r) return r; }
+  }
+  return null;
+}
+
 /** اعلان‌ها را از notices.php می‌خواند؛ اگر آن نبود، از app-config.php */
 async function fetchList() {
   const base = apiBase();
   let reached = false;
   const urls = [
     base + '/routes/notices.php?action=list&_ts=' + Date.now(),
-    base + '/routes/app-config.php?_ts=' + Date.now()
+    base + '/routes/app-config.php?_ts=' + Date.now(),
+    base + '/routes/site.php?action=catalog&_ts=' + Date.now()
   ];
   for (let i = 0; i < urls.length; i++) {
     const u = urls[i];
@@ -137,10 +159,13 @@ async function fetchList() {
     if (d.landing && Array.isArray(d.landing.notices)) { diag(u, 200, '', 'landing'); return d.landing.notices; }
     if (d.about && Array.isArray(d.about.notices)) { diag(u, 200, '', 'about'); return d.about.notices; }
     if (Array.isArray(d.items) && d.ok) { diag(u, 200, '', 'notices'); return d.items; }
-    // سرور پاسخ داد ولی هیچ‌جا خبری از اعلان نبود: یعنی فایل سرور به‌روز نشده
+    // جستجوی عمیق: اگر اعلان‌ها جای دیگری در پاسخ بودند
+    const deep = deepNotices(d);
+    if (deep) { diag(u, 200, '', 'config'); return deep; }
+    // سرور پاسخ داد ولی هیچ‌جا خبری از اعلان نبود
     reached = true;
   }
-  if (reached) diag(apiBase() + '/routes/app-config.php', 200, 'فایل‌های سرور به‌روز نشده‌اند (routes/notices.php و app-config.php)', 'config');
+  if (reached) diag(apiBase() + '/routes/app-config.php', 200, '', 'config');
   return null;
 }
 
@@ -176,7 +201,10 @@ async function refresh(manual) {
     const list = await fetchList();
     if (!list) {
       load();
-      db.lastError = lastDiag.error || 'دریافت ناموفق';
+      // اگر قبلاً اعلانی داشتیم، پاکش نکن — فقط همگام‌سازی را به تعویق بینداز
+      db.lastError = lastDiag.error || 'sync';
+      db.lastTry = Date.now();
+      save();
       emit('notices:state', state());
       return state();
     }

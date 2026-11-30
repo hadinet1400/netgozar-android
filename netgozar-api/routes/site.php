@@ -113,8 +113,31 @@ function siteCatalog()
     $planCount = 0;
     try { $planCount = (int)$db->query('SELECT COUNT(*) FROM ng_users')->fetchColumn(); } catch (Throwable $e) {}
 
+    /* اعلان‌های فعال — همین داده در app-config هم ارائه می‌شود */
+    $notices = array();
+    try {
+        $now = time();
+        $st = $db->prepare("SELECT * FROM ng_notices WHERE active=1 AND (starts_at IS NULL OR starts_at<=?) AND (expires_at IS NULL OR expires_at>?) ORDER BY pinned DESC, created_at DESC LIMIT 30");
+        $st->execute(array($now, $now));
+        foreach ($st->fetchAll() as $r) {
+            $pl = array();
+            if (!empty($r['payload'])) { $j = json_decode((string)$r['payload'], true); if (is_array($j)) $pl = $j; }
+            $notices[] = array(
+                'id' => (int)$r['id'], 'kind' => (string)$r['kind'], 'severity' => (string)$r['severity'],
+                'title' => array('fa' => (string)$r['title_fa'], 'en' => (string)$r['title_en']),
+                'body' => array('fa' => (string)$r['body_fa'], 'en' => (string)$r['body_en']),
+                'media' => $r['media_url'] !== '' ? array('kind' => $r['media_kind'] ?: 'image', 'url' => (string)$r['media_url'], 'sha256' => (string)$r['media_sha256']) : null,
+                'payload' => $pl, 'audience' => (string)$r['audience'], 'pinned' => (int)$r['pinned'] === 1,
+                'startsAt' => $r['starts_at'] !== null ? (int)$r['starts_at'] : null,
+                'expiresAt' => $r['expires_at'] !== null ? (int)$r['expires_at'] : null,
+                'createdAt' => (int)$r['created_at']
+            );
+        }
+    } catch (Throwable $e) {}
+
     return array(
         'ok'      => true,
+        'notices' => $notices,
         'plans'   => $plans,
         'payment' => array(
             'card'        => (string)getSetting('card_number', ''),

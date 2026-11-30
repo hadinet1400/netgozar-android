@@ -322,44 +322,62 @@
 
 <!-- ============ DNS ============ -->
 <section class="page" id="page-dns">
-  <div class="card">
-    <div class="card-head"><h3 data-i18n>DNS سیستم</h3></div>
-    <div class="form-grid">
-      <label class="f"><span data-i18n>کارت شبکه</span><select id="adapterSelect"><option value="" data-i18n>همه کارت‌های فعال</option></select></label>
-      <label class="f"><span data-i18n>DNS اول</span><input type="text" id="dnsP1" dir="ltr" placeholder="1.1.1.1"></label>
-      <label class="f"><span data-i18n>DNS دوم</span><input type="text" id="dnsP2" dir="ltr" placeholder="1.0.0.1"></label>
+  <!-- وضعیت فعلی -->
+  <div class="card dns-hero">
+    <div class="dns-hero-top">
+      <div class="dns-hero-ico"><svg class="ic ic24"><use href="#i-globe"/></svg></div>
+      <div class="dns-hero-main">
+        <span class="muted" data-i18n>DNS فعلی سیستم</span>
+        <b id="dnsNow" dir="ltr">—</b>
+        <span class="dns-hero-sub" id="dnsNowName"></span>
+      </div>
+      <span class="tag" id="dnsHealth">—</span>
     </div>
-    <div class="btn-row">
-      <button class="primary-btn" id="btnApplyDns"><svg class="ic"><use href="#i-check"/></svg> اعمال</button>
-      <button class="ghost-btn" id="btnResetDns"><svg class="ic"><use href="#i-refresh"/></svg> پیش‌فرض</button>
-      <button class="ghost-btn" id="btnFlushDns"><svg class="ic"><use href="#i-sparkle"/></svg> پاک کردن کش</button>
+    <div class="dns-hero-actions">
+      <button class="primary-btn" id="btnAutoDns"><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>انتخاب خودکار بهترین</span></button>
+      <button class="ghost-btn" id="btnResetDns"><svg class="ic"><use href="#i-refresh"/></svg> <span data-i18n>پیش‌فرض شبکه</span></button>
+      <button class="ghost-btn" id="btnFlushDns"><svg class="ic"><use href="#i-sparkle"/></svg> <span data-i18n>پاک کردن کش</span></button>
+    </div>
+  </div>
+
+  <!-- تنظیم دستی -->
+  <div class="card">
+    <div class="card-head"><h3 data-i18n>تنظیم دستی</h3><button class="mini-btn" id="btnDnsManualToggle" type="button"><svg class="ic ic14"><use href="#i-chev"/></svg> <span data-i18n>نمایش</span></button></div>
+    <div id="dnsManual" hidden>
+      <div class="form-grid">
+        <label class="f"><span data-i18n>کارت شبکه</span><select id="adapterSelect"><option value="" data-i18n>همه کارت‌های فعال</option></select></label>
+        <label class="f"><span data-i18n>DNS اول</span><input type="text" id="dnsP1" dir="ltr" placeholder="1.1.1.1"></label>
+        <label class="f"><span data-i18n>DNS دوم</span><input type="text" id="dnsP2" dir="ltr" placeholder="1.0.0.1"></label>
+      </div>
+      <div class="btn-row"><button class="primary-btn" id="btnApplyDns"><svg class="ic"><use href="#i-check"/></svg> <span data-i18n>اعمال</span></button>
+      <button class="ghost-btn" id="btnDnsPaste"><svg class="ic"><use href="#i-copy"/></svg> <span data-i18n>چسباندن</span></button></div>
     </div>
     <div class="dns-current" id="dnsCurrent" data-i18n>DNS فعلی: —</div>
   </div>
+
+  <!-- فهرست ارائه‌دهنده‌ها -->
   <div class="card">
-    <div class="card-head">
-      <h3 data-i18n>تست پینگ DNS</h3>
-      <select id="dnsCatFilter" class="mini-input">
-        <option value="" data-i18n>همه دسته‌ها</option><option value="gaming" data-i18n>گیمینگ</option>
-        <option value="sanction" data-i18n>ضدتحریم</option><option value="isp" data-i18n>اپراتور</option>
-        <option value="public" data-i18n>عمومی</option><option value="secure" data-i18n>امن</option><option value="family" data-i18n>خانوادگی</option>
-      </select>
+    <div class="card-head"><h3 data-i18n>ارائه‌دهنده‌ها</h3>
+      <div class="head-tools"><span class="tag" id="dnsCount">0</span>
+        <button class="mini-btn" id="btnTestAllDns"><svg class="ic ic14"><use href="#i-ping"/></svg> <span data-i18n>تست همه</span></button></div>
     </div>
-    <div class="btn-row">
-      <button class="primary-btn" id="btnAutoDns" data-i18n-title title="تست و اعمال بهترین DNS با یک کلیک"><svg class="ic"><use href="#i-bolt"/></svg> <span data-i18n>DNS خودکار</span></button>
-      <button class="ghost-btn" id="btnTestAllDns"><svg class="ic"><use href="#i-ping"/></svg> <span data-i18n>تست همه (۳ نمونه + Jitter)</span></button>
-      <button class="ghost-btn" id="btnSortDns"><svg class="ic"><use href="#i-list"/></svg> <span data-i18n>مرتب‌سازی</span></button>
-      <button class="ghost-btn" id="btnBestDns"><svg class="ic"><use href="#i-check"/></svg> <span data-i18n>اعمال بهترین</span></button>
+    <div class="dns-toolbar">
+      <input type="search" id="dnsSearch" class="mini-input" placeholder="جستجوی نام یا DNS…">
       <label class="switch compact"><input type="checkbox" id="dnsHealthyOnly"><span data-i18n>فقط سالم‌ها</span></label>
+      <button class="mini-btn" id="btnSortDns"><svg class="ic ic14"><use href="#i-list"/></svg> <span data-i18n>مرتب‌سازی</span></button>
     </div>
-    <div class="dns-custom-add">
-      <label class="f"><span data-i18n>DNS اختصاصی من</span><input id="dnsNewName" placeholder="نام (مثلاً DNS من)" data-i18n-ph></label>
-      <label class="f"><span>DNS</span><input id="dnsNewP1" dir="ltr" placeholder="10.0.0.1"></label>
-      <label class="f"><span>DNS 2</span><input id="dnsNewP2" dir="ltr" placeholder="10.0.0.2"></label>
-      <button class="ghost-btn" id="btnAddDns" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
-    </div>
+    <div class="dns-cats" id="dnsCats"></div>
     <div class="progress-wrap" id="dnsProgWrap" hidden><div class="progress"><i id="dnsProgBar" style="width:0%"></i></div><span class="muted" id="dnsProgText">—</span></div>
     <div class="dns-groups" id="dnsGroups"></div>
+    <div class="dns-add">
+      <div class="dns-add-head"><svg class="ic ic14"><use href="#i-plus"/></svg><span data-i18n>افزودن DNS اختصاصی</span></div>
+      <div class="dns-add-row">
+        <label class="f"><span data-i18n>نام</span><input id="dnsNewName" placeholder="DNS من"></label>
+        <label class="f"><span data-i18n>DNS اول</span><input id="dnsNewP1" dir="ltr" placeholder="10.0.0.1"></label>
+        <label class="f"><span data-i18n>DNS دوم</span><input id="dnsNewP2" dir="ltr" placeholder="10.0.0.2"></label>
+        <button class="primary-btn" id="btnAddDns" type="button"><svg class="ic ic14"><use href="#i-plus"/></svg> <span data-i18n>افزودن</span></button>
+      </div>
+    </div>
   </div>
 </section>
 
