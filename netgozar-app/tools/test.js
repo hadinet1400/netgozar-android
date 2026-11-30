@@ -148,7 +148,21 @@ try {
   bad('آدرس API', String(e.stderr || e.stdout || '').trim().split('\n').slice(-2).join(' | '));
 }
 
-/* ۱۲ — پیش‌پرواز */
+/* ۱۲ — نسخهٔ انگلیسی: هیچ متن فارسی در DNS و صفحه‌ها نماند */
+console.log('English');
+try {
+  const out = execFileSync(process.execPath, [R('tools/smoke.js')], { stdio: 'pipe', timeout: 60000, encoding: 'utf8', env: Object.assign({}, process.env, { SMOKE_LANG: 'en' }) });
+  const leak = /dns english leaks: (.+)/.exec(out);
+  const tips = /dns buttons with tooltip: (\d+)\/(\d+)/.exec(out);
+  if (!leak) bad('انگلیسی', 'بررسی نشد');
+  else if (!/none/.test(leak[1])) bad('متن فارسی در DNS', leak[1]);
+  else if (tips && tips[1] !== tips[2]) bad('راهنمای دکمه‌ها', 'برخی دکمه‌های DNS راهنما ندارند');
+  else ok('انگلیسی و راهنمای دکمه‌های DNS');
+} catch (e) {
+  bad('انگلیسی', String(e.stdout || e.message).split('\n').slice(-3).join(' | '));
+}
+
+/* ۱۳ — پیش‌پرواز */
 console.log('Preflight');
 try {
   execFileSync(process.execPath, [R('tools/preflight.js')], { stdio: 'pipe' });

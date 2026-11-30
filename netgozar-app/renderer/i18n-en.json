@@ -976,5 +976,22 @@
  "کار می‌کند — برنامه از همین مسیر استفاده می‌کند": "Works — the app uses this path",
  "زمان تمام شد": "Timed out",
  "صادرکننده: ": "Issuer: ",
- " · ": " · "
+ " · ": " · ",
+ "همهٔ DNSها را تست می‌کند و سریع‌ترین را خودکار اعمال می‌کند": "Tests every DNS and automatically applies the fastest one",
+ "DNS را به حالت پیش‌فرض ویندوز (دریافت خودکار از شبکه) برمی‌گرداند": "Restores Windows default DNS (automatic from the network)",
+ "حافظهٔ موقت DNS ویندوز را پاک می‌کند تا آدرس‌های قدیمی دوباره خوانده شوند": "Clears the Windows DNS cache so old addresses are re-read",
+ "باز کردن فرم تنظیم دستی DNS و کارت شبکه": "Open the manual DNS and network adapter form",
+ "این دو آدرس DNS را روی کارت شبکهٔ انتخاب‌شده تنظیم می‌کند": "Sets these two DNS addresses on the selected network adapter",
+ "آدرس‌های DNS را از حافظه (کلیپ‌بورد) می‌خواند و در کادرها می‌گذارد": "Reads DNS addresses from the clipboard and fills the fields",
+ "سرعت پاسخ همهٔ DNSهای فهرست را با هم اندازه می‌گیرد": "Measures the response time of all DNS providers at once",
+ "DNSهایی که پاسخ نداده‌اند پنهان شوند": "Hide DNS providers that did not respond",
+ "مرتب کردن فهرست از کمترین تأخیر به بیشترین": "Sort the list from lowest to highest latency",
+ "این DNS را به فهرست خودت اضافه می‌کند تا بعداً تست یا اعمال کنی": "Adds this DNS to your list so you can test or apply it later",
+ "این DNS را روی سیستم اعمال می‌کند": "Applies this DNS to the system",
+ "سرعت و پایداری این DNS را اندازه می‌گیرد": "Measures speed and stability of this DNS",
+ "از نشان‌دار خارج می‌کند": "Remove from pinned",
+ "بالای فهرست نشان‌دار می‌کند": "Pin to the top of the list",
+ "آدرس‌های این DNS را کپی می‌کند": "Copy this DNS address",
+ "این DNS اختصاصی را از فهرست حذف می‌کند": "Remove this custom DNS from the list",
+ "امتیاز": "Score"
 }

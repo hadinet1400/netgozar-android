@@ -263,6 +263,20 @@ function run() {
       out.push('dns rendered: ' + (dns && dns.innerHTML ? dns.innerHTML.length : 0));
       const dc = doc.getElementById('dnsCats');
       out.push('dns categories: ' + (dc && /dchip/.test(String(dc.innerHTML)) ? 'yes' : 'no'));
+      // راهنمای شناور برای دکمه‌های DNS
+      const dnsHtml = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
+      const dnsSec = dnsHtml.slice(dnsHtml.indexOf('id="page-dns"'), dnsHtml.indexOf('<!-- ============ ROUTING'));
+      const btns = [...dnsSec.matchAll(/<button[^>]*id="(btn[A-Za-z]+)"[^>]*>/g)];
+      const noTip = btns.filter(m => !/data-i18n-title|title=/.test(m[0])).map(m => m[1]);
+      out.push('dns buttons with tooltip: ' + (btns.length - noTip.length) + '/' + btns.length + (noTip.length ? ' missing=' + noTip.join(',') : ''));
+      // در حالت انگلیسی هیچ متن فارسی در لیست DNS نماند
+      if (process.env.SMOKE_LANG === 'en') {
+        try { ctx.DNSV = ctx.DNSV || {}; ctx.renderDnsGroups && ctx.renderDnsGroups(); } catch (e) {}
+        const dg = doc.getElementById('dnsGroups');
+        const html = dg ? String(dg.innerHTML) : '';
+        const leaks = (html.match(/[\u0600-\u06FF]{3,}/g) || []).slice(0, 4);
+        out.push('dns english leaks: ' + (leaks.length ? leaks.join(' | ') : 'none'));
+      }
       const nc = doc.getElementById('ngNcList');
       out.push('notice list html: ' + (nc ? (String(nc.innerHTML).indexOf('اعلان آزمایشی') >= 0 ? 'has-item' : (String(nc.innerHTML).slice(0, 40) || 'empty')) : 'missing'));
       out.push('about update card: ' + (doc.getElementById('abUpdTag') ? (doc.getElementById('abUpdText') ? 'wired' : 'partial') : 'missing'));

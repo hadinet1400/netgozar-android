@@ -382,7 +382,7 @@ input[dir=ltr],textarea[dir=ltr],code[dir=ltr]{direction:ltr;text-align:left}
 .lat-bad{color:var(--danger)}.lat-bad>i{background:linear-gradient(90deg,var(--danger),var(--magenta))}
 .lat-none{color:var(--faint)}.lat-none>i{background:rgba(120,180,225,.2)}
 .dns-extra{display:flex;gap:6px;flex-wrap:wrap;font-size:10px;font-family:Consolas,monospace;color:var(--faint)}
-.dns-actions{display:flex;gap:6px;flex:0 0 auto}
+.dns-actions{display:flex;gap:5px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 
 .seg{display:inline-flex;padding:4px;gap:4px;border-radius:13px;background:rgba(4,8,15,.6);border:1px solid var(--line2);flex-wrap:wrap}
 .seg button{padding:9px 17px;border-radius:10px;font-size:12.5px;font-weight:800;color:var(--muted);transition:all var(--fast)}
@@ -585,7 +585,7 @@ body.nav-open .sidebar{transform:none}
 .oc-icon .ic{width:36px;height:36px}
 .metric-row{grid-template-columns:repeat(2,1fr)}
 .two-col,.form-grid,.form-grid.three,.rules-grid,.feature-grid,.plan-grid,.buy-steps{grid-template-columns:1fr}
-.btn-row>*{flex:1 1 auto}
+.btn-row>*{flex:0 1 auto;min-width:0}
 .topbar-actions .chip{display:none}
 .srv-metrics,.dns-lat,.srv-actions,.dns-actions{width:100%}
 .dns-lat{min-width:0}
@@ -791,7 +791,7 @@ svg.ic{contain:layout}
 }
 .switch.compact{padding:7px 11px;font-size:11.5px;white-space:nowrap}
 .dns-row.pinned{border-color:rgba(168,121,255,.42);background:rgba(168,121,255,.06)}
-.dns-actions .mini-btn{width:30px}
+.dns-actions .mini-btn.icon{width:30px;padding:5px 0;justify-content:center}
 @media(max-width:860px){
   .dns-custom-add{grid-template-columns:1fr 1fr}
   .dns-custom-add button{grid-column:1 / -1}
@@ -940,3 +940,27 @@ body.simple-mode .nav-item[data-page="logs"],body.simple-mode .nav-item[data-pag
 .netstep.fail{background:rgba(255,84,112,.09)}
 .netstep.ok .ns-ico{color:var(--ok)}
 .netstep.fail .ns-ico{color:var(--danger)}
+
+/* ---------- دکمه‌های DNS: چیدمان تمیز، بدون هم‌پوشانی ---------- */
+.dns-hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.dns-hero-actions .primary-btn,.dns-hero-actions .ghost-btn{flex:0 0 auto;max-width:100%}
+.dns-manual-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.dns-manual-actions .primary-btn,.dns-manual-actions .ghost-btn{flex:0 0 auto}
+.dns-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.dns-toolbar .mini-input{flex:1 1 180px;min-width:0}
+.dns-toolbar .switch.compact{flex:0 0 auto}
+.dns-toolbar .sort-btn{flex:0 0 auto}
+.dns-toolbar .sort-btn.on{color:var(--void);background:linear-gradient(140deg,var(--teal),var(--cyan));border-color:transparent}
+.dns-add-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.dns-add-row .f{flex:1 1 130px;min-width:0}
+.dns-add-row .add-btn{flex:0 0 auto;height:40px}
+.mini-btn.act-apply{gap:5px;padding:5px 10px;white-space:nowrap;color:var(--ok);border-color:rgba(49,214,138,.34);background:rgba(49,214,138,.1)}
+.mini-btn.act-apply:hover{background:rgba(49,214,138,.2);border-color:rgba(49,214,138,.5);color:var(--ok)}
+.mini-btn.icon.on{color:var(--acid);border-color:rgba(163,230,53,.4);background:rgba(163,230,53,.12)}
+.mini-btn.icon.danger{color:var(--danger)}
+.mini-btn.icon.danger:hover{background:rgba(255,84,112,.16);border-color:rgba(255,84,112,.4)}
+@media(max-width:560px){
+  .dns-hero-actions .primary-btn,.dns-hero-actions .ghost-btn{flex:1 1 100%}
+  .dns-actions{width:100%;justify-content:flex-start}
+  .mini-btn.act-apply{flex:1 1 auto;justify-content:center}
+}
