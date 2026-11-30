@@ -170,6 +170,29 @@ async function G(fn, ok) { try { const r = await fn(); if (ok) toast(ok, 'succes
 async function cp(t, m) { try { await navigator.clipboard.writeText(String(t)); toast(m || 'کپی شد', 'success'); } catch (e) { toast('کپی ناموفق', 'error'); } }
 function dbz(f, ms) { let t; return function () { clearTimeout(t); t = setTimeout(f, ms); }; }
 function bar(el, p) { if (!el) return; p = Math.max(0, Math.min(100, Number(p) || 0)); const i = el.querySelector('i') || el; i.style.width = p + '%'; el.classList.toggle('warn', p >= 80 && p < 95); el.classList.toggle('bad', p >= 95); }
+/** پنجرهٔ ورود متن (Electron تابع prompt ندارد) */
+function askDlg(o) {
+  return new Promise(function (res) {
+    o = o || {};
+    const wrap = document.createElement('div');
+    wrap.className = 'modal show';
+    wrap.id = 'ngAsk';
+    wrap.innerHTML = '<div class="modal-box"><div class="modal-head"><h3>' + E(o.title || 'ورود متن') + '</h3>' +
+      '<button class="icon-btn" type="button" data-x><svg class="ic"><use href="#i-x"/></svg></button></div>' +
+      (o.text ? '<p class="muted">' + E(o.text) + '</p>' : '') +
+      '<label class="f all"><span>' + E(o.label || '') + '</span><input id="ngAskIn" type="text" maxlength="' + (o.max || 60) + '" value="' + E(o.value || '') + '"></label>' +
+      '<div class="btn-row"><button class="ghost-btn" type="button" data-no>' + E(o.cancel || 'انصراف') + '</button>' +
+      '<button class="primary-btn" type="button" data-yes>' + E(o.ok || 'تأیید') + '</button></div></div>';
+    document.body.appendChild(wrap);
+    const inp = wrap.querySelector('#ngAskIn');
+    function close(v) { try { wrap.remove(); } catch (e) {} res(v); }
+    wrap.querySelector('[data-x]').onclick = function () { close(null); };
+    wrap.querySelector('[data-no]').onclick = function () { close(null); };
+    wrap.querySelector('[data-yes]').onclick = function () { const v = inp ? String(inp.value || '').trim() : ''; close(v || null); };
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(null); });
+    setTimeout(function () { try { if (inp) { inp.focus(); inp.select(); inp.onkeydown = function (e) { if (e.key === 'Enter') wrap.querySelector('[data-yes]').click(); if (e.key === 'Escape') close(null); }; } } catch (e) {} }, 40);
+  });
+}
 function om(i) { const e = $(i); if (e) e.classList.add('show'); }
 function cm(i) { const e = $(i); if (e) e.classList.remove('show'); }
 function uniq(a) { const seen = {}, out = []; (a || []).forEach(function (x) { const k = String(x || '').trim(); if (!k || seen[k]) return; seen[k] = 1; out.push(k); }); return out; }
@@ -245,7 +268,8 @@ const TITLES = {
 const LOAD = {
   home: renderHome, servers: renderServers, subs: renderSubs, dns: renderDnsPage,
   routing: renderRouting, gaming: renderGaming, license: renderLic, doctor: function () {},
-  logs: renderLogs, settings: renderSettings, support: renderSupport, about: renderAbout
+  logs: renderLogs, settings: renderSettings, about: renderAbout,
+  support: function () { renderSupport(); try { if (hasApi('noticesRefresh')) NG.noticesRefresh(); } catch (e) {} }
 };
 function go(pg) {
   if (!TITLES[pg]) pg = 'home';
@@ -434,13 +458,67 @@ function allGames() {
 function gameInfo(k) { const g = allGames(); return g[k] || null; }
 
 /* ---------- servers ---------- */
+/* ==================== گروه‌های سرور ==================== */
+function srvGroups() { const a = (S.cfg && S.cfg.serverGroups) || []; return Array.isArray(a) ? a.filter(function (g) { return g && g.id; }) : []; }
+function groupById(id) { return srvGroups().find(function (g) { return String(g.id) === String(id); }) || null; }
+function groupLabel(s) {
+  const g = groupById(s && s.groupId);
+  if (g) return g.name || 'گروه';
+  return String((s && s.group) || '');
+}
+function groupCounts() {
+  const m = {};
+  ((S.cfg && S.cfg.servers) || []).forEach(function (s) {
+    const k = s && s.groupId ? String(s.groupId) : '';
+    m[k] = (m[k] || 0) + 1;
+  });
+  return m;
+}
+async function setGroupCollapsed(id, on) {
+  const map = Object.assign({}, (S.cfg && S.cfg.groupCollapsed) || {});
+  if (on) map[id] = 1; else delete map[id];
+  S.cfg = await saveCfg({ groupCollapsed: map }, true);
+  renderServers();
+}
+async function moveServersToGroup(ids, gid) {
+  const c = S.cfg || await loadCfg();
+  const set = ids.map(String);
+  (c.servers || []).forEach(function (s) { if (set.indexOf(String(s.id)) >= 0) { if (gid) s.groupId = gid; else delete s.groupId; } });
+  await saveCfg({ servers: c.servers }, true);
+  renderServers();
+}
+async function createGroup(name) {
+  name = String(name || '').trim();
+  if (!name) return null;
+  const list = srvGroups().slice();
+  const g = { id: 'g' + Date.now().toString(36), name: name, order: list.length };
+  list.push(g);
+  S.cfg = await saveCfg({ serverGroups: list }, true);
+  return g;
+}
+async function renameGroup(id, name) {
+  name = String(name || '').trim(); if (!name) return;
+  const list = srvGroups().map(function (g) { return String(g.id) === String(id) ? Object.assign({}, g, { name: name }) : g; });
+  S.cfg = await saveCfg({ serverGroups: list }, true);
+  renderServers();
+}
+async function deleteGroup(id) {
+  const list = srvGroups().filter(function (g) { return String(g.id) !== String(id); });
+  const c = S.cfg || await loadCfg();
+  (c.servers || []).forEach(function (s) { if (String(s.groupId) === String(id)) delete s.groupId; });
+  const flt = V('serverGroupFilter'); if (flt === String(id)) SV('serverGroupFilter', '');
+  S.cfg = await saveCfg({ serverGroups: list, servers: c.servers, groupCollapsed: Object.assign({}, (c.groupCollapsed || {})) }, true);
+  renderServers();
+}
+
 function sortedSrv() {
   let l = ((S.cfg && S.cfg.servers) || []).filter(function (s) { return s && typeof s === 'object'; });
   const q = String(V('serverSearch') || '').trim().toLowerCase();
   if (q) l = l.filter(function (s) { return [s.name, s.address, s.group, s.country, s.type].map(function (x) { return String(x == null ? '' : x); }).join(' ').toLowerCase().indexOf(q) >= 0; });
   const gf = V('serverGroupFilter');
   if (gf === '__none') l = l.filter(function (s) { return !s.subId; });
-  else if (gf) l = l.filter(function (s) { return String(s.subId || '') === gf; });
+  else if (gf === '__nogroup') l = l.filter(function (s) { return !s.groupId; });
+  else if (gf) l = l.filter(function (s) { return String(s.groupId || '') === gf || String(s.subId || '') === gf; });
   const m = V('serverSort');
   const pOf = function (s) { const h = S.ping[s.id]; return (h && h.last != null) ? h.last : 9e9; };
   const sOf = function (s) { const r = S.spd[s.id]; return (r && r.download != null) ? r.download : -1; };
@@ -455,46 +533,178 @@ function sortedSrv() {
 function fillGroupFilter() {
   const sel = $('serverGroupFilter'); if (!sel) return;
   const cur = V('serverGroupFilter');
-  let h = '<option value="">همه گروه‌ها</option><option value="__none">دستی (بدون اشتراک)</option>';
+  const gs = srvGroups(), cnt = groupCounts();
+  let h = '<option value="">همه گروه‌ها</option>';
+  gs.forEach(function (g) { h += '<option value="' + E(g.id) + '">' + E(g.name || 'گروه') + ' (' + (cnt[String(g.id)] || 0) + ')</option>'; });
+  h += '<option value="__nogroup">بدون گروه (' + (cnt[''] || 0) + ')</option>';
+  h += '<option value="__none">دستی (بدون اشتراک)</option>';
   ((S.cfg && S.cfg.subscriptions) || []).forEach(function (s) { h += '<option value="' + E(s.id) + '">' + E(s.name || s.id) + '</option>'; });
   sel.innerHTML = h; SV('serverGroupFilter', cur);
+}
+
+/** نوار چیپ‌های گروه: ساخت/تغییر نام/حذف */
+function renderGroupChips() {
+  const box = $('srvGroupChips'); if (!box) return;
+  const gs = srvGroups(), cnt = groupCounts();
+  const cur = V('serverGroupFilter');
+  let h = '<button type="button" class="gchip' + (!cur ? ' on' : '') + '" data-gfilter="">همه<span>' + ((S.cfg && S.cfg.servers) || []).length + '</span></button>';
+  gs.forEach(function (g) {
+    const n = cnt[String(g.id)] || 0;
+    h += '<span class="gchip-wrap"><button type="button" class="gchip' + (cur === String(g.id) ? ' on' : '') + '" data-gfilter="' + E(g.id) + '">' + E(g.name || 'گروه') + '<span>' + n + '</span></button>' +
+      '<button type="button" class="gchip-more" data-gmenu="' + E(g.id) + '" title="تنظیمات گروه">⋯</button></span>';
+  });
+  const un = cnt[''] || 0;
+  if (un) h += '<button type="button" class="gchip muted' + (cur === '__nogroup' ? ' on' : '') + '" data-gfilter="__nogroup">بدون گروه<span>' + un + '</span></button>';
+  box.innerHTML = h;
+}
+
+/** منوی گروه: تغییر نام، حذف، انتقال همهٔ اعضا */
+function groupMenu(id) {
+  const g = groupById(id); if (!g) return;
+  const n = groupCounts()[String(id)] || 0;
+  const h = '<div class="group-menu"><button type="button" class="mini-btn" data-act="grp-rename" data-id="' + E(id) + '">' + ic('edit', 'ic14') + ' تغییر نام</button>' +
+    '<button type="button" class="mini-btn" data-act="grp-show" data-id="' + E(id) + '">' + ic('filter', 'ic14') + ' فقط همین گروه (' + n + ')</button>' +
+    '<button type="button" class="mini-btn danger" data-act="grp-del" data-id="' + E(id) + '">' + ic('trash', 'ic14') + ' حذف گروه (سرورها می‌مانند)</button></div>';
+  openGroupMenuDrawer('گروه «' + E(g.name || '') + '»', h);
+}
+function openGroupMenuDrawer(title, html) {
+  const box = $('groupPickList');
+  if (!box) return;
+  $('groupPickTitle').innerHTML = title;
+  box.innerHTML = html;
+  bindGroupMenu();
+  om('groupModal');
+}
+function bindGroupMenu() {
+  const box = $('groupPickList'); if (!box) return;
+  box.querySelectorAll('[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const a = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+      cm('groupModal');
+      if (a === 'grp-rename') { const g = groupById(id); askDlg({ title: 'تغییر نام گروه', label: 'نام تازه', value: g ? g.name : '' }).then(function (n) { if (n) renameGroup(id, n); }); }
+      else if (a === 'grp-del') {
+        if (confirm('گروه حذف شود؟ سرورهای داخلش حذف نمی‌شوند، فقط بدون گروه می‌مانند.')) deleteGroup(id);
+      } else if (a === 'grp-show') { SV('serverGroupFilter', id); renderServers(); }
+    });
+  });
+}
+
+/** انتخاب گروه برای یک یا چند سرور */
+function openGroupPicker(ids) {
+  const list = (ids || []).map(String);
+  S._pickIds = list;
+  const gs = srvGroups(), cnt = groupCounts();
+  const two = list.length > 1;
+  let h = '<button type="button" class="gpick" data-gid=""><b>بدون گروه</b><span>سرور از گروه فعلی خارج می‌شود</span></button>';
+  gs.forEach(function (g) {
+    h += '<button type="button" class="gpick" data-gid="' + E(g.id) + '"><b>' + E(g.name || 'گروه') + '</b><span>' + (cnt[String(g.id)] || 0) + ' سرور</span></button>';
+  });
+  openGroupMenuDrawer((two ? list.length + ' سرور' : 'یک سرور') + ' را به کدام گروه منتقل کنم؟', h);
+  const box = $('groupPickList');
+  box.querySelectorAll('[data-gid]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      cm('groupModal');
+      moveServersToGroup(list, b.getAttribute('data-gid') || '').then(function () { toast('گروه عوض شد', 'success'); });
+    });
+  });
+}
+function srvRowHtml(s, i) {
+  const sid = String(s.id == null ? 'idx' + i : s.id);
+  const act = String((S.cfg && S.cfg.activeServerId) || ''), cloudId = brand().cloudId;
+  const h = S.ping[s.id] || {}, p = (h.last != null ? h.last : null), sp = S.spd[s.id];
+  const hi = Array.isArray(h.hist) ? h.hist : [], mx = Math.max.apply(null, [1].concat(hi));
+  const sk = hi.length ? '<div class="srv-spark">' + hi.slice(-16).map(function (x) { return '<i style="height:' + Math.max(8, (Number(x) || 0) / mx * 100) + '%"></i>'; }).join('') + '</div>' : '';
+  const gl = groupLabel(s);
+  return '<div class="srv' + (act === sid ? ' active' : '') + '">' +
+    '<div class="srv-flag">' + flag(s.country) + '</div>' +
+    '<div class="srv-main"><div class="srv-name">' + (s.favorite ? '<span class="star">' + ic('star') + '</span>' : '') + E(s.name || s.address || 'سرور') +
+    (act === sid ? ' <span class="tag ok">' + 'فعال' + '</span>' : '') +
+    (String(s.subId || '') === cloudId ? ' <span class="tag cloud">تحریم‌شکن</span>' : '') + '</div>' +
+    '<div class="srv-sub"><span>' + E(s.type || '?') + '</span><span>•</span><span dir="ltr">' + E(s.address || '—') + ':' + E(s.port || '—') + '</span>' +
+    (gl ? '<span>•</span><span>' + E(gl) + '</span>' : '') + '</div></div>' + sk +
+    '<div class="srv-metrics"><span class="metric ' + (p != null ? lc(p) : '') + '">' + (p != null ? p + ' ms' : '— ms') + '</span>' +
+    (sp && sp.download != null ? '<span class="metric ok">' + sp.download + ' Mb</span>' : '') + '</div>' +
+    '<div class="srv-actions">' +
+    '<button class="mini-btn" data-a="connect" data-id="' + E(sid) + '">' + ic('play') + ' اتصال</button>' +
+    '<button class="mini-btn" data-a="ping" data-id="' + E(sid) + '" title="پینگ">' + ic('ping') + '</button>' +
+    '<button class="mini-btn" data-a="speed" data-id="' + E(sid) + '" title="تست سرعت">' + ic('gauge') + '</button>' +
+    '<button class="mini-btn" data-a="group" data-id="' + E(sid) + '" title="انتقال به گروه">' + ic('folder') + '</button>' +
+    '<button class="mini-btn" data-a="fav" data-id="' + E(sid) + '" title="علاقه‌مندی">' + ic('star') + '</button>' +
+    '<button class="mini-btn" data-a="copy" data-id="' + E(sid) + '" title="کپی لینک">' + ic('copy') + '</button>' +
+    '<button class="mini-btn" data-a="edit" data-id="' + E(sid) + '" title="ویرایش">' + ic('edit') + '</button>' +
+    '<button class="mini-btn" data-a="del" data-id="' + E(sid) + '" title="حذف">' + ic('trash') + '</button>' +
+    '</div></div>';
 }
 function renderServers() {
   const box = $('serverList'); if (!box) return;
   fillGroupFilter();
+  renderGroupChips();
   const all = (S.cfg && S.cfg.servers) || [];
   T('navServerCount', all.length);
   const l = sortedSrv();
-  if (!l.length) { box.innerHTML = '<div class="empty">' + (all.length ? 'هیچ سروری با این فیلتر مطابقت ندارد.' : 'سروری نیست. لینک اضافه کن یا از «اشتراک‌ها» دریافت کن.') + '</div>'; return; }
-  const act = String((S.cfg && S.cfg.activeServerId) || ''), cloudId = brand().cloudId;
+  if (!l.length) {
+    box.innerHTML = '<div class="empty">' + (all.length
+      ? (V('serverSearch') ? 'هیچ سروری با این جستجو مطابقت ندارد.' : 'در این گروه سروری نیست.')
+      : 'سروری نیست. لینک اضافه کن یا از «اشتراک‌ها» دریافت کن.') + '</div>';
+    sweepUI();
+    return;
+  }
+  const gf = V('serverGroupFilter'), q = String(V('serverSearch') || '').trim();
+  const flat = !!(gf || q);
   const rows = []; let errs = 0;
-  for (let i = 0; i < l.length; i++) {
-    try {
-      const s = l[i], sid = String(s.id == null ? 'idx' + i : s.id);
-      const h = S.ping[s.id] || {}, p = (h.last != null ? h.last : null), sp = S.spd[s.id];
-      const hi = Array.isArray(h.hist) ? h.hist : [], mx = Math.max.apply(null, [1].concat(hi));
-      const sk = hi.length ? '<div class="srv-spark">' + hi.slice(-16).map(function (x) { return '<i style="height:' + Math.max(8, (Number(x) || 0) / mx * 100) + '%"></i>'; }).join('') + '</div>' : '';
-      rows.push('<div class="srv' + (act === sid ? ' active' : '') + '">' +
-        '<div class="srv-flag">' + flag(s.country) + '</div>' +
-        '<div class="srv-main"><div class="srv-name">' + (s.favorite ? '<span class="star">' + ic('star') + '</span>' : '') + E(s.name || s.address || 'سرور') +
-        (String(s.subId || '') === cloudId ? ' <span class="tag cloud">تحریم‌شکن</span>' : '') + '</div>' +
-        '<div class="srv-sub"><span>' + E(s.type || '?') + '</span><span>•</span><span dir="ltr">' + E(s.address || '—') + ':' + E(s.port || '—') + '</span>' +
-        (s.group ? '<span>•</span><span>' + E(s.group) + '</span>' : '') + '</div></div>' + sk +
-        '<div class="srv-metrics"><span class="metric ' + (p != null ? lc(p) : '') + '">' + (p != null ? p + ' ms' : '— ms') + '</span>' +
-        (sp && sp.download != null ? '<span class="metric ok">' + sp.download + ' Mb</span>' : '') + '</div>' +
-        '<div class="srv-actions">' +
-        '<button class="mini-btn" data-a="connect" data-id="' + E(sid) + '">' + ic('play') + ' اتصال</button>' +
-        '<button class="mini-btn" data-a="ping" data-id="' + E(sid) + '" title="پینگ">' + ic('ping') + '</button>' +
-        '<button class="mini-btn" data-a="speed" data-id="' + E(sid) + '" title="تست سرعت">' + ic('gauge') + '</button>' +
-        '<button class="mini-btn" data-a="fav" data-id="' + E(sid) + '" title="علاقه‌مندی">' + ic('star') + '</button>' +
-        '<button class="mini-btn" data-a="copy" data-id="' + E(sid) + '" title="کپی لینک">' + ic('copy') + '</button>' +
-        '<button class="mini-btn" data-a="edit" data-id="' + E(sid) + '" title="ویرایش">' + ic('edit') + '</button>' +
-        '<button class="mini-btn" data-a="del" data-id="' + E(sid) + '" title="حذف">' + ic('trash') + '</button>' +
-        '</div></div>');
-    } catch (e) { errs++; }
+
+  if (flat) {
+    for (let i = 0; i < l.length; i++) { try { rows.push(srvRowHtml(l[i], i)); } catch (e) { errs++; } }
+  } else {
+    // بخش‌بندی: گروه‌های کاربر، بعد گروه‌های اشتراک، آخر بدون گروه
+    const collapsed = (S.cfg && S.cfg.groupCollapsed) || {};
+    const gs = srvGroups();
+    const buckets = [];
+    const seen = {};
+    gs.forEach(function (g) {
+      const list = l.filter(function (s) { return String(s.groupId || '') === String(g.id); });
+      buckets.push({ key: 'g:' + g.id, gid: g.id, name: g.name || 'گروه', list: list, user: true });
+      seen['g:' + g.id] = 1;
+    });
+    const subNames = [];
+    l.forEach(function (s) {
+      if (s.groupId) return;
+      const nm = String(s.group || '').trim();
+      if (nm && subNames.indexOf(nm) < 0) subNames.push(nm);
+    });
+    subNames.forEach(function (nm) {
+      buckets.push({ key: 's:' + nm, name: nm, list: l.filter(function (s) { return !s.groupId && String(s.group || '').trim() === nm; }), user: false });
+    });
+    const none = l.filter(function (s) { return !s.groupId && !String(s.group || '').trim(); });
+    if (none.length) buckets.push({ key: 'none', name: 'بدون گروه', list: none, user: false });
+    buckets.forEach(function (b) {
+      if (!b.list.length && b.user) { /* گروه خالی را نشان بده تا قابل مدیریت باشد */ }
+      const isCol = !!collapsed[b.key];
+      let hh = '<div class="grp-head' + (isCol ? ' folded' : '') + '" data-gkey="' + E(b.key) + '">' +
+        '<span class="grp-caret">' + ic('chev', 'ic14') + '</span>' +
+        '<b>' + E(b.name) + '</b><span class="tag">' + b.list.length + '</span>';
+      if (b.user) hh += '<button type="button" class="mini-btn grp-more" data-gmenu="' + E(b.gid) + '">⋯</button>';
+      hh += '</div>';
+      rows.push('<div class="grp-sec">' + hh);
+      if (!isCol) {
+        rows.push('<div class="grp-body">' + (b.list.length ? b.list.map(function (s, i) { try { return srvRowHtml(s, i); } catch (e) { errs++; return ''; } }).join('') : '<div class="empty-mini">این گروه خالی است — با دکمهٔ پوشه روی هر سرور، آن را به این گروه منتقل کن.</div>') + '</div>');
+      }
+      rows.push('</div>');
+    });
   }
   box.innerHTML = rows.join('') + (errs ? '<div class="empty-mini">' + errs + ' ردیف ناقص بود.</div>' : '');
   box.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { srvAct(b.dataset.a, b.dataset.id); }); });
+  box.querySelectorAll('[data-gkey]').forEach(function (h) {
+    h.addEventListener('click', function (e) {
+      if (e.target.closest('[data-gmenu]')) return;
+      const k = h.getAttribute('data-gkey');
+      const was = !!((S.cfg && S.cfg.groupCollapsed) || {})[k];
+      setGroupCollapsed(k, !was);
+    });
+  });
+  box.querySelectorAll('[data-gmenu]').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); groupMenu(b.dataset.gmenu); });
+  });
   sweepUI();
 }
 function findSrv(id) { return ((S.cfg && S.cfg.servers) || []).find(function (x) { return String(x.id) === String(id); }); }
@@ -518,6 +728,7 @@ async function srvAct(a, id) {
   } else if (a === 'fav') { s.favorite = !s.favorite; await saveCfg({ servers: c.servers }, true); renderServers(); }
   else if (a === 'copy') { if (s.raw) cp(s.raw, 'لینک سرور کپی شد'); else toast('لینک خام موجود نیست', 'warn'); }
   else if (a === 'edit') openEdit(s);
+  else if (a === 'group') openGroupPicker([s.id]);
   else if (a === 'del') {
     if (!confirm('سرور «' + (s.name || s.address) + '» حذف شود؟')) return;
     c.servers = c.servers.filter(function (x) { return String(x.id) !== String(s.id); });
@@ -527,7 +738,25 @@ async function srvAct(a, id) {
   }
 }
 const EMAP = { edName: 'name', edCountry: 'country', edGroup: 'group', edAddress: 'address', edType: 'type', edUuid: 'uuid', edNetwork: 'network', edSecurity: 'security', edSni: 'sni', edHost: 'host', edPath: 'path', edFp: 'fp', edFlow: 'flow', edAlpn: 'alpn', edPbk: 'pbk', edSid: 'sid', edSpx: 'spx', edMethod: 'method' };
-function openEdit(s) { S.eid = s.id; Object.keys(EMAP).forEach(function (k) { SV(k, s[EMAP[k]]); }); SV('edPort', s.port); SV('edAlterId', s.alterId); SC('edInsecure', s.allowInsecure); SC('edFavorite', s.favorite); om('serverModal'); }
+function fillEditGroups(cur) {
+  const sel = $('edGroupSel'); if (!sel) return;
+  let h = '<option value="">بدون گروه</option>';
+  srvGroups().forEach(function (g) { h += '<option value="' + E(g.id) + '">' + E(g.name || 'گروه') + '</option>'; });
+  h += '<option value="__new">+ گروه جدید…</option>';
+  sel.innerHTML = h;
+  SV('edGroupSel', cur || '');
+  if (!sel._grp) {
+    sel._grp = 1;
+    sel.addEventListener('change', function () {
+      if (sel.value !== '__new') return;
+      askDlg({ title: 'گروه تازه', label: 'نام گروه', ok: 'ساخت' }).then(function (n) {
+        if (!n) { SV('edGroupSel', (findSrv(S.eid) || {}).groupId || ''); return; }
+        createGroup(n).then(function (g) { fillEditGroups(g ? g.id : ''); });
+      });
+    });
+  }
+}
+function openEdit(s) { S.eid = s.id; Object.keys(EMAP).forEach(function (k) { SV(k, s[EMAP[k]]); }); SV('edPort', s.port); SV('edAlterId', s.alterId); SC('edInsecure', s.allowInsecure); SC('edFavorite', s.favorite); fillEditGroups(s.groupId || ''); om('serverModal'); }
 
 /* ---------- subscriptions ---------- */
 async function addSubFlow(testOnly) {
@@ -1824,6 +2053,34 @@ function bindAll() {
   });
   ck('btnSpeedAll', async function () { SH('speedAllWrap', true); SH('btnCancelSpeedAll', true); bar($('speedAllBar'), 0); T('speedAllText', 'شروع…'); await G(function () { return NG.speedTestAll([]); }); SH('btnCancelSpeedAll', false); });
   ck('btnCancelSpeedAll', async function () { await NG.cancelSpeedAll(); SH('btnCancelSpeedAll', false); });
+  const chips = $('srvGroupChips');
+  if (chips && !chips._b) {
+    chips._b = 1;
+    chips.addEventListener('click', function (e) {
+      const more = e.target.closest('[data-gmenu]');
+      if (more) { groupMenu(more.getAttribute('data-gmenu')); return; }
+      const f = e.target.closest('[data-gfilter]');
+      if (f) { SV('serverGroupFilter', f.getAttribute('data-gfilter')); renderServers(); }
+    });
+  }
+  ck('btnGroupNew', function () {
+    askDlg({ title: 'گروه جدید', label: 'نام گروه', ok: 'ساخت' }).then(function (n) {
+      if (!n) return;
+      createGroup(n).then(function (g) { if (g) { renderServers(); toast('گروه ساخته شد', 'success'); } });
+    });
+  });
+  ck('btnGroupPickNew', function () {
+    askDlg({ title: 'گروه جدید', label: 'نام گروه', ok: 'ساخت و انتقال' }).then(function (n) {
+      if (!n) return;
+      const ids = S._pickIds || [];
+      createGroup(n).then(function (g) {
+        if (!g) return;
+        cm('groupModal');
+        if (ids.length) moveServersToGroup(ids, g.id).then(function () { toast('گروه ساخته شد و سرورها منتقل شدند', 'success'); });
+        else { renderServers(); toast('گروه ساخته شد', 'success'); }
+      });
+    });
+  });
   ck('btnClearServers', async function () { if (!confirm('همه سرورها حذف شوند؟')) return; await saveCfg({ servers: [], activeServerId: null }, true); renderServers(); toast('پاک شد', 'info'); });
   on('serverSearch', 'input', dbz(renderServers, 250));
   on('serverSort', 'change', renderServers);
@@ -1833,6 +2090,8 @@ function bindAll() {
     Object.keys(EMAP).forEach(function (k) { s[EMAP[k]] = V(k).trim(); });
     s.port = parseInt(V('edPort')) || s.port; s.alterId = parseInt(V('edAlterId')) || 0;
     s.allowInsecure = CH('edInsecure'); s.favorite = CH('edFavorite'); s.customName = true;
+    const gid = V('edGroupSel');
+    if (gid && gid !== '__new') s.groupId = gid; else if (!gid) delete s.groupId;
     if (s.type === 'trojan') s.password = s.uuid;
     await saveCfg({ servers: c.servers }, true);
     cm('serverModal'); renderServers(); toast('ویرایش شد', 'success');
@@ -2200,12 +2459,6 @@ function bindAll() {
   ck('btnCoreSearchCancel', function () { G(function () { return NG.coreSearchCancel(); }, 'لغو شد'); });
   ck('btnCoreTest', async function () { const v = await G(function () { return NG.coreVersion(); }); toast(v ? 'سالم — ' + v : 'هسته اجرا نشد', v ? 'success' : 'error'); });
   ck('btnCoreFolder', function () { G(function () { return NG.coreOpenFolder(); }); });
-  ck('btnUpdCheck', function () { G(function () { return NG.checkUpdate(); }); });
-  ck('btnUpdDownload', function () { G(function () { return NG.downloadUpdate(); }); });
-  ck('btnUpdInstall', function () { G(function () { return NG.installUpdate(); }); });
-  ck('btnUpdCancel', function () { G(function () { return NG.cancelUpdate(); }, 'لغو شد'); });
-  ck('btnUpdSkip', function () { G(function () { return NG.skipUpdate(); }, 'رد شد'); });
-  ck('btnUpdFolder', function () { G(function () { return NG.openUpdateFolder(); }); });
   /* به‌روزرسانی در صفحهٔ درباره ما */
   ck('abUpdCheck', function () {
     toast('در حال بررسی نسخه…', 'info');
@@ -2307,7 +2560,7 @@ var NGPAL = {
     ['تست سرعت', function () { var b = $('btnSpeed'); if (b) b.click(); }],
     ['بررسی اتصال', function () { var b = $('btnDoctorRun'); if (b) { go('doctor'); setTimeout(function () { b.click(); }, 120); } }],
     ['بروزرسانی اعلان‌ها', function () { try { if (hasApi('noticesRefresh')) NG.noticesRefresh(); toast('اعلان‌ها بروزرسانی شد', 'info'); } catch (e) {} }],
-    ['بررسی بروزرسانی', function () { var b = $('btnUpdCheck'); if (b) { go('settings'); setTimeout(function () { b.click(); }, 120); } }],
+    ['بررسی بروزرسانی', function () { go('about'); setTimeout(function () { var b = $('abUpdCheck'); if (b) b.click(); }, 150); }],
     ['خرید اشتراک', function () { openBot(); }],
     ['تغییر زبان', function () { var b = $('btnLang'); if (b) b.click(); }],
     ['پاک کردن کش DNS', function () { G(function () { return NG.flushDns(); }, 'کش پاک شد'); }]

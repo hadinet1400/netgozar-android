@@ -58,6 +58,8 @@ const DEFAULTS = {
   dns: { mode: 'default', name: 'پیش‌فرض شبکه', primary: '', secondary: '' },
   subscriptions: [],
   servers: [],
+  serverGroups: [],
+  groupCollapsed: {},
   usage: {},
   dnsProviders: [
     { id: 'radar', name: 'رادار گیم', primary: '10.202.10.10', secondary: '10.202.10.11', tag: 'بازی و تحریم', category: 'gaming' },

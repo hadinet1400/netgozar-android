@@ -476,6 +476,45 @@ function ngNoticeSchema() {
     } catch (Throwable $e) {}
 }
 
+/**
+ * اعلان‌های فعال را داخل app_landing هم می‌نویسد.
+ * چرا؟ نسخه‌های قدیمی app-config.php فیلد notices ندارند ولی همه «landing» را
+ * برمی‌گردانند؛ با این آینه، اعلان حتی با فایل‌های قدیمی سرور به برنامه می‌رسد.
+ */
+function ngNoticesMirror() {
+    try {
+        $now = time();
+        $rows = ngQ("SELECT * FROM ng_notices WHERE active=1 AND (starts_at IS NULL OR starts_at<=?) AND (expires_at IS NULL OR expires_at>?) ORDER BY pinned DESC, created_at DESC LIMIT 30", array($now, $now))->fetchAll();
+        $out = array();
+        foreach ($rows as $r) {
+            $pl = array();
+            if (!empty($r['payload'])) { $j = json_decode((string)$r['payload'], true); if (is_array($j)) $pl = $j; }
+            $out[] = array(
+                'id' => (int)$r['id'], 'kind' => (string)$r['kind'], 'severity' => (string)$r['severity'],
+                'title' => array('fa' => (string)$r['title_fa'], 'en' => (string)$r['title_en']),
+                'body' => array('fa' => (string)$r['body_fa'], 'en' => (string)$r['body_en']),
+                'media' => $r['media_url'] !== '' ? array('kind' => $r['media_kind'] ?: 'image', 'url' => (string)$r['media_url'], 'sha256' => (string)$r['media_sha256']) : null,
+                'payload' => $pl, 'audience' => (string)$r['audience'], 'pinned' => (int)$r['pinned'] === 1,
+                'startsAt' => $r['starts_at'] !== null ? (int)$r['starts_at'] : null,
+                'expiresAt' => $r['expires_at'] !== null ? (int)$r['expires_at'] : null,
+                'createdAt' => (int)$r['created_at']
+            );
+        }
+        $same = json_encode($out, JSON_UNESCAPED_UNICODE);
+        $pairs = array();
+        // آینه در دو کلیدی که همهٔ نسخه‌های app-config برمی‌گردانند
+        foreach (array('app_landing', 'app_about') as $key) {
+            $obj = json_decode((string)ngGet($key, ''), true);
+            if (!is_array($obj)) $obj = array();
+            $prev = isset($obj['notices']) ? json_encode($obj['notices'], JSON_UNESCAPED_UNICODE) : '';
+            if ($prev === $same) continue;
+            $obj['notices'] = $out;
+            $pairs[$key] = json_encode($obj, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if ($pairs) ngSave($pairs);
+    } catch (Throwable $e) {}
+}
+
 function ngBotProxy($method, $http) {
     $token = ngGet('bot_token', defined('BALE_BOT_TOKEN_FALLBACK') ? BALE_BOT_TOKEN_FALLBACK : '');
     if ($token === '') ngJson(array('ok' => false, 'error' => 'توکن ربات ذخیره نشده است.'), 400);
@@ -1046,6 +1085,7 @@ try {
         /* ==================== اعلان‌های برنامه ==================== */
         case 'notices-list': {
             ngNoticeSchema();
+            ngNoticesMirror();   // اگر آینه عقب مانده باشد، با باز کردن این تب همگام می‌شود
             $rows = ngQ("SELECT * FROM ng_notices ORDER BY pinned DESC, created_at DESC LIMIT 200")->fetchAll();
             $out = array();
             foreach ($rows as $r) {
@@ -1102,6 +1142,7 @@ try {
                 $id = (int)ngDb()->lastInsertId();
             }
             ngLog($admin['id'], 'notice_saved', 'id=' . $id . ' kind=' . $kind);
+            ngNoticesMirror();
             ngCacheFlush();
             ngJson(array('success' => true, 'id' => $id));
         }
@@ -1112,6 +1153,7 @@ try {
             if ($id <= 0) ngJson(array('error' => 'شناسه لازم است.'), 400);
             ngQ("DELETE FROM ng_notices WHERE id=?", array($id));
             ngLog($admin['id'], 'notice_deleted', 'id=' . $id);
+            ngNoticesMirror();
             ngCacheFlush();
             ngJson(array('success' => true));
         }

@@ -118,6 +118,7 @@ function fetchJsonHttps(url, timeout, legacyTls) {
 /** اعلان‌ها را از notices.php می‌خواند؛ اگر آن نبود، از app-config.php */
 async function fetchList() {
   const base = apiBase();
+  let reached = false;
   const urls = [
     base + '/routes/notices.php?action=list&_ts=' + Date.now(),
     base + '/routes/app-config.php?_ts=' + Date.now()
@@ -132,8 +133,14 @@ async function fetchList() {
     // پاسخ ok:false یعنی سرور خطا داده، نه «لیست خالی» — باید مسیر بعدی امتحان شود
     if (d.ok === false) { diag(u, 200, String(d.error || 'خطای سرور'), 'notices'); continue; }
     if (Array.isArray(d.notices)) { diag(u, 200, '', i === 0 ? 'notices' : 'config'); return d.notices; }
+    // نسخه‌های قدیمی app-config فیلد notices ندارند ولی «landing»/«about» را برمی‌گردانند
+    if (d.landing && Array.isArray(d.landing.notices)) { diag(u, 200, '', 'landing'); return d.landing.notices; }
+    if (d.about && Array.isArray(d.about.notices)) { diag(u, 200, '', 'about'); return d.about.notices; }
     if (Array.isArray(d.items) && d.ok) { diag(u, 200, '', 'notices'); return d.items; }
+    // سرور پاسخ داد ولی هیچ‌جا خبری از اعلان نبود: یعنی فایل سرور به‌روز نشده
+    reached = true;
   }
+  if (reached) diag(apiBase() + '/routes/app-config.php', 200, 'فایل‌های سرور به‌روز نشده‌اند (routes/notices.php و app-config.php)', 'config');
   return null;
 }
 
