@@ -1,0 +1,168 @@
+# NetGozar — نسخهٔ اندروید
+
+این پوشه **کاملاً مستقل** از نسخهٔ ویندوز (`../netgozar-app`) است. هیچ فایلی بین این دو
+پوشه مشترک نیست، وابستگی مشترکی هم ندارند. پس هر دو نسخه می‌توانند جداگانه و هم‌زمان
+منتشر و به‌روز شوند؛ تغییر در یکی، دیگری را نمی‌شکند.
+
+| نسخه | پوشه | خروجی |
+| --- | --- | --- |
+| ویندوز | `netgozar-app/` | نصب‌کنندهٔ Electron |
+| اندروید | `netgozar-android/` | فایل APK / AAB |
+
+---
+
+## ۱) پیش‌نیازها
+
+- **Android Studio** نسخهٔ Koala (2024.1.1) یا جدیدتر — پیشنهاد ما برای ساخت و امضا.
+- **JDK 17** (همراه Android Studio هست).
+- **Android SDK Platform 34** و **Build-Tools 34**.
+
+اگر با VS Code کار می‌کنید، افزونهٔ **Extension Pack for Java** و **Gradle for Java**
+(ناشر: Microsoft) را نصب کنید. ساخت APK با VS Code فقط از راه ترمینال و Gradle ممکن است
+(Android Studio برای امضا و اجرا راحت‌تر است).
+
+---
+
+## ۲) گذاشتن هستهٔ اتصال (مهم‌ترین قدم)
+
+هستهٔ اتصال `libxray.aar` است که از پروژهٔ رسمی libXray (پوشش Xray-core) ساخته می‌شود.
+بدون این فایل، برنامه اجرا می‌شود اما هنگام اتصال پیام «هستهٔ اتصال نصب نشده است» می‌دهد.
+
+روش ۱ — ساختن از سورس (توصیه‌شده، آخرین نسخه):
+```bash
+git clone https://github.com/XTLS/libXray
+cd libXray
+python3 build/main.py android
+```
+خروجی در `libXray/build/` ساخته می‌شود (فایل `libXray.aar`).
+آن را در این مسیر بگذارید:
+
+```
+netgozar-android/app/libs/libxray.aar
+```
+
+روش ۲ — دانلود نسخهٔ آماده از صفحهٔ Releases همان مخزن (فایل `libXray.aar` برای اندروید).
+
+> نکته: اگر فایل موجود نباشد، Gradle خطا نمی‌دهد و بیلد انجام می‌شود؛ فقط دکمهٔ اتصال
+> پیام روشن می‌دهد. اگر فایل را بعداً اضافه کردید، Gradle را Sync کنید.
+
+---
+
+## ۳) بیلد
+
+### Android Studio
+1. `File → Open` و انتخاب پوشهٔ `netgozar-android`.
+2. صبر کنید تا Gradle Sync تمام شود (اولین بار وابستگی‌ها دانلود می‌شوند).
+3. برای تست: `Run ▶` روی گوشی یا شبیه‌ساز.
+4. برای خروجی: `Build → Build Bundle(s) / APK(s) → Build APK(s)`.
+   فایل در `app/build/outputs/apk/debug/app-debug.apk` ساخته می‌شود.
+
+### خط فرمان
+Gradle Wrapper همراه پروژه هست؛ فقط JDK 17 لازم است:
+
+```bash
+cd netgozar-android
+./gradlew assembleDebug      # ویندوز: gradlew.bat assembleDebug
+```
+
+اولین اجرا Gradle و وابستگی‌ها را دانلود می‌کند (چند دقیقه). خروجی:
+`app/build/outputs/apk/debug/app-debug.apk`.
+
+اگر `./gradlew` اجازهٔ اجرا نداشت: `chmod +x gradlew`.
+
+---
+
+## ۴) امضای نسخهٔ انتشار (Release)
+
+کلید بسازید:
+```bash
+keytool -genkeypair -v -keystore netgozar-release.jks -alias netgozar \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+فایل `keystore.properties` را کنار `settings.gradle.kts` بسازید (این فایل را هرگز منتشر نکنید):
+```properties
+storeFile=../netgozar-release.jks
+storePassword=...
+keyAlias=netgozar
+keyPassword=...
+```
+
+در پایان `app/build.gradle.kts` (بیرون بلوک `android`، در بالای فایل هم مجاز است) اضافه کنید:
+```kotlin
+val ksProps = java.util.Properties()
+val ksFile = rootProject.file("keystore.properties")
+if (ksFile.exists()) ksProps.load(ksFile.inputStream())
+
+android {
+    signingConfigs {
+        if (ksFile.exists()) {
+            create("release") {
+                storeFile = file(ksProps["storeFile"] as String)
+                storePassword = ksProps["storePassword"] as String
+                keyAlias = ksProps["keyAlias"] as String
+                keyPassword = ksProps["keyPassword"] as String
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (ksFile.exists()) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+```
+
+سپس `gradle assembleRelease` و خروجی در `app/build/outputs/apk/release/`.
+برای گوگل‌پلی: `Build → Generate Signed Bundle / APK → Android App Bundle`.
+
+---
+
+## ۵) چه چیزی داخل برنامه هست
+
+- **اتصال**: دکمهٔ اصلی، آمار دانلود/آپلود، اعلان دائمی وضعیت، دکمهٔ قطع در اعلان.
+- **سرورها**: دریافت خودکار از لینک اشتراک با سریال، افزودن لینک دستی
+  (vmess / vless / trojan / ss)، علاقه‌مندی، حذف، تست پینگ همه.
+- **اشتراک من**: فعال‌سازی سریال روی همین دستگاه، حجم و مصرف، روز مانده، شناسهٔ دستگاه
+  برای پشتیبانی، دکمهٔ خرید/تمدید (باز کردن ربات).
+- **اعلان‌ها**: همان اعلان‌هایی که در پنل سایت می‌سازید (`notices.php` / `app-config.php` /
+  `site.php`)، دوزبانه، با نشان‌گذاری خوانده‌شده.
+- **تنظیمات**: فارسی/انگلیسی کامل با راست‌چین خودکار، اتصال خودکار، قطع اینترنت در افت تونل،
+  آزمایش ارتباط با سایت، شناسهٔ نسخه و وضعیت هسته.
+- **گزارش مصرف** هر ۲ دقیقه به `usage.php` فرستاده می‌شود (همان قرارداد نسخهٔ ویندوز).
+
+## ۶) نکات امنیتی پیاده‌شده
+
+- `usesCleartextTraffic=false` و `network_security_config` — هیچ درخواست HTTP ساده مجاز نیست.
+- پشتیبان‌گیری ابری خاموش (`allowBackup=false` + `dataExtractionRules`).
+- سریال و شناسهٔ دستگاه فقط در حافظهٔ خصوصی برنامه ذخیره می‌شود.
+- ترافیک خود برنامه از تونل مستثنی است (`addDisallowedApplication`) تا حلقهٔ شبکه ایجاد نشود.
+- هیچ متن فنی (آدرس سرویس، IP، نام فایل) به کاربر نشان داده نمی‌شود؛ پیام‌ها کاربری هستند.
+
+## ۷) عیب‌یابی
+
+| نشانه | علت | راه‌حل |
+| --- | --- | --- |
+| «هستهٔ اتصال نصب نشده است» | `libxray.aar` در `app/libs` نیست | فایل را بگذارید و Gradle Sync کنید |
+| دکمهٔ اتصال چیزی نمی‌کند | اجازهٔ VPN داده نشده | پیام اندروید را تأیید کنید |
+| سریال فعال نمی‌شود | اینترنت یا آدرس سایت | تنظیمات → «آزمایش ارتباط با سایت» |
+| «سریال روی دستگاه دیگری فعال است» | قفل دستگاه در سایت | از پشتیبانی بخواهید دستگاه را آزاد کند |
+| اعلان نمی‌آید | اجازهٔ اعلان رد شده | تنظیمات اندروید → برنامه → اعلان‌ها |
+
+## ۸) ساختار پوشه‌ها
+
+```
+netgozar-android/
+├─ build.gradle.kts / settings.gradle.kts / gradle.properties
+├─ app/
+│	├─ build.gradle.kts / proguard-rules.pro
+│	├─ libs/                    ← libxray.aar اینجا
+│	└─ src/main/
+│		├─ AndroidManifest.xml
+│		├─ java/top/netgozar/app/
+│		│	├─ MainActivity.kt / NgApp.kt
+│		│	├─ core/   (Model, Prefs, Net, Api, Links, AppState, Lang)
+│		│	├─ vpn/    (TunnelService, XrayEngine, XrayConfig, VpnState)
+│		│	└─ ui/     (Theme, App, Home, Servers, Account, Notices, Settings)
+│		└─ res/     (values fa / values-en, xml, drawable, mipmap)
+```

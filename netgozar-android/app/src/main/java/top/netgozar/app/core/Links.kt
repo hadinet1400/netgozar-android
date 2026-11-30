@@ -1,0 +1,188 @@
+package top.netgozar.app.core
+
+import android.util.Base64
+import org.json.JSONObject
+import java.net.URLDecoder
+import java.util.UUID
+
+/** پارس لینک‌های vmess / vless / trojan / ss — همان قواعد نسخهٔ ویندوز */
+object Links {
+    private val LINK_RE = Regex("^(vmess|vless|trojan|ss)://", RegexOption.IGNORE_CASE)
+    private val FOUND_RE = Regex("(vmess|vless|trojan|ss)://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
+
+    fun extract(text: String): List<String> {
+        val raw = text.replace("\r", "")
+        val lines = raw.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val direct = lines.filter { LINK_RE.containsMatchIn(it) }
+        if (direct.isNotEmpty()) return direct
+
+        val compact = raw.replace(Regex("\\s+"), "")
+        if (compact.length > 16 && Regex("^[A-Za-z0-9+/_=-]+$").matches(compact)) {
+            val dec = b64(compact)
+            val fromB64 = dec.split('\n').map { it.trim() }.filter { LINK_RE.containsMatchIn(it) }
+            if (fromB64.isNotEmpty()) return fromB64
+        }
+        return FOUND_RE.findAll(raw).map { it.value }.toList()
+    }
+
+    fun parse(link: String): Server? = try {
+        val raw = link.trim()
+        val lower = raw.lowercase()
+        when {
+            lower.startsWith("vmess://") -> parseVmess(raw)
+            lower.startsWith("vless://") -> parseVless(raw, false)
+            lower.startsWith("trojan://") -> parseVless(raw, true)
+            lower.startsWith("ss://") -> parseSs(raw)
+            else -> null
+        }
+    } catch (_: Exception) { null }
+
+    private fun parseVmess(raw: String): Server? {
+        val j = try { JSONObject(b64(raw.substring(8))) } catch (_: Exception) { return null }
+        val add = j.optString("add", "")
+        val port = j.optString("port", "443").toIntOrNull() ?: 443
+        if (add.isEmpty()) return null
+        val tls = j.optString("tls", "").lowercase()
+        val net = j.optString("net", "tcp").lowercase()
+        return Server(
+            id = newId(), name = j.optString("ps", add).ifBlank { add }, type = "vmess",
+            address = add, port = port,
+            uuid = j.optString("id", ""), alterId = j.optString("aid", "0").toIntOrNull() ?: 0,
+            network = net,
+            security = if (tls == "tls") "tls" else "none",
+            sni = j.optString("sni", j.optString("host", "")),
+            host = j.optString("host", ""),
+            path = j.optString("path", ""),
+            fp = j.optString("fp", "chrome"),
+            alpn = j.optString("alpn", ""),
+            headerType = j.optString("type", ""),
+            raw = raw
+        )
+    }
+
+    private fun parseVless(raw: String, trojan: Boolean): Server? {
+        val body = raw.substring(raw.indexOf("://") + 3)
+        val hashAt = body.indexOf('#')
+        val name = if (hashAt >= 0) dec(body.substring(hashAt + 1)) else ""
+        val noHash = if (hashAt >= 0) body.substring(0, hashAt) else body
+        val qAt = noHash.indexOf('?')
+        val authority = if (qAt >= 0) noHash.substring(0, qAt) else noHash
+        val q = if (qAt >= 0) query(noHash.substring(qAt + 1)) else emptyMap()
+
+        val at = authority.lastIndexOf('@')
+        if (at < 0) return null
+        val user = authority.substring(0, at)
+        val hostPort = authority.substring(at + 1)
+        var host: String
+        var port: Int
+        if (hostPort.startsWith("[")) {
+            val close = hostPort.indexOf(']')
+            if (close < 0) return null
+            host = hostPort.substring(1, close)
+            port = hostPort.substring(close + 1).trimStart(':').toIntOrNull() ?: 443
+        } else {
+            val colon = hostPort.lastIndexOf(':')
+            host = if (colon >= 0) hostPort.substring(0, colon) else hostPort
+            port = if (colon >= 0) hostPort.substring(colon + 1).toIntOrNull() ?: 443 else 443
+        }
+        if (host.isEmpty()) return null
+
+        var sec = (q["security"] ?: if (trojan) "tls" else "none").lowercase()
+        var network = (q["type"] ?: "tcp").lowercase()
+        val pbk = q["pbk"].orEmpty()
+        if (pbk.isNotEmpty()) sec = "reality"
+        var path = q["path"].orEmpty()
+        if (network == "grpc" && q["serviceName"].isNullOrEmpty().not()) path = q["serviceName"].orEmpty()
+
+        return Server(
+            id = newId(), name = name.ifBlank { host },
+            type = if (trojan) "trojan" else "vless",
+            address = host, port = port,
+            uuid = if (trojan) "" else dec(user),
+            password = if (trojan) dec(user) else "",
+            encryption = q["encryption"] ?: "none",
+            flow = q["flow"].orEmpty(),
+            network = network,
+            security = sec,
+            sni = q["sni"] ?: q["peer"].orEmpty(),
+            host = q["host"].orEmpty(),
+            path = path,
+            fp = q["fp"] ?: "chrome",
+            alpn = q["alpn"].orEmpty(),
+            headerType = q["headerType"].orEmpty(),
+            mode = q["mode"].orEmpty(),
+            pbk = pbk,
+            sid = q["sid"].orEmpty(),
+            spx = q["spx"].orEmpty(),
+            allowInsecure = q["allowInsecure"] == "1" || q["insecure"] == "1",
+            raw = raw
+        )
+    }
+
+    private fun parseSs(raw: String): Server? {
+        val body = raw.substring(5)
+        val hashAt = body.indexOf('#')
+        val name = if (hashAt >= 0) dec(body.substring(hashAt + 1)) else ""
+        var rest = if (hashAt >= 0) body.substring(0, hashAt) else body
+        val qAt = rest.indexOf('?')
+        if (qAt >= 0) rest = rest.substring(0, qAt)
+
+        var method = "aes-256-gcm"
+        var password = ""
+        var host: String
+        var port = 8388
+        val at = rest.lastIndexOf('@')
+        if (at >= 0) {
+            var ui = rest.substring(0, at)
+            val hp = rest.substring(at + 1)
+            if (!ui.contains(':')) ui = b64(ui)
+            val c = ui.indexOf(':')
+            if (c >= 0) { method = ui.substring(0, c); password = ui.substring(c + 1) } else password = ui
+            val colon = hp.lastIndexOf(':')
+            host = if (colon >= 0) hp.substring(0, colon) else hp
+            port = if (colon >= 0) hp.substring(colon + 1).toIntOrNull() ?: 8388 else 8388
+        } else {
+            val d = b64(rest)
+            val a = d.lastIndexOf('@')
+            if (a < 0) return null
+            val ui = d.substring(0, a)
+            val hp = d.substring(a + 1)
+            val c = ui.indexOf(':')
+            method = ui.substring(0, c); password = ui.substring(c + 1)
+            val colon = hp.lastIndexOf(':')
+            host = hp.substring(0, colon); port = hp.substring(colon + 1).toIntOrNull() ?: 8388
+        }
+        host = host.removePrefix("[").removeSuffix("]")
+        if (host.isEmpty()) return null
+        return Server(
+            id = newId(), name = name.ifBlank { host }, type = "ss",
+            address = host, port = port, method = method, password = password,
+            network = "tcp", security = "none", raw = raw
+        )
+    }
+
+    private fun query(s: String): Map<String, String> {
+        val out = HashMap<String, String>()
+        s.trimStart('?').split('&').forEach { kv ->
+            if (kv.isEmpty()) return@forEach
+            val i = kv.indexOf('=')
+            val k = if (i < 0) kv else kv.substring(0, i)
+            val v = if (i < 0) "" else kv.substring(i + 1)
+            out[dec(k)] = dec(v.replace('+', ' '))
+        }
+        return out
+    }
+
+    private fun dec(s: String): String = try { URLDecoder.decode(s, "UTF-8") } catch (_: Exception) { s }
+
+    fun b64(s: String): String {
+        val t = s.trim().replace('-', '+').replace('_', '/').replace(Regex("\\s+"), "")
+        val pad = (4 - t.length % 4) % 4
+        val padded = t + "=".repeat(pad)
+        return try {
+            String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8)
+        } catch (_: Exception) { "" }
+    }
+
+    fun newId(): String = "srv-" + UUID.randomUUID().toString().substring(0, 8)
+}

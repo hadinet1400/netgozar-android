@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- سپر -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M54,24L80,33V57C80,71.5 69.4,82.6 54,88C38.6,82.6 28,71.5 28,57V33L54,24Z" />
+    <!-- قفل -->
+    <path
+        android:fillColor="#FF0B1220"
+        android:pathData="M54,43C50.7,43 48,45.7 48,49V52H46C45.4,52 45,52.4 45,53V64C45,64.6 45.4,65 46,65H62C62.6,65 63,64.6 63,64V53C63,52.4 62.6,52 62,52H60V49C60,45.7 57.3,43 54,43ZM54,46C55.7,46 57,47.3 57,49V52H51V49C51,47.3 52.3,46 54,46Z" />
+</vector>
