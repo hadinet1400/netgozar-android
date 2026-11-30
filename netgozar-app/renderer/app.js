@@ -9,6 +9,7 @@ const V = function (i) { const e = $(i); return e ? e.value : ''; };
 const SV = function (i, v) { const e = $(i); if (e) e.value = (v == null ? '' : v); };
 const CH = function (i) { const e = $(i); return e ? !!e.checked : false; };
 const SC = function (i, v) { const e = $(i); if (e) e.checked = !!v; };
+function hasApi(name) { try { return typeof NG[name] === 'function'; } catch (e) { return false; } }
 function O(fa, en) { try { return (window.NGI18N && NGI18N.lang === 'en') ? en : fa; } catch (e) { return fa; } }
 function L(x) { try { return window.NGI18N ? NGI18N.tp(x) : String(x == null ? '' : x); } catch (e) { return String(x == null ? '' : x); } }
 const T = function (i, v) { const e = $(i); if (!e) return; if (window.NGI18N) NGI18N.setText(e, v == null ? '—' : v); else e.textContent = (v == null ? '—' : String(v)); };
@@ -970,7 +971,7 @@ function renderGaming() {
 function renderGameDns() {
   const c = S.cfg || {}, gd = c.gameDns || { mode: 'auto' };
   const mode = ['auto', 'custom', 'off'].indexOf(gd.mode) >= 0 ? gd.mode : 'auto';
-  qa('[data-gdm]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-gdm') === mode); });
+  $$('[data-gdm]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-gdm') === mode); });
   SH('gameDnsCustom', mode === 'custom');
   SV('gameDnsP1', gd.primary || '');
   SV('gameDnsP2', gd.secondary || '');
@@ -1143,7 +1144,9 @@ function renderForecast(l) {
     return;
   }
   T('projExpire', l.daysLeft != null ? l.daysLeft + ' روز' : '∞');
-  Promise.resolve(NG.usageWeek()).then(function (s) {
+  const weekP = hasApi('usageWeek') ? NG.usageWeek() : (hasApi('usageToday') ? NG.usageToday() : null);
+  Promise.resolve(weekP).then(function (s) {
+    if (s && s.days == null) s.days = 1;
     const spanDays = Math.max(1, (s && s.days) || 7);
     const total = ((s && s.up) || 0) + ((s && s.down) || 0);
     const avg = total / spanDays;
@@ -1187,6 +1190,7 @@ function orderHasSerial() {
 }
 function orderCatalog(force) {
   if (ORD.catalog && !force) return Promise.resolve(ORD.catalog);
+  if (!hasApi('orderCatalog')) return Promise.resolve(null);
   return Promise.resolve(NG.orderCatalog()).then(function (c) {
     if (c && c.ok) ORD.catalog = c;
     return c || null;
@@ -1247,6 +1251,7 @@ function orderNeedsSerial() {
 }
 async function buyPlan(p) {
   if (!orderHasSerial()) return orderNeedsSerial();
+  if (!hasApi('orderCreate')) { toast('خرید داخل برنامه در این نسخه در دسترس نیست', 'warn'); return; }
   if (ORD.busy) return;
   ORD.busy = true;
   try {
@@ -1259,6 +1264,7 @@ async function buyPlan(p) {
 }
 async function buyCustom() {
   if (!orderHasSerial()) return orderNeedsSerial();
+  if (!hasApi('orderCreate')) { toast('خرید داخل برنامه در این نسخه در دسترس نیست', 'warn'); return; }
   const gb = Number(V('customGb')) || 0;
   if (gb <= 0) { toast('حجم را وارد کنید', 'warn'); return; }
   if (ORD.busy) return;
@@ -1306,6 +1312,7 @@ function pickReceiptFile(file) {
 }
 async function sendReceipt() {
   if (!ORD.cur || !ORD.file) return;
+  if (!hasApi('orderSendReceipt')) { toast('ارسال رسید در این نسخه در دسترس نیست', 'warn'); return; }
   const btn = $('btnSendReceipt'), msg = $('rcMsg');
   if (btn) btn.disabled = true;
   if (msg) { msg.hidden = false; msg.textContent = 'در حال ارسال…'; }
@@ -1335,6 +1342,7 @@ function orderTagClass(st) { return st === 'approved' ? 'ok' : st === 'rejected'
 async function renderOrderList() {
   const box = $('orderList'); if (!box) return;
   if (!orderHasSerial()) { box.innerHTML = '<div class="empty-mini">' + O('برای دیدن سفارش‌ها، سریال را فعال کنید.', 'Activate your serial to see your orders.') + '</div>'; return; }
+  if (!hasApi('orderList')) { box.innerHTML = '<div class="empty-mini">' + O('فهرست سفارش‌ها در دسترس نیست.', 'Order list is unavailable.') + '</div>'; return; }
   const r = await NG.orderList();
   const list = (r && r.ok && Array.isArray(r.orders)) ? r.orders : [];
   // تغییر وضعیت سفارش‌های قبلی → تازه‌سازی حجم
@@ -1991,13 +1999,13 @@ function bindAll() {
   ck('btnStopMonitor', function () { stopMon(); SH('btnStartMonitor', true); SH('btnStopMonitor', false); toast('پایش متوقف شد', 'info'); });
 
   /* DNS بازی */
-  qa('[data-gdm]').forEach(function (b) {
+  $$('[data-gdm]').forEach(function (b) {
     b.addEventListener('click', async function () {
       const m = b.getAttribute('data-gdm');
       if (m === 'custom') {
         S.gameDnsMode = 'custom';
         const c = S.cfg || {}, gd = c.gameDns || {};
-        qa('[data-gdm]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-gdm') === 'custom'); });
+        $$('[data-gdm]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-gdm') === 'custom'); });
         SH('gameDnsCustom', true);
         SV('gameDnsP1', gd.primary || '');
         SV('gameDnsP2', gd.secondary || '');
@@ -2333,8 +2341,9 @@ function bindNgPal() {
 }
 
 async function init() {
-  bindAll();
-  bindNgPal();
+  // هیچ خطایی در آماده‌سازی یک بخش نباید کل برنامه را از کار بیندازد
+  try { bindAll(); } catch (e) { console.error('bindAll', e); }
+  try { bindNgPal(); } catch (e) { console.error('bindNgPal', e); }
   await loadCfg();
   try { if (window.NGI18N) { await NGI18N.init((S.cfg && S.cfg.language) || 'fa'); T('langLabel', NGI18N.lang === 'en' ? 'فا' : 'EN'); } } catch (e) {}
   await loadAssets();
@@ -2344,9 +2353,9 @@ async function init() {
   if (S.info) T('brandVersion', 'v' + S.info.version);
   try { applyUi(); } catch (e) {}
   applyBrand(); renderAdmin();
-  await refreshLic(true);
-  await poll();
-  go('home');
+  try { await refreshLic(true); } catch (e) { console.error('refreshLic', e); }
+  try { await poll(); } catch (e) { console.error('poll', e); }
+  try { go('home'); } catch (e) { console.error('go(home)', e); }
   refreshIp(false);
   setInterval(function () { refreshIp(false); }, 60000);
   NG.getLogs().then(function (l) { S.logs = l || []; }).catch(function () {});

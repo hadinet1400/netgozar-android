@@ -872,5 +872,8 @@
  "گیگ ·": "GB ·",
  "روز ·": "days ·",
  "کد پیگیری:": "Tracking code:",
- "· رسید ثبت شده": "· receipt received"
+ "· رسید ثبت شده": "· receipt received",
+ "خرید داخل برنامه در این نسخه در دسترس نیست": "In-app purchase is not available in this build",
+ "ارسال رسید در این نسخه در دسترس نیست": "Sending a receipt is not available in this build",
+ "فهرست سفارش‌ها در دسترس نیست.": "Order list is unavailable."
 }
