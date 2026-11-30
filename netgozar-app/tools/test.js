@@ -88,7 +88,8 @@ try {
   const out = execFileSync(process.execPath, [R('tools/smoke.js')], { stdio: 'pipe', timeout: 60000, encoding: 'utf8' });
   const m = /servers rendered: (\d+)/.exec(out);
   if (!m || Number(m[1]) === 0) bad('رندر سرورها', 'هیچ سروری در صفحهٔ سرورها رندر نشد');
-  else if (/group section: yes/.test(out) && /group name shown: yes/.test(out)) ok('راه‌اندازی، رندر سرورها و گروه‌ها');
+  else if (!/dns categories: yes/.test(out)) bad('صفحهٔ DNS', 'چیپ دسته‌ها رندر نشد');
+  else if (/group section: yes/.test(out) && /group name shown: yes/.test(out)) ok('راه‌اندازی، رندر سرورها، گروه‌ها و DNS');
   else bad('گروه‌های سرور', 'بخش گروه در لیست ساخته نشد');
 } catch (e) {
   bad('راه‌اندازی رابط', String(e.stdout || e.message).split('\n').slice(-4).join(' | '));

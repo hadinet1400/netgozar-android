@@ -261,6 +261,8 @@ function run() {
       out.push('servers rendered: ' + (srv && srv.innerHTML ? (srv.innerHTML.match(/srv/g) || []).length : 0));
       const dns = doc.getElementById('dnsGroups');
       out.push('dns rendered: ' + (dns && dns.innerHTML ? dns.innerHTML.length : 0));
+      const dc = doc.getElementById('dnsCats');
+      out.push('dns categories: ' + (dc && /dchip/.test(String(dc.innerHTML)) ? 'yes' : 'no'));
       const nc = doc.getElementById('ngNcList');
       out.push('notice list html: ' + (nc ? (String(nc.innerHTML).indexOf('اعلان آزمایشی') >= 0 ? 'has-item' : (String(nc.innerHTML).slice(0, 40) || 'empty')) : 'missing'));
       out.push('about update card: ' + (doc.getElementById('abUpdTag') ? (doc.getElementById('abUpdText') ? 'wired' : 'partial') : 'missing'));

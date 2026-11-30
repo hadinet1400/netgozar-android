@@ -913,5 +913,22 @@
  "ساخت و انتقال": "Create & move",
  "گروه ساخته شد": "Group created",
  "گروه ساخته شد و سرورها منتقل شدند": "Group created and servers moved",
- "این گروه خالی است — با دکمهٔ پوشه روی هر سرور، آن را به این گروه منتقل کن.": "This group is empty — use the folder button on a server to move it here."
+ "این گروه خالی است — با دکمهٔ پوشه روی هر سرور، آن را به این گروه منتقل کن.": "This group is empty — use the folder button on a server to move it here.",
+ "DNS فعلی سیستم": "Current system DNS",
+ "انتخاب خودکار بهترین": "Pick the best automatically",
+ "تنظیم دستی": "Manual setup",
+ "نمایش": "Show",
+ "ارائه‌دهنده‌ها": "Providers",
+ "تست همه": "Test all",
+ "افزودن DNS اختصاصی": "Add a custom DNS",
+ "جستجوی نام یا DNS…": "Search name or DNS…",
+ "خودکار (شبکه)": "Automatic (network)",
+ "از سرور اینترنت دریافت می‌شود": "Provided by your network",
+ "تنظیم‌شده": "Configured",
+ "خودکار": "Automatic",
+ "آدرس‌ها چسبانده شد": "Addresses pasted",
+ "آدرس DNS در متن نبود": "No DNS address found in the text",
+ "امتیاز ": "Score ",
+ "موردی با این فیلتر پیدا نشد.": "Nothing matches this filter.",
+ "نشان‌دار": "Pin"
 }

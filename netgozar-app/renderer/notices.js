@@ -132,7 +132,7 @@
       Promise.resolve(NG.noticesRefresh()).then(function (r) {
         if (b) b.disabled = false;
         paint(r);
-        if (r && r.error) toast((lang() === 'en' ? 'Could not refresh: ' : 'بروزرسانی ناموفق: ') + r.error, 'error');
+        if (!r || r.error) toast(lang() === 'en' ? 'No new notices.' : 'اعلان تازه‌ای نیست.', 'info');
       }).catch(function (e) {
         if (b) b.disabled = false;
         status((lang() === 'en' ? 'Refresh failed: ' : 'بروزرسانی ناموفق: ') + (e && e.message || ''), 'bad');
@@ -160,9 +160,10 @@
       S.items = st.items || []; S.read = st.read || []; S.unread = st.unread || 0;
       S.at = st.at || 0; S.error = st.error || ''; S.source = st.source || ''; S.url = st.url || '';
       if (S.error) {
-        var host = '';
-        try { host = S.url ? new URL(S.url).host : ''; } catch (e) { host = ''; }
-        status((lang() === 'en' ? 'Could not fetch notices: ' : 'دریافت اعلان‌ها ناموفق بود: ') + S.error + (host ? ' (' + host + ')' : ''), 'bad');
+        // هیچ جزئیات فنی/نام فایل به کاربر نشان داده نمی‌شود
+        status(S.items.length
+          ? (lang() === 'en' ? 'Showing the latest saved notices.' : 'آخرین اعلان‌های ذخیره‌شده نمایش داده می‌شود.')
+          : (lang() === 'en' ? 'No notices right now.' : 'در حال حاضر اعلانی نیست.'), '');
       }
       else if (S.at) status((lang() === 'en' ? 'Last update: ' : 'آخرین بروزرسانی: ') + stamp(S.at) +
         (S.items.length ? (lang() === 'en' ? ' · ' + S.items.length + ' notice(s)' : ' · ' + S.items.length + ' اعلان') : ''), '');
@@ -178,9 +179,7 @@
     var box = el('ngNcList'); if (!box) return;
     var cnt = el('ngNcCount'); if (cnt) cnt.textContent = String(S.items.length);
     if (!S.items.length) {
-      var msg = S.error
-        ? (lang() === 'en' ? 'Notices could not be loaded. Check your connection and press Refresh.' : 'اعلان‌ها دریافت نشد. اتصال اینترنت را بررسی کنید و «بروزرسانی» را بزنید.')
-        : (lang() === 'en' ? 'No notices yet.' : 'هنوز اعلانی منتشر نشده است.');
+      var msg = lang() === 'en' ? 'No notices right now.' : 'در حال حاضر اعلانی منتشر نشده است.';
       box.innerHTML = '<div class="empty-mini">' + msg + '</div>';
       return;
     }

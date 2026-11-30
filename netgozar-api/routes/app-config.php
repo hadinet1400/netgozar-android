@@ -202,12 +202,18 @@ function acConfig(){
     $landing=acJson('app_landing',array());
     $sup=acSupportCanon($landing);
     if(is_array($landing)){ $landing['support']=array('sub'=>$sup['sub'],'items'=>$sup['items']); }
+    // اعلان‌ها همیشه در سه جا برگردانده می‌شوند تا هیچ نسخه‌ای بی‌اعلان نماند
+    $__notices=acNotices();
+    if(is_array($landing)){ $landing['notices']=$__notices; }
+    $__about=acJson('app_about',array());
+    if(!is_array($__about))$__about=array();
+    $__about['notices']=$__notices;
     return array(
         'supportChat'=>$sup['chat'],
         'supportChatLink'=>$sup['chatLink'],
         'brand'=>array('name'=>(string)(isset($brand['name'])?$brand['name']:'NetGozar'),'tagline'=>(string)(isset($brand['tagline'])?$brand['tagline']:'تحریم‌شکن امن و بهینه‌ساز بازی'),'website'=>$site,'bot'=>$bot,'botLink'=>(string)(isset($brand['botLink'])?$brand['botLink']:('https://ble.ir/'.ltrim($bot,'@'))),'telegram'=>(string)(isset($brand['telegram'])?$brand['telegram']:acGet('support_telegram','')),'email'=>(string)(isset($brand['email'])?$brand['email']:acGet('support_email','')),'cloudId'=>(string)(isset($brand['cloudId'])?$brand['cloudId']:'cloud-netgozar')),
         'support'=>array('sub'=>$sup['sub'],'items'=>$sup['items']),
-        'about'=>acJson('app_about',array()),
+        'about'=>$__about,
         'plans'=>$plans,
         'payment'=>array('card'=>acGet('card_number',''),'holder'=>acGet('card_holder',''),'note'=>(string)(acJson('app_payment',array())['note'] ?? 'پس از کارت‌به‌کارت، رسید را در ربات بفرستید.'),'pricePerGb'=>(int)acGet('price_per_gb','0'),'minCustomGb'=>(float)acGet('min_custom_gb','1')),
         'buySteps'=>$steps,
@@ -215,7 +221,7 @@ function acConfig(){
         'landing'=>$landing,
         'core'=>$coreBlock,
         'latest'=>array('version'=>acGet('app_version','1.4.0'),'url'=>acGet('app_download_url',''),'sha256'=>strtolower(acGet('app_download_sha256','')),'notes'=>acGet('app_release_notes','')),
-        'notices'=>acNotices(),
+        'notices'=>$__notices,
         'serverTime'=>time()
     );
 }
