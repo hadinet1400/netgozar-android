@@ -221,6 +221,15 @@ function acConfig(){
         'landing'=>$landing,
         'core'=>$coreBlock,
         'latest'=>array('version'=>acGet('app_version','1.4.0'),'url'=>acGet('app_download_url',''),'sha256'=>strtolower(acGet('app_download_sha256','')),'notes'=>acGet('app_release_notes','')),
+        // ---- نسخهٔ اندروید (از تنظیمات پنل؛ خالی یعنی همان نسخهٔ عمومی بالا) ----
+        'android'=>array(
+            'version'=>acGet('android_version', acGet('app_version','1.4.0')),
+            'url'=>acGet('android_url', acGet('app_download_url','')),
+            'arm64'=>acGet('android_url_arm64', ''),
+            'arm32'=>acGet('android_url_arm32', ''),
+            'notes'=>acGet('android_notes', acGet('app_release_notes','')),
+            'minSdk'=>(int)acGet('android_min_sdk','24')
+        ),
         'notices'=>$__notices,
         'serverTime'=>time()
     );

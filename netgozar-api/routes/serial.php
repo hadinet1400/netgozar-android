@@ -29,7 +29,8 @@ function handleActivate(): never {
         $why = (string)($result['error'] ?? '');
         $safe = 'فعال‌سازی ناموفق بود.';
         $code = 'ACTIVATE_FAILED';
-        if (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال شده است. برای انتقال، از ربات بله «ریست دستگاه» بگیرید.'; $code = 'DEVICE_MISMATCH'; }
+        elseif (stripos($why, 'ظرفیت') !== false) { $safe = $why; $code = 'DEVICE_LIMIT'; }
+        elseif (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال شده است. برای انتقال، از ربات بله «ریست دستگاه» بگیرید.'; $code = 'DEVICE_MISMATCH'; }
         elseif (stripos($why, 'منقضی') !== false) { $safe = 'این سریال منقضی شده است. از فروشگاه تمدید کنید.'; $code = 'EXPIRED'; }
         elseif (stripos($why, 'ترافیک') !== false || stripos($why, 'حجم') !== false) { $safe = 'حجم این سریال تمام شده است. از فروشگاه حجم اضافه کنید.'; $code = 'EXHAUSTED'; }
         elseif (stripos($why, 'غیرفعال') !== false) { $safe = 'این سریال غیرفعال است. با پشتیبانی تماس بگیرید.'; $code = 'DISABLED'; }
@@ -37,7 +38,13 @@ function handleActivate(): never {
         jsonResponse(['error' => $safe, 'code' => $code], 403);
     }
     logAction(null, 'serial_activated', 'key=' . substr($serial, 0, 7) . '…');     // سریال کامل در لاگ نریزید
-    jsonResponse(['success' => true, 'type' => $result['type'], 'expires_at' => $result['expires_at']]);
+    jsonResponse([
+        'success' => true,
+        'type' => $result['type'],
+        'expires_at' => $result['expires_at'],
+        'devices' => $result['devices'] ?? 1,
+        'max_devices' => $result['max_devices'] ?? NG_DEFAULT_MAX_DEVICES,
+    ]);
 }
 
 function handleStatus(): never {
@@ -51,7 +58,8 @@ function handleStatus(): never {
         $why = (string)($result['error'] ?? '');
         $safe = 'سریال نامعتبر است';
         $code = 'INVALID';
-        if (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال است.'; $code = 'DEVICE_MISMATCH'; }
+        if (stripos($why, 'ظرفیت') !== false) { $safe = $why; $code = 'DEVICE_LIMIT'; }
+        elseif (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال است.'; $code = 'DEVICE_MISMATCH'; }
         elseif (stripos($why, 'منقضی') !== false) { $safe = 'سریال منقضی شده است.'; $code = 'EXPIRED'; }
         elseif (stripos($why, 'ترافیک') !== false) { $safe = 'حجم سریال تمام شده است.'; $code = 'EXHAUSTED'; }
         elseif (stripos($why, 'غیرفعال') !== false) { $safe = 'سریال غیرفعال است.'; $code = 'DISABLED'; }

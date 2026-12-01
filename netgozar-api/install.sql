@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   `total_traffic` BIGINT       NOT NULL DEFAULT 0,
   `balance_bytes` BIGINT       NOT NULL DEFAULT 0,
   `machine_id`    VARCHAR(64)  NULL,
+  `max_devices`   INT          NOT NULL DEFAULT 0,
+  `devices`       TEXT         NULL,
   `phone`         VARCHAR(20)  NULL,
   `expire_at`     DATETIME     NULL,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -403,6 +405,22 @@ SET @sql := IF(
   EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_users' AND column_name='balance_bytes'),
   'DO 0',
   'ALTER TABLE `ng_users` ADD COLUMN `balance_bytes` BIGINT NOT NULL DEFAULT 0'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_users.max_devices (چند دستگاه روی یک سریال)
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_users' AND column_name='max_devices'),
+  'DO 0',
+  'ALTER TABLE `ng_users` ADD COLUMN `max_devices` INT NOT NULL DEFAULT 0'
+);
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ng_users.devices (فهرست JSON دستگاه‌های ثبت‌شده)
+SET @sql := IF(
+  EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=@db AND table_name='ng_users' AND column_name='devices'),
+  'DO 0',
+  'ALTER TABLE `ng_users` ADD COLUMN `devices` TEXT NULL'
 );
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 
