@@ -59,6 +59,10 @@ object Api {
                 "$raw. Open the Bale bot and send /reset to free a slot, or use the same serial on this device only."
             else
                 "$raw. در ربات بله /reset بزن تا یک جایگاه آزاد شود، یا این سریال را فقط روی همین دستگاه نگه دار."
+            "SERVER_ERROR", "CONFIG_ERROR" -> {
+                val d = obj.optString("detail", "")
+                if (d.isBlank()) raw else "$raw ($d)"
+            }
             "DEVICE_MISMATCH" -> if (en)
                 "This serial is bound to another device. Open the Bale bot and send /reset to move it here."
             else

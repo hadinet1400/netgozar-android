@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +54,9 @@ fun DnsScreen(ui: AppState.Ui) {
     var blockQuic by remember { mutableStateOf(Prefs.blockQuic) }
     var customP by remember { mutableStateOf(Prefs.dnsPrimary) }
     var customS by remember { mutableStateOf(Prefs.dnsSecondary) }
+    // پینگ هر DNS جلوی خودش
+    var pings by remember { mutableStateOf(mapOf<String, Long>()) }
+    val pingScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val list = DnsCatalog.all.filter { p ->
         (cat.isBlank() || p.category == cat) &&
@@ -235,6 +240,15 @@ fun DnsScreen(ui: AppState.Ui) {
                         secondary = p.secondary,
                         tag = p.tag,
                         selected = providerId == p.id,
+                        ping = pings[p.id],
+                        onPing = {
+                            pingScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                val r = top.netgozar.app.core.DnsPing.ping(p.primary, 2500)
+                                withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                    pings = pings + (p.id to (if (r.ok) r.ms else -1L))
+                                }
+                            }
+                        },
                         onSelect = {
                             providerId = p.id
                             Prefs.dnsProviderId = p.id
@@ -306,6 +320,8 @@ private fun DnsRow(
     secondary: String,
     tag: String,
     selected: Boolean,
+    ping: Long?,
+    onPing: () -> Unit,
     onSelect: () -> Unit
 ) {
     val shape = RoundedCornerShape(13.dp)
@@ -336,7 +352,40 @@ private fun DnsRow(
                 color = NG.Muted, maxLines = 1
             )
         }
+        // پینگ همین DNS: بزن تا اندازه‌گیری شود، نتیجه همان‌جا می‌ماند
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .background(
+                    when {
+                        ping == null -> NG.Surface3
+                        ping < 0 -> NG.Danger.copy(alpha = 0.16f)
+                        ping < 80 -> NG.Ok.copy(alpha = 0.16f)
+                        ping < 180 -> NG.Amber.copy(alpha = 0.16f)
+                        else -> NG.Surface3
+                    }
+                )
+                .clickable { onPing() }
+                .padding(horizontal = 9.dp, vertical = 5.dp)
+        ) {
+            Text(
+                when {
+                    ping == null -> tr("پینگ", "ping")
+                    ping < 0 -> tr("بی‌پاسخ", "no reply")
+                    else -> "$ping ms"
+                },
+                fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                color = when {
+                    ping == null -> NG.Muted
+                    ping < 0 -> NG.Danger
+                    ping < 80 -> NG.Ok
+                    ping < 180 -> NG.Amber
+                    else -> NG.Muted
+                }
+            )
+        }
         if (selected) {
+            Spacer(Modifier.width(6.dp))
             Icon(Icons.Filled.Check, contentDescription = null, tint = NG.Ok, modifier = Modifier.size(18.dp))
         }
     }

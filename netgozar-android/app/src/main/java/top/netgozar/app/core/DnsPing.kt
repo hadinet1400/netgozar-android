@@ -88,6 +88,24 @@ object DnsPing {
         return out.toByteArray()
     }
 
+    /**
+     * زمان پیدا کردن آدرس یک دامنه (مثلاً سرور بازی) با DNS فعلی دستگاه.
+     * true یعنی دامنه جواب داد.
+     */
+    fun pingHost(host: String, timeoutMs: Int = 2500): Boolean {
+        val h = host.trim().removePrefix("domain:").substringBefore('/')
+        if (h.isEmpty()) return false
+        return try {
+            val job = java.util.concurrent.FutureTask { InetAddress.getByName(h) != null }
+            val t = Thread(job).apply { isDaemon = true; start() }
+            t.join(timeoutMs.toLong())
+            if (t.isAlive) return false
+            job.get()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** پینگ چند سرور به‌صورت هم‌زمان؛ سریع‌ترین اول برمی‌گردد */
     fun pingAll(servers: List<String>, timeoutMs: Int = 2500): List<Result> {
         val list = servers.filter { it.isNotBlank() }.distinct().take(12)

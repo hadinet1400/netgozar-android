@@ -83,18 +83,71 @@ object RoutingPresets {
 
 /** بازی‌های آماده برای حالت بازی */
 object GameCatalog {
-    data class Game(val id: String, val fa: String, val en: String, val emoji: String, val domains: List<String>)
+    data class Game(
+        val id: String,
+        val fa: String,
+        val en: String,
+        val emoji: String,
+        val domains: List<String>,
+        val packages: List<String> = emptyList()
+    )
 
     val all: List<Game> = listOf(
-        Game("pubg", "پابجی موبایل", "PUBG Mobile", "🎯", listOf("domain:pubg.com", "domain:pubgmobile.com", "domain:krafton.com")),
-        Game("cod", "کال آو دیوتی", "Call of Duty", "🔫", listOf("domain:callofduty.com", "domain:activision.com", "domain:demonware.net")),
-        Game("valorant", "والورانت", "Valorant", "🎮", listOf("domain:playvalorant.com", "domain:riotgames.com", "domain:rgl.gg")),
-        Game("cs2", "کانتر استرایک ۲", "CS2", "💣", listOf("domain:counter-strike.net", "domain:valvesoftware.com", "domain:steamcommunity.com")),
-        Game("fortnite", "فورتنایت", "Fortnite", "🏗", listOf("domain:fortnite.com", "domain:epicgames.com", "domain:unrealengine.com")),
-        Game("dota2", "دوتا ۲", "Dota 2", "⚔", listOf("domain:dota2.com", "domain:valvesoftware.com", "domain:steamcommunity.com")),
-        Game("lol", "لیگ آو لجندز", "League of Legends", "🛡", listOf("domain:leagueoflegends.com", "domain:riotgames.com", "domain:rgl.gg")),
-        Game("apex", "اپکس لجندز", "Apex Legends", "🚀", listOf("domain:ea.com", "domain:origin.com", "domain:easports.com"))
+        Game("pubg", "پابجی موبایل", "PUBG Mobile", "🎯",
+            listOf("domain:pubg.com", "domain:pubgmobile.com", "domain:krafton.com"),
+            listOf("com.tencent.ig", "com.pubg.krmobile", "com.rekoo.pubgm", "com.vng.pubgmobile")),
+        Game("cod", "کال آو دیوتی", "Call of Duty", "🔫",
+            listOf("domain:callofduty.com", "domain:activision.com", "domain:demonware.net"),
+            listOf("com.activision.callofduty.shooter", "com.activision.callofduty.warzone",
+                "com.garena.game.codm", "com.tencent.tmgp.cod")),
+        Game("valorant", "والورانت", "Valorant", "🎮",
+            listOf("domain:playvalorant.com", "domain:riotgames.com", "domain:rgl.gg"),
+            listOf("com.riotgames.league.valorant", "com.riotgames.league.valorantcw")),
+        Game("cs2", "کانتر استرایک ۲", "CS2", "💣",
+            listOf("domain:counter-strike.net", "domain:valvesoftware.com", "domain:steamcommunity.com"),
+            listOf("com.valvesoftware.android.steam.community")),
+        Game("fortnite", "فورتنایت", "Fortnite", "🏗",
+            listOf("domain:fortnite.com", "domain:epicgames.com", "domain:unrealengine.com"),
+            listOf("com.epicgames.fortnite", "com.epicgames.portal")),
+        Game("dota2", "دوتا ۲", "Dota 2", "⚔",
+            listOf("domain:dota2.com", "domain:valvesoftware.com", "domain:steamcommunity.com"),
+            emptyList()),
+        Game("lol", "لیگ آو لجندز", "League of Legends", "🛡",
+            listOf("domain:leagueoflegends.com", "domain:riotgames.com", "domain:rgl.gg"),
+            listOf("com.riotgames.league.wildrift", "com.riotgames.league.teamfighttactics")),
+        Game("apex", "اپکس لجندز", "Apex Legends", "🚀",
+            listOf("domain:ea.com", "domain:origin.com", "domain:easports.com"),
+            listOf("com.ea.gp.apexlegendsmobilefps")),
+        Game("minecraft", "ماینکرفت", "Minecraft", "🟩",
+            listOf("domain:minecraft.net", "domain:mojang.com"),
+            listOf("com.mojang.minecraftpe")),
+        Game("freefire", "فری فایر", "Free Fire", "🔥",
+            listOf("domain:garena.com", "domain:freefiremobile.com", "domain:ff.garena.com"),
+            listOf("com.dts.freefireth", "com.dts.freefiremax")),
+        Game("clash", "کلش آو کلنز", "Clash of Clans", "🏰",
+            listOf("domain:supercell.com", "domain:clashofclans.com"),
+            listOf("com.supercell.clashofclans")),
+        Game("brawl", "براول استارز", "Brawl Stars", "⭐",
+            listOf("domain:supercell.com", "domain:brawlstars.com"),
+            listOf("com.supercell.brawlstars")),
+        Game("roblox", "رابلاکس", "Roblox", "🧱",
+            listOf("domain:roblox.com", "domain:rbxcdn.com"),
+            listOf("com.roblox.client")),
+        Game("amongus", "اونگ آس", "Among Us", "👽",
+            listOf("domain:innersloth.com", "domain:amongus.com"),
+            listOf("com.innersloth.spacemafia"))
     )
+
+    /** بازی‌هایی که روی همین گوشی نصب هستند (بر اساس نام بسته) */
+    fun installed(): List<Game> {
+        val ctx = top.netgozar.app.core.AppState.context() ?: return emptyList()
+        val pm = ctx.packageManager
+        return all.filter { g ->
+            g.packages.any { pkg ->
+                try { pm.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
+            }
+        }
+    }
 
     fun byId(id: String): Game? = all.firstOrNull { it.id == id }
 

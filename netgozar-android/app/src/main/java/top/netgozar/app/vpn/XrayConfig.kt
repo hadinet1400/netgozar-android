@@ -44,6 +44,16 @@ object XrayConfig {
         // ---- DNS داخلی ----
         val dns = JSONObject()
         val servers = JSONArray()
+        // اگر برای بازی‌ها DNS جدا انتخاب شده، پرس‌وجوی دامنه‌های بازی از آن برود
+        if (Prefs.gameMode && Prefs.gameDnsId.isNotBlank()) {
+            val gp = DnsCatalog.byId(Prefs.gameDnsId)
+            val gDomains = GameCatalog.directDomains().map { it.removePrefix("domain:") }
+            if (gp != null && gDomains.isNotEmpty()) {
+                servers.put(JSONObject()
+                    .put("address", gp.primary)
+                    .put("domains", JSONArray(gDomains)))
+            }
+        }
         dnsServers.forEach { servers.put(it) }
         dns.put("servers", servers)
         dns.put("queryStrategy", "UseIPv4")
@@ -167,7 +177,8 @@ object XrayConfig {
 
         // ---- سایت‌های تحریمی: همیشه از تونل ----
         if (Prefs.sanctionMode) {
-            val sanction = SanctionSites.domains(Prefs.sanctionCustomList())
+            val extra = Prefs.sanctionSiteDomainList().map { "domain:$it" }
+            val sanction = (SanctionSites.domains(Prefs.sanctionCustomList()) + extra).distinct()
             if (sanction.isNotEmpty()) {
                 rules.put(JSONObject().put("type", "field")
                     .put("domain", JSONArray(sanction))

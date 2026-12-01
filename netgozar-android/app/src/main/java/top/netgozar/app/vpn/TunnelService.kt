@@ -281,25 +281,58 @@ class TunnelService : VpnService() {
         }
     }
 
+    private var zeroTicks = 0
+
     private fun traffic(): Pair<Long, Long> {
-        val name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return 0L to 0L
-        val rx = readStat(name, "rx_bytes")
-        val tx = readStat(name, "tx_bytes")
+        var name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return 0L to 0L
+        var rx = readStat(name, "rx_bytes")
+        var tx = readStat(name, "tx_bytes")
+        // اگر چند بار صفر ماند یعنی رابط اشتباه است؛ دوباره شناسایی می‌شود
+        if (rx == 0L && tx == 0L) {
+            if (++zeroTicks >= 4) {
+                zeroTicks = 0
+                ifaceName = null
+                name = detectIface() ?: return 0L to 0L
+                ifaceName = name
+                rx = readStat(name, "rx_bytes")
+                tx = readStat(name, "tx_bytes")
+            }
+        } else {
+            zeroTicks = 0
+        }
         return tx to rx
     }
 
+    /**
+     * نام رابط تونل. اول با آدرس، بعد با نام tun* در /sys/class/net،
+     * و در آخر tun0. بعضی گوشی‌ها نام دیگری می‌گذارند و آمار همیشه صفر می‌ماند.
+     */
     private fun detectIface(): String? {
-        return try {
-            val list = NetworkInterface.getNetworkInterfaces() ?: return null
-            for (n in list) {
-                if (!n.isUp) continue
-                val has = n.interfaceAddresses.any { it.address?.hostAddress?.contains("10.10.0.2") == true }
-                if (has) return n.name
+        // ۱) رابطی که آدرس تونل را دارد
+        try {
+            val list = NetworkInterface.getNetworkInterfaces()
+            if (list != null) {
+                for (n in list) {
+                    if (!n.isUp) continue
+                    val has = n.interfaceAddresses.any {
+                        it.address?.hostAddress?.contains("10.10.0.2") == true
+                    }
+                    if (has) return n.name
+                }
             }
-            "tun0"
-        } catch (_: Exception) {
-            "tun0"
-        }
+        } catch (_: Exception) { }
+
+        // ۲) هر رابطی که نامش با tun شروع شود و آماری داشته باشد
+        try {
+            val dir = File("/sys/class/net")
+            val names = dir.list()?.filter { it.startsWith("tun") || it.startsWith("ppp") } ?: emptyList()
+            for (name in names) {
+                if (readStat(name, "rx_bytes") > 0 || readStat(name, "tx_bytes") > 0) return name
+            }
+            names.firstOrNull()?.let { return it }
+        } catch (_: Exception) { }
+
+        return "tun0"
     }
 
     private fun readStat(name: String, file: String): Long = try {

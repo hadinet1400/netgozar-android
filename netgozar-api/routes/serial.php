@@ -1,70 +1,150 @@
 <?php
 // POST /routes/serial.php?action=activate  {serial, machine_id}
 // GET|POST /routes/serial.php?action=status  (key|serial, machine_id)
-require_once __DIR__ . '/../config.php';
-require_once __DIR__ . '/../services/SerialService.php';
-require_once __DIR__ . '/../middleware/serial-check.php';
-require_once __DIR__ . '/ratelimit.php';
+// GET /routes/serial.php?action=ping  → سلامت سرویس
+//
+// این فایل عمداً مقاوم نوشته شده است: هر خطای غیرمنتظره به‌جای صفحهٔ سفید 500،
+// یک پاسخ JSON با پیام روشن برمی‌گرداند تا برنامه بتواند دلیل را نشان دهد.
 
-$action = $_GET['action'] ?? $_POST['action'] ?? '';
-const SERIAL_RE = '/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/';
-const MID_RE = '/^[a-f0-9]{16,64}$/i';
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ob_start();
 
-match($action) {
-    'activate' => handleActivate(),
-    'status' => handleStatus(),
-    default => jsonResponse(['error' => 'اکشن نامعتبر'], 400)
-};
-
-function handleActivate(): never {
-    ngRateLimit('act:' . ngClientIp(), 10, 60);
-    $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $serial = strtoupper(trim($input['serial'] ?? ''));
-    $machineId = trim($input['machine_id'] ?? '');
-    if (!preg_match(SERIAL_RE, $serial) || !preg_match(MID_RE, $machineId)) jsonResponse(['error' => 'سریال یا شناسه دستگاه نامعتبر است'], 400);
-    ngRateLimit('act-s:' . $serial, 10, 600);
-    $result = SerialService::activate($serial, $machineId);
-    if (!$result['valid']) {
-        // پیام‌های امن و قابل‌فهم (بدون افشای اطلاعات حساب)
-        $why = (string)($result['error'] ?? '');
-        $safe = 'فعال‌سازی ناموفق بود.';
-        $code = 'ACTIVATE_FAILED';
-        elseif (stripos($why, 'ظرفیت') !== false) { $safe = $why; $code = 'DEVICE_LIMIT'; }
-        elseif (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال شده است. برای انتقال، از ربات بله «ریست دستگاه» بگیرید.'; $code = 'DEVICE_MISMATCH'; }
-        elseif (stripos($why, 'منقضی') !== false) { $safe = 'این سریال منقضی شده است. از فروشگاه تمدید کنید.'; $code = 'EXPIRED'; }
-        elseif (stripos($why, 'ترافیک') !== false || stripos($why, 'حجم') !== false) { $safe = 'حجم این سریال تمام شده است. از فروشگاه حجم اضافه کنید.'; $code = 'EXHAUSTED'; }
-        elseif (stripos($why, 'غیرفعال') !== false) { $safe = 'این سریال غیرفعال است. با پشتیبانی تماس بگیرید.'; $code = 'DISABLED'; }
-        elseif (stripos($why, 'یافت نشد') !== false) { $safe = 'این سریال پیدا نشد. سریال را با دقت دوباره وارد کنید.'; $code = 'NOT_FOUND'; }
-        jsonResponse(['error' => $safe, 'code' => $code], 403);
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR), true)) {
+        while (ob_get_level() > 0) ob_end_clean();
+        if (!headers_sent()) {
+            http_response_code(200);
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        echo json_encode(array(
+            'ok' => false,
+            'error' => 'خطای داخلی سرویس سریال',
+            'code' => 'SERVER_ERROR',
+            'detail' => substr((string)$e['message'], 0, 160)
+        ), JSON_UNESCAPED_UNICODE);
     }
-    logAction(null, 'serial_activated', 'key=' . substr($serial, 0, 7) . '…');     // سریال کامل در لاگ نریزید
-    jsonResponse([
-        'success' => true,
-        'type' => $result['type'],
-        'expires_at' => $result['expires_at'],
-        'devices' => $result['devices'] ?? 1,
-        'max_devices' => $result['max_devices'] ?? NG_DEFAULT_MAX_DEVICES,
-    ]);
+});
+
+try {
+    require_once __DIR__ . '/../config.php';
+    require_once __DIR__ . '/../services/SerialService.php';
+    require_once __DIR__ . '/../middleware/serial-check.php';
+    require_once __DIR__ . '/ratelimit.php';
+} catch (Throwable $e) {
+    while (ob_get_level() > 0) ob_end_clean();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(array('ok' => false, 'error' => 'پیکربندی سرور کامل نیست', 'code' => 'CONFIG_ERROR'), JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
-function handleStatus(): never {
-    ngRateLimit('st:' . ngClientIp(), 30, 60);
-    $input = json_decode(file_get_contents('php://input'), true) ?: [];
-    $key = strtoupper(trim($input['serial'] ?? $_GET['key'] ?? $_GET['serial'] ?? ''));
-    $machineId = trim($input['machine_id'] ?? $_GET['machine_id'] ?? '');
-    if (!preg_match(SERIAL_RE, $key) || !preg_match(MID_RE, $machineId)) jsonResponse(['error' => 'درخواست نامعتبر'], 400);
-    $result = validateSerial($key, $machineId);
-    if (!$result['valid']) {
-        $why = (string)($result['error'] ?? '');
-        $safe = 'سریال نامعتبر است';
-        $code = 'INVALID';
-        if (stripos($why, 'ظرفیت') !== false) { $safe = $why; $code = 'DEVICE_LIMIT'; }
-        elseif (stripos($why, 'دستگاه دیگری') !== false) { $safe = 'این سریال روی دستگاه دیگری فعال است.'; $code = 'DEVICE_MISMATCH'; }
-        elseif (stripos($why, 'منقضی') !== false) { $safe = 'سریال منقضی شده است.'; $code = 'EXPIRED'; }
-        elseif (stripos($why, 'ترافیک') !== false) { $safe = 'حجم سریال تمام شده است.'; $code = 'EXHAUSTED'; }
-        elseif (stripos($why, 'غیرفعال') !== false) { $safe = 'سریال غیرفعال است.'; $code = 'DISABLED'; }
-        elseif (stripos($why, 'یافت نشد') !== false) { $safe = 'سریال پیدا نشد.'; $code = 'NOT_FOUND'; }
-        jsonResponse(['valid' => false, 'error' => $safe, 'code' => $code], 403);
+/** مقدار پیش‌فرض سقف دستگاه؛ حتی اگر فایل دیگری آن را تعریف نکرده باشد */
+if (!defined('NG_DEFAULT_MAX_DEVICES')) define('NG_DEFAULT_MAX_DEVICES', 3);
+
+if (!defined('SERIAL_RE')) define('SERIAL_RE', '/^NG-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/');
+if (!defined('MID_RE')) define('MID_RE', '/^[a-f0-9]{16,64}$/i');
+
+$action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? $_POST['action'] : '');
+
+function srOut(array $data, $code = 200) {
+    while (ob_get_level() > 0) ob_end_clean();
+    if (!headers_sent()) {
+        http_response_code($code);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Access-Control-Allow-Origin: *');
     }
-    jsonResponse($result, 200);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+/** ورودی را از JSON یا فرم می‌خواند */
+function srInput(): array {
+    $raw = file_get_contents('php://input');
+    $json = ($raw !== '' && $raw !== false) ? json_decode($raw, true) : null;
+    return is_array($json) ? $json : (is_array($_POST) ? $_POST : array());
+}
+
+/** دلیل خطا را به پیام امن و کد قابل‌فهم تبدیل می‌کند */
+function srReason($why, $activate) {
+    $why = (string)$why;
+    if (stripos($why, 'ظرفیت') !== false) return array($why, 'DEVICE_LIMIT');
+    if (stripos($why, 'دستگاه دیگری') !== false) {
+        return array($activate
+            ? 'این سریال روی دستگاه دیگری فعال شده است. برای انتقال، در ربات بله «ریست دستگاه» بگیرید.'
+            : 'این سریال روی دستگاه دیگری فعال است.', 'DEVICE_MISMATCH');
+    }
+    if (stripos($why, 'منقضی') !== false) {
+        return array($activate ? 'این سریال منقضی شده است. از فروشگاه تمدید کنید.' : 'سریال منقضی شده است.', 'EXPIRED');
+    }
+    if (stripos($why, 'ترافیک') !== false || stripos($why, 'حجم') !== false) {
+        return array($activate ? 'حجم این سریال تمام شده است. از فروشگاه حجم اضافه کنید.' : 'حجم سریال تمام شده است.', 'EXHAUSTED');
+    }
+    if (stripos($why, 'غیرفعال') !== false) {
+        return array($activate ? 'این سریال غیرفعال است. با پشتیبانی تماس بگیرید.' : 'سریال غیرفعال است.', 'DISABLED');
+    }
+    if (stripos($why, 'یافت نشد') !== false) {
+        return array($activate ? 'این سریال پیدا نشد. سریال را با دقت دوباره وارد کنید.' : 'سریال پیدا نشد.', 'NOT_FOUND');
+    }
+    return array($activate ? 'فعال‌سازی ناموفق بود.' : 'سریال نامعتبر است', $activate ? 'ACTIVATE_FAILED' : 'INVALID');
+}
+
+try {
+    if ($action === 'ping') {
+        srOut(array('ok' => true, 'service' => 'serial', 'time' => time()));
+    }
+
+    if ($action === 'activate') {
+        ngRateLimit('act:' . ngClientIp(), 10, 60);
+        $input = srInput();
+        $serial = strtoupper(trim(isset($input['serial']) ? $input['serial'] : ''));
+        $machineId = trim(isset($input['machine_id']) ? $input['machine_id'] : '');
+        if (!preg_match(SERIAL_RE, $serial) || !preg_match(MID_RE, $machineId)) {
+            srOut(array('ok' => false, 'error' => 'سریال یا شناسه دستگاه نامعتبر است', 'code' => 'BAD_INPUT'), 400);
+        }
+        ngRateLimit('act-s:' . $serial, 10, 600);
+
+        $result = SerialService::activate($serial, $machineId);
+        if (empty($result['valid'])) {
+            list($safe, $code) = srReason(isset($result['error']) ? $result['error'] : '', true);
+            srOut(array('ok' => false, 'error' => $safe, 'code' => $code), 403);
+        }
+        if (function_exists('logAction')) {
+            logAction(null, 'serial_activated', 'key=' . substr($serial, 0, 7) . '…');
+        }
+        srOut(array(
+            'ok' => true,
+            'success' => true,
+            'type' => isset($result['type']) ? $result['type'] : 'free',
+            'expires_at' => isset($result['expires_at']) ? $result['expires_at'] : null,
+            'devices' => isset($result['devices']) ? (int)$result['devices'] : 1,
+            'max_devices' => isset($result['max_devices']) ? (int)$result['max_devices'] : NG_DEFAULT_MAX_DEVICES,
+        ));
+    }
+
+    if ($action === 'status') {
+        ngRateLimit('st:' . ngClientIp(), 30, 60);
+        $input = srInput();
+        $key = strtoupper(trim(isset($input['serial']) ? $input['serial'] : (isset($_GET['key']) ? $_GET['key'] : (isset($_GET['serial']) ? $_GET['serial'] : ''))));
+        $machineId = trim(isset($input['machine_id']) ? $input['machine_id'] : (isset($_GET['machine_id']) ? $_GET['machine_id'] : ''));
+        if (!preg_match(SERIAL_RE, $key) || !preg_match(MID_RE, $machineId)) {
+            srOut(array('ok' => false, 'valid' => false, 'error' => 'درخواست نامعتبر', 'code' => 'BAD_INPUT'), 400);
+        }
+        $result = validateSerial($key, $machineId);
+        if (empty($result['valid'])) {
+            list($safe, $code) = srReason(isset($result['error']) ? $result['error'] : '', false);
+            srOut(array('ok' => false, 'valid' => false, 'error' => $safe, 'code' => $code), 403);
+        }
+        $result['ok'] = true;
+        srOut($result);
+    }
+
+    srOut(array('ok' => false, 'error' => 'اکشن نامعتبر', 'code' => 'BAD_ACTION'), 400);
+} catch (Throwable $e) {
+    srOut(array(
+        'ok' => false,
+        'error' => 'خطای داخلی سرویس سریال',
+        'code' => 'SERVER_ERROR',
+        'detail' => substr((string)$e->getMessage(), 0, 160)
+    ), 200);
 }

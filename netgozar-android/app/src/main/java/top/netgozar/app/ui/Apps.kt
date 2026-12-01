@@ -1,6 +1,8 @@
 package top.netgozar.app.ui
 
-import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,24 +42,33 @@ import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Prefs
 
 /** یک برنامهٔ نصب‌شده برای انتخاب در حالت «فقط برنامه‌های انتخابی» */
-data class AppEntry(val pkg: String, val label: String)
+data class AppEntry(val pkg: String, val label: String, val icon: Bitmap?)
 
+/** فهرست برنامه‌های نصب‌شده همراه با آیکون خودشان */
 fun installedApps(): List<AppEntry> {
     val ctx = AppState.context() ?: return emptyList()
     val pm = ctx.packageManager
     val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
         .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
-    val list = try {
-        pm.queryIntentActivities(intent, 0)
-    } catch (_: Exception) {
-        emptyList()
-    }
-    return list.mapNotNull { ri ->
-        val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
-        if (pkg == ctx.packageName) return@mapNotNull null
+    val list = try { pm.queryIntentActivities(intent, 0) } catch (_: Exception) { emptyList() }
+    val out = ArrayList<AppEntry>(list.size)
+    for (ri in list) {
+        val pkg = ri.activityInfo?.packageName ?: continue
+        if (pkg == ctx.packageName) continue
         val label = try { ri.loadLabel(pm).toString() } catch (_: Exception) { pkg }
-        AppEntry(pkg, label)
-    }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+        val bmp = try {
+            val d = ri.loadIcon(pm)
+            val w = if (d.intrinsicWidth > 0) d.intrinsicWidth else 96
+            val h = if (d.intrinsicHeight > 0) d.intrinsicHeight else 96
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            d.setBounds(0, 0, w, h)
+            d.draw(c)
+            b
+        } catch (_: Throwable) { null }
+        out.add(AppEntry(pkg, label, bmp))
+    }
+    return out.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
 }
 
 /**
@@ -89,7 +100,7 @@ fun AppsScreen() {
                         "Only the ${selected.size} ticked apps go through the tunnel."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(tr("ذخیره و اتصال", "Save & connect"), modifier = Modifier.weight(1f)) {
                     Prefs.allowedApps = selected
@@ -99,6 +110,20 @@ fun AppsScreen() {
                     selected = emptySet()
                     Prefs.allowedApps = emptySet()
                     AppState.toast(tr("همهٔ برنامه‌ها انتخاب شدند", "All apps selected"))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniButton(tr("انتخاب همه", "Select all"), null, NG.Teal) {
+                    selected = shown.map { it.pkg }.toSet()
+                }
+                MiniButton(tr("هیچ‌کدام", "Select none"), null, NG.Muted) {
+                    selected = emptySet()
+                }
+                MiniButton(tr("معکوس", "Invert"), null, NG.Muted) {
+                    val set = selected.toMutableSet()
+                    shown.forEach { if (!set.add(it.pkg)) set.remove(it.pkg) }
+                    selected = set
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -112,10 +137,7 @@ fun AppsScreen() {
         Spacer(Modifier.height(8.dp))
 
         if (apps.isEmpty()) {
-            EmptyBox(
-                if (en) "No installed apps were found."
-                else "برنامه‌ای پیدا نشد."
-            )
+            EmptyBox(if (en) "No installed apps were found." else "برنامه‌ای پیدا نشد.")
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -143,10 +165,24 @@ fun AppsScreen() {
                             },
                             colors = CheckboxDefaults.colors(checkedColor = NG.Teal, uncheckedColor = NG.Muted)
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(2.dp))
+                        val icon = app.icon
+                        if (icon != null) {
+                            Image(
+                                bitmap = icon.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(NG.Surface3)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontSize = 12.5.sp, color = NG.Text, fontWeight = FontWeight.Medium)
-                            Text(app.pkg, fontSize = 10.sp, color = NG.Faint)
+                            Text(app.pkg, fontSize = 10.sp, color = NG.Faint, maxLines = 1)
                         }
                     }
                 }

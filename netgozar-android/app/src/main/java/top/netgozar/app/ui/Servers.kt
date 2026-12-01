@@ -91,32 +91,34 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        // ---- نوار ابزار ----
+        // ---- جستجو در بالا، تمام‌عرض ----
+        Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)) {
+            NgTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = tr("جستجوی سرور…", "Search servers…"),
+                fontSize = 12.5.sp
+            )
+        }
+        // ---- دکمه‌های ابزار زیر جستجو ----
+        val scan = rememberQrScanner { text ->
+            if (text.startsWith("http://") || text.startsWith("https://")) {
+                AppState.addSubscriptionUrl(text)
+            } else {
+                AppState.addLinks(text)
+            }
+        }
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(Modifier.weight(1f)) {
-                NgTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = tr("جستجوی سرور…", "Search servers…"),
-                    fontSize = 12.5.sp
-                )
-            }
-            val scan = rememberQrScanner { text ->
-                if (text.startsWith("http://") || text.startsWith("https://")) {
-                    AppState.addSubscriptionUrl(text)
-                } else {
-                    AppState.addLinks(text)
-                }
-            }
             SquareBtn(Icons.Filled.QrCodeScanner) { scan() }
             SquareBtn(Icons.Filled.Refresh) { AppState.refreshSub() }
             SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
             SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
             SquareBtn(Icons.Filled.Folder) { groupDraft = ""; newGroup = true }
+            Spacer(Modifier.weight(1f))
             SquareBtn(Icons.Filled.Add, accent = true) { showAdd = true }
         }
 

@@ -246,6 +246,11 @@ object Prefs {
         get() = s().getString("game_id", "").orEmpty()
         set(v) { s().edit().putString("game_id", v).apply() }
 
+    /** DNS اختصاصی بازی (شناسهٔ ارائه‌دهنده در DnsCatalog) */
+    var gameDnsId: String
+        get() = s().getString("game_dns", "").orEmpty()
+        set(v) { s().edit().putString("game_dns", v).apply() }
+
     /** دامنه‌های بازی که مستقیم می‌روند، خط‌به‌خط (بازی‌های دلخواه هم اینجا می‌آیند) */
     var gameExtra: String
         get() = s().getString("game_extra", "").orEmpty()
@@ -261,6 +266,14 @@ object Prefs {
     var sanctionCustom: String
         get() = s().getString("sanction_custom", "").orEmpty()
         set(v) { s().edit().putString("sanction_custom", v).apply() }
+
+    /** دامنه‌هایی که از سایت گرفته شده‌اند (برای مسیریابی هم استفاده می‌شوند) */
+    var sanctionSiteDomains: String
+        get() = s().getString("sanction_site_domains", "").orEmpty()
+        set(v) { s().edit().putString("sanction_site_domains", v).apply() }
+
+    fun sanctionSiteDomainList(): List<String> =
+        sanctionSiteDomains.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     fun sanctionCustomList(): List<String> =
         sanctionCustom.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
