@@ -13,11 +13,16 @@ android {
         targetSdk = 34
         versionCode = 1700
         versionName = "1.7.0"
+    }
 
-        // هستهٔ Xray (libXray.aar) همراه پروژه است.
-        // گوشی‌های واقعی: arm64-v8a و armeabi-v7a. برای تست روی شبیه‌ساز x86_64 را هم اضافه کنید.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.
+    // هستهٔ Xray برای هر معماری حدود ۳۲ مگابایت است.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
         }
     }
 
@@ -26,6 +31,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // برای نسخهٔ آزمایشی با کلید debug امضا می‌شود تا بدون Play Store نصب شود
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"

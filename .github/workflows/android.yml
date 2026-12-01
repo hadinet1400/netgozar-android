@@ -22,26 +22,22 @@ jobs:
             echo "== checkout =="
             pwd
             ls -la
-            echo "runner: $RUNNER_OS"
-            echo "ANDROID_HOME=$ANDROID_HOME"
-            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
           } > ci-status.txt 2>&1
-          cat ci-status.txt
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Java report
-        if: always()
-        run: |
-          { echo; echo "== java =="; java -version 2>&1; echo "JAVA_HOME=$JAVA_HOME"; } >> ci-status.txt 2>&1
-          tail -5 ci-status.txt
+      # کلید امضا ثابت بماند تا نسخهٔ بعدی روی نسخهٔ قبلی نصب شود
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
 
       - name: Locate project
         id: find
-        if: always()
         run: |
           if [ -f netgozar-android/settings.gradle.kts ]; then
             DIR=netgozar-android
@@ -52,58 +48,51 @@ jobs:
             DIR=netgozar-android
           fi
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-          { echo; echo "== project: $DIR =="; ls -la "$DIR"; ls -lh "$DIR/app/libs" 2>&1; } >> ci-status.txt 2>&1
-          tail -5 ci-status.txt
+          echo "project: $DIR"
 
       - name: Build
-        id: build
-        if: always()
         run: |
           set -o pipefail
-          bash "${{ steps.find.outputs.dir }}/ci-build.sh" 2>&1 | tee build.log
-          echo "build_exit=$?" >> "$GITHUB_ENV"
-
-      - name: Build report
-        if: always()
-        run: |
-          { echo; echo "== build log tail =="; tail -c 120000 build.log 2>&1; } >> ci-status.txt 2>&1
-          echo "appended"
+          bash "${{ steps.find.outputs.dir }}/ci-build.sh" assembleRelease 2>&1 | tee build.log
 
       - name: Collect APK
         id: apk
-        if: success()
         run: |
-          SRC=$(ls "${{ steps.find.outputs.dir }}"/app/build/outputs/apk/debug/*.apk | head -1)
-          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' "${{ steps.find.outputs.dir }}/app/build.gradle.kts" | head -1)
+          DIR="${{ steps.find.outputs.dir }}"
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' "$DIR/app/build.gradle.kts" | head -1)
           VER=${VER:-1.7.0}
           mkdir -p apk
-          OUT="apk/NetGozar-${VER}.apk"
-          cp "$SRC" "$OUT"
-          echo "path=$OUT" >> "$GITHUB_OUTPUT"
+          rm -f apk/NetGozar-*.apk
+          for f in "$DIR"/app/build/outputs/apk/release/*.apk; do
+            case "$f" in
+              *arm64*) NAME="NetGozar-${VER}-arm64.apk" ;;
+              *armeabi*|*v7a*) NAME="NetGozar-${VER}-arm32.apk" ;;
+              *) NAME="NetGozar-${VER}-$(basename "$f")" ;;
+            esac
+            cp "$f" "apk/$NAME"
+            echo "$NAME: $(du -h "apk/$NAME" | cut -f1)"
+          done
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          ls -lh "$OUT"
+          ls -lh apk/
 
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: NetGozar-Android-APK
-          path: ${{ steps.apk.outputs.path }}
+          path: apk/NetGozar-*.apk
           if-no-files-found: error
 
-      # APK و گزارش را داخل خود مخزن می‌گذارد تا از گوشی هم قابل دانلود باشد
       - name: Publish to repository
         if: always()
         continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          mkdir -p apk
-          cp ci-status.txt apk/ci-status.txt 2>/dev/null || true
-          git add -f ci-status.txt
-          git add -f apk/ci-status.txt 2>/dev/null || true
+          tail -c 60000 build.log > apk/ci-status.txt 2>/dev/null || true
+          git add -f apk/ci-status.txt
           if [ "${{ job.status }}" = "success" ]; then
-            git add -f "${{ steps.apk.outputs.path }}"
-            MSG="Build NetGozar ${{ steps.apk.outputs.version }} APK [skip ci]"
+            git add -f apk/NetGozar-*.apk
+            git rm -q --cached apk/NetGozar-1.7.0.apk 2>/dev/null || true
+            MSG="Build NetGozar ${{ steps.apk.outputs.version }} release APKs [skip ci]"
           else
             MSG="CI report, build failed [skip ci]"
           fi
