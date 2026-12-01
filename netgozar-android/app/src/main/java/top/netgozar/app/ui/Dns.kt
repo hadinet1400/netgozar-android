@@ -206,7 +206,7 @@ fun DnsScreen(ui: AppState.Ui) {
 }
 
 @Composable
-private fun ModeRow(title: String, hint: String, selected: Boolean, onClick: () -> Unit) {
+fun ModeRow(title: String, hint: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier

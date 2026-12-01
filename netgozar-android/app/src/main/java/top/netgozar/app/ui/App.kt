@@ -226,10 +226,7 @@ private fun TopBar(
                 SquareIcon(Icons.Filled.Notifications, badge = ui.unread) { onNotices() }
                 Spacer(Modifier.width(8.dp))
             }
-            SquareIcon(null, onClick = onLanguage) {
-                Text(if (en) "EN" else "FA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted,
-                    modifier = Modifier.align(Alignment.Center))
-            }
+            SquareIcon(null, label = if (en) "EN" else "FA", onClick = onLanguage)
         }
 
         Spacer(Modifier.height(10.dp))
@@ -258,8 +255,8 @@ private fun TopBar(
 private fun SquareIcon(
     icon: ImageVector?,
     badge: Int = 0,
-    onClick: () -> Unit,
-    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}
+    label: String? = null,
+    onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(11.dp)
     Box(
@@ -272,7 +269,7 @@ private fun SquareIcon(
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = NG.Muted, modifier = Modifier.size(18.dp))
-        content()
+        if (label != null) Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
         if (badge > 0) {
             Box(
                 Modifier

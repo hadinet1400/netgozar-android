@@ -209,7 +209,7 @@ REM ---------------------------------------------------------------
 if exist "%PROJ_DIR%\settings.gradle.kts" goto :proj_done
 echo [4/5] Unpacking the NetGozar Android project...
 set "PROJ_ZIP="
-if exist "%HERE%NetGozar-Android-1.6.5.zip" set "PROJ_ZIP=%HERE%NetGozar-Android-1.6.5.zip"
+if exist "%HERE%NetGozar-Android-1.7.0.zip" set "PROJ_ZIP=%HERE%NetGozar-Android-1.7.0.zip"
 if not defined PROJ_ZIP if exist "%HERE%NetGozar-Android-source.zip" set "PROJ_ZIP=%HERE%NetGozar-Android-source.zip"
 if not defined PROJ_ZIP (
   for /f "delims=" %%Z in ('dir /b /o-n "%HERE%NetGozar-Android*.zip" 2^>nul') do (
@@ -220,11 +220,11 @@ if not defined PROJ_ZIP (
   echo       No local zip found, trying GitHub...
   powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
-    "Invoke-WebRequest -Uri 'https://github.com/hadinet1400/NetGozar/raw/main/NetGozar-Android-1.6.5.zip' -OutFile '%ROOT%\project.zip'"
+    "Invoke-WebRequest -Uri 'https://github.com/hadinet1400/NetGozar/raw/main/NetGozar-Android-1.7.0.zip' -OutFile '%ROOT%\project.zip'"
   if errorlevel 1 (
     echo.
     echo [X] Project zip not found.
-    echo     Download NetGozar-Android-1.6.5.zip from the panel file tab
+    echo     Download NetGozar-Android-1.7.0.zip from the panel file tab
     echo     and put it in the same folder as this file, then run again.
     pause & exit /b 1
   )

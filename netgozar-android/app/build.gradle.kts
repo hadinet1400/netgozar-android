@@ -11,8 +11,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1605
-        versionName = "1.6.5"
+        versionCode = 1700
+        versionName = "1.7.0"
 
         // هستهٔ Xray (libXray.aar) همراه پروژه است.
         // گوشی‌های واقعی: arm64-v8a و armeabi-v7a. برای تست روی شبیه‌ساز x86_64 را هم اضافه کنید.
