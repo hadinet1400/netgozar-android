@@ -1,0 +1,106 @@
+package top.netgozar.app.core
+
+/**
+ * پریست‌های مسیریابی — همان دامنه‌هایی که نسخهٔ ویندوز دارد.
+ * هر آیتم: (شناسه، برچسب فارسی، برچسب انگلیسی، دامنه‌ها)
+ */
+object RoutingPresets {
+
+    data class Preset(val id: String, val fa: String, val en: String, val domains: List<String>)
+
+    val traffic: List<Preset> = listOf(
+        Preset(
+            "telegram", "تلگرام", "Telegram", listOf(
+                "domain:telegram.org", "domain:t.me", "domain:telegra.ph",
+                "domain:telesco.pe", "domain:tdesktop.com"
+            )
+        ),
+        Preset(
+            "youtube", "یوتیوب", "YouTube", listOf(
+                "domain:youtube.com", "domain:youtu.be", "domain:googlevideo.com",
+                "domain:ytimg.com", "domain:youtube-nocookie.com"
+            )
+        ),
+        Preset(
+            "instagram", "اینستاگرام", "Instagram", listOf(
+                "domain:instagram.com", "domain:cdninstagram.com", "domain:facebook.com",
+                "domain:fbcdn.net", "domain:fb.com"
+            )
+        ),
+        Preset(
+            "gaming", "بازی", "Gaming", listOf(
+                "domain:steampowered.com", "domain:steamcommunity.com", "domain:steamstatic.com",
+                "domain:epicgames.com", "domain:riotgames.com", "domain:playvalorant.com",
+                "domain:ea.com", "domain:battle.net", "domain:blizzard.com",
+                "domain:playstation.net", "domain:xboxlive.com"
+            )
+        ),
+        Preset(
+            "ads", "مسدودسازی تبلیغات", "Block ads", listOf(
+                "domain:doubleclick.net", "domain:googleadservices.com",
+                "domain:googlesyndication.com", "domain:adservice.google.com",
+                "domain:taboola.com", "domain:outbrain.com", "domain:yektanet.com",
+                "domain:mediaad.org", "domain:najva.com", "domain:tavoos.net"
+            )
+        )
+    )
+
+    val telegram: List<String> get() = traffic.first { it.id == "telegram" }.domains
+    val youtube: List<String> get() = traffic.first { it.id == "youtube" }.domains
+    val instagram: List<String> get() = traffic.first { it.id == "instagram" }.domains
+    val gaming: List<String> get() = traffic.first { it.id == "gaming" }.domains
+    val ads: List<String> get() = traffic.first { it.id == "ads" }.domains
+}
+
+/** بازی‌های آماده برای حالت بازی */
+object GameCatalog {
+    data class Game(val id: String, val fa: String, val en: String, val emoji: String, val domains: List<String>)
+
+    val all: List<Game> = listOf(
+        Game("pubg", "پابجی موبایل", "PUBG Mobile", "🎯", listOf("domain:pubg.com", "domain:pubgmobile.com", "domain:krafton.com")),
+        Game("cod", "کال آو دیوتی", "Call of Duty", "🔫", listOf("domain:callofduty.com", "domain:activision.com", "domain:demonware.net")),
+        Game("valorant", "والورانت", "Valorant", "🎮", listOf("domain:playvalorant.com", "domain:riotgames.com", "domain:rgl.gg")),
+        Game("cs2", "کانتر استرایک ۲", "CS2", "💣", listOf("domain:counter-strike.net", "domain:valvesoftware.com", "domain:steamcommunity.com")),
+        Game("fortnite", "فورتنایت", "Fortnite", "🏗", listOf("domain:fortnite.com", "domain:epicgames.com", "domain:unrealengine.com")),
+        Game("dota2", "دوتا ۲", "Dota 2", "⚔", listOf("domain:dota2.com", "domain:valvesoftware.com", "domain:steamcommunity.com")),
+        Game("lol", "لیگ آو لجندز", "League of Legends", "🛡", listOf("domain:leagueoflegends.com", "domain:riotgames.com", "domain:rgl.gg")),
+        Game("apex", "اپکس لجندز", "Apex Legends", "🚀", listOf("domain:ea.com", "domain:origin.com", "domain:easports.com"))
+    )
+
+    fun byId(id: String): Game? = all.firstOrNull { it.id == id }
+
+    /** دامنه‌های بازی انتخابی + دامنه‌های دستی */
+    fun directDomains(): List<String> {
+        val out = mutableListOf<String>()
+        byId(Prefs.gameId)?.let { out.addAll(it.domains) }
+        out.addAll(Rules.split(Prefs.gameExtra).domain)
+        return out.distinct()
+    }
+}
+
+/** تجزیهٔ خطوط قوانین به دامنه و آی‌پی — همان قاعدهٔ نسخهٔ ویندوز */
+object Rules {
+    data class Split(val domain: List<String>, val ip: List<String>)
+
+    private val ipRe = Regex("^\\d{1,3}(\\.\\d{1,3}){3}(/\\d{1,2})?$")
+    private val domainRe = Regex("^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
+
+    fun split(text: String): Split {
+        val domain = mutableListOf<String>()
+        val ip = mutableListOf<String>()
+        text.split('\n', ',', ';').forEach { raw ->
+            val v = raw.trim()
+            if (v.isEmpty() || v.startsWith("#")) return@forEach
+            when {
+                ipRe.matches(v) || v.startsWith("geoip:") -> ip.add(v)
+                v.contains(":") -> domain.add(v)
+                domainRe.matches(v) -> domain.add("domain:$v")
+                else -> domain.add(v)
+            }
+        }
+        return Split(domain.distinct(), ip.distinct())
+    }
+
+    /** خطوطی که قرار است به کاربر نشان داده شود */
+    fun lines(text: String): List<String> = split(text).domain + split(text).ip
+}

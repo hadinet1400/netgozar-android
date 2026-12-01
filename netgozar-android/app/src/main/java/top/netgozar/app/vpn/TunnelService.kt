@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import top.netgozar.app.MainActivity
 import top.netgozar.app.R
 import top.netgozar.app.core.Api
+import top.netgozar.app.core.DnsCatalog
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
 import java.io.File
@@ -156,9 +157,13 @@ class TunnelService : VpnService() {
                     .addRoute("0.0.0.0", 0)
                     .addAddress("fd00::2", 128)
                     .addRoute("::", 0)
-                    .addDnsServer("1.1.1.1")
-                    .addDnsServer("8.8.8.8")
                     .setBlocking(false)
+                // DNS گوشی فقط وقتی تغییر می‌کند که کاربر نخواسته باشد «بدون تغییر» بماند
+                if (Prefs.dnsMode != "off") {
+                    DnsCatalog.tcpDns().forEach { ip ->
+                        try { builder.addDnsServer(ip) } catch (_: Exception) { }
+                    }
+                }
                 try { builder.addDisallowedApplication(packageName) } catch (_: Exception) { }
                 if (Build.VERSION.SDK_INT >= 29) {
                     try { builder.setMetered(false) } catch (_: Exception) { }
@@ -169,7 +174,8 @@ class TunnelService : VpnService() {
 
                 XrayEngine.install { fd -> protect(fd) }
                 val json = XrayConfig.build(server, p.fd)
-                val err = XrayEngine.start(json, "1.1.1.1:53")
+                val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
+                val err = XrayEngine.start(json, "$dns:53")
                 if (err != null) throw IllegalStateException(err)
 
                 VpnState.setRunning()

@@ -16,6 +16,8 @@ object AppState {
     data class Ui(
         val servers: List<Server> = emptyList(),
         val selectedId: String = "",
+        val groups: List<String> = emptyList(),
+        val collapsed: Set<String> = emptySet(),
         val plan: PlanState = PlanState(),
         val notices: List<Notice> = emptyList(),
         val unread: Int = 0,
@@ -28,13 +30,32 @@ object AppState {
         val loadingPlan: Boolean = false,
         val loadingSub: Boolean = false,
         val coreReady: Boolean = false,
-        val siteInfo: Api.SiteInfo = Api.SiteInfo()
+        val siteInfo: Api.SiteInfo = Api.SiteInfo(),
+        // ---- فروشگاه ----
+        val catalog: Catalog = Catalog(),
+        val loadingCatalog: Boolean = false,
+        val orders: List<Order> = emptyList(),
+        val loadingOrders: Boolean = false,
+        val activeOrder: Orders.Created? = null,
+        val sendingReceipt: Boolean = false,
+        // ---- عیب‌یابی / تست / لاگ ----
+        val diag: Diagnostics.Report? = null,
+        val diagnosing: Boolean = false,
+        val speed: SpeedTest.Result? = null,
+        val speedRunning: Boolean = false,
+        val speedProgress: Long = 0,
+        val logs: List<LogBook.Entry> = emptyList(),
+        // ---- بروزرسانی ----
+        val update: Updater.Info? = null,
+        val checkingUpdate: Boolean = false
     )
 
     val flow = MutableStateFlow(Ui())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var appCtx: Context? = null
     private var booted = false
+
+    fun context(): Context? = appCtx
 
     fun attach(ctx: Context) {
         if (appCtx == null) {
@@ -58,6 +79,8 @@ object AppState {
         upd {
             it.copy(
                 servers = list, selectedId = sel, lang = Prefs.language,
+                groups = Prefs.groups(), collapsed = Prefs.collapsedGroups(),
+                logs = LogBook.list(),
                 notices = visibleNotices(Prefs.noticeCache(), Prefs.hasSerial),
                 noticesAt = Prefs.notesAt,
                 coreReady = top.netgozar.app.vpn.XrayEngine.available()
@@ -191,6 +214,160 @@ object AppState {
         toast(if (Lang.isEn()) "$added server(s) added" else "$added سرور اضافه شد")
     }
 
+    /* ---------------- گروه‌ها ---------------- */
+
+    fun createGroup(name: String) {
+        Prefs.addGroup(name)
+        upd { it.copy(groups = Prefs.groups()) }
+    }
+
+    fun renameGroup(from: String, to: String) {
+        Prefs.renameGroup(from, to)
+        upd { it.copy(groups = Prefs.groups(), servers = Prefs.servers()) }
+    }
+
+    fun deleteGroup(name: String) {
+        Prefs.removeGroup(name)
+        upd { it.copy(groups = Prefs.groups(), servers = Prefs.servers()) }
+    }
+
+    fun moveToGroup(serverId: String, group: String) {
+        Prefs.moveToGroup(serverId, group)
+        upd { it.copy(groups = Prefs.groups(), servers = Prefs.servers()) }
+    }
+
+    fun toggleGroup(name: String) {
+        val nowCollapsed = !flow.value.collapsed.contains(name)
+        Prefs.setGroupCollapsed(name, nowCollapsed)
+        upd { it.copy(collapsed = Prefs.collapsedGroups()) }
+    }
+
+    /* ---------------- فروشگاه ---------------- */
+
+    fun loadCatalog(force: Boolean = false) {
+        if (flow.value.loadingCatalog) return
+        if (!force && flow.value.catalog.plans.isNotEmpty()) return
+        upd { it.copy(loadingCatalog = true) }
+        scope.launch {
+            try {
+                val c = Orders.catalog()
+                upd { it.copy(catalog = c, loadingCatalog = false) }
+            } catch (e: Exception) {
+                upd { it.copy(loadingCatalog = false) }
+                toast(e.message ?: "دریافت پلن‌ها ناموفق بود")
+            }
+        }
+    }
+
+    fun buyPlan(plan: Plan) = createOrder(plan.id, 0.0)
+
+    fun buyCustom(gb: Double) = createOrder(0, gb)
+
+    private fun createOrder(planId: Int, gb: Double) {
+        if (!Prefs.hasSerial) { toast(Lang.isEn().let { if (it) "Activate your serial first" else "اول سریال را فعال کن" }); return }
+        if (flow.value.loadingCatalog) return
+        upd { it.copy(loadingCatalog = true) }
+        scope.launch {
+            try {
+                val o = Orders.create(planId, gb)
+                upd { it.copy(loadingCatalog = false, activeOrder = o) }
+                toast(if (Lang.isEn()) "Order created — please pay" else "سفارش ثبت شد — مبلغ را پرداخت کن")
+                loadOrders()
+                LogBook.info("order created #${o.orderId}")
+            } catch (e: Exception) {
+                upd { it.copy(loadingCatalog = false) }
+                toast(e.message ?: "ثبت سفارش ناموفق بود")
+            }
+        }
+    }
+
+    fun loadOrders() {
+        if (!Prefs.hasSerial) return
+        upd { it.copy(loadingOrders = true) }
+        scope.launch {
+            val prev = flow.value.orders.associate { it.id to it.status }
+            val list = Orders.list()
+            val approved = list.any { o -> o.status == "approved" && prev[o.id] != null && prev[o.id] != "approved" }
+            upd { it.copy(orders = list, loadingOrders = false) }
+            if (approved) {
+                toast(if (Lang.isEn()) "Order approved — traffic added" else "سفارش تأیید شد — حجم اضافه شد")
+                refreshPlan(quiet = true)
+            }
+        }
+    }
+
+    fun openPayFor(order: Order) {
+        upd {
+            it.copy(activeOrder = Orders.Created(
+                orderId = order.id, code = order.code, amount = order.amount,
+                gb = order.gb, days = order.days, type = order.type, title = "", card = "",
+                holder = "", message = ""
+            ))
+        }
+    }
+
+    fun closePay() = upd { it.copy(activeOrder = null) }
+
+    fun sendReceipt(orderId: Int, bytes: ByteArray, note: String) {
+        if (flow.value.sendingReceipt) return
+        upd { it.copy(sendingReceipt = true) }
+        scope.launch {
+            try {
+                Orders.sendReceipt(orderId, bytes, note)
+                upd { it.copy(sendingReceipt = false, activeOrder = null) }
+                toast(if (Lang.isEn()) "Receipt sent — waiting for review" else "رسید ثبت شد و برای بررسی ارسال شد")
+                loadOrders()
+                LogBook.info("receipt sent #$orderId")
+            } catch (e: Exception) {
+                upd { it.copy(sendingReceipt = false) }
+                toast(e.message ?: "ارسال رسید ناموفق بود")
+                LogBook.warn("receipt failed: ${e.message}")
+            }
+        }
+    }
+
+    /* ---------------- عیب‌یابی، تست سرعت، لاگ ---------------- */
+
+    fun runDiagnostics() {
+        if (flow.value.diagnosing) return
+        upd { it.copy(diagnosing = true) }
+        scope.launch {
+            val rep = Diagnostics.run()
+            upd { it.copy(diag = rep, diagnosing = false) }
+            LogBook.info("diagnostics: " + rep.summary)
+        }
+    }
+
+    fun runSpeedTest() {
+        if (flow.value.speedRunning) return
+        upd { it.copy(speedRunning = true, speed = null, speedProgress = 0) }
+        scope.launch {
+            val r = SpeedTest.run(progress = { got -> upd { it.copy(speedProgress = got) } })
+            upd { it.copy(speed = r, speedRunning = false) }
+            LogBook.info("speed: %.1f Mbps".format(r.mbps))
+        }
+    }
+
+    fun refreshLogs() = upd { it.copy(logs = LogBook.list()) }
+
+    fun clearLogs() {
+        LogBook.clear()
+        upd { it.copy(logs = emptyList()) }
+    }
+
+    fun checkUpdate() {
+        if (flow.value.checkingUpdate) return
+        upd { it.copy(checkingUpdate = true) }
+        scope.launch {
+            val cur = top.netgozar.app.BuildConfig.VERSION_NAME
+            val info = Updater.check(cur)
+            Prefs.lastUpdateCheck = System.currentTimeMillis()
+            Prefs.lastUpdateVersion = info.version
+            upd { it.copy(update = info, checkingUpdate = false) }
+            LogBook.info("update check: ${info.version} available=${info.available}")
+        }
+    }
+
     fun deleteServer(id: String) {
         val list = Prefs.servers().filter { it.id != id }
         Prefs.saveServers(list)
@@ -229,6 +406,32 @@ object AppState {
                 upd { it.copy(pings = it.pings + (s.id to (ms ?: -1L))) }
             }
             upd { it.copy(pinging = false) }
+        }
+    }
+
+    /** تست واقعی از داخل هسته (نه فقط اتصال TCP) — برای سرور انتخاب‌شده */
+    fun probeSelected() {
+        val s = selected() ?: run {
+            toast(if (Lang.isEn()) "Choose a server first" else "اول یک سرور انتخاب کن")
+            return
+        }
+        if (flow.value.pinging) return
+        upd { it.copy(pinging = true) }
+        scope.launch {
+            val delay = try {
+                top.netgozar.app.vpn.XrayEngine.probe(
+                    top.netgozar.app.vpn.XrayConfig.buildProbe(s)
+                )
+            } catch (_: Exception) { -1L }
+            upd { it.copy(pings = it.pings + (s.id to delay), pinging = false) }
+            toast(
+                when {
+                    delay > 0 && Lang.isEn() -> "Core test: ${delay} ms"
+                    delay > 0 -> "تست هسته: $delay میلی‌ثانیه"
+                    Lang.isEn() -> "Core test not available on this build"
+                    else -> "تست هسته در این نسخه در دسترس نیست"
+                }
+            )
         }
     }
 
@@ -345,6 +548,12 @@ object AppState {
                 }
             )
         }
+    }
+
+    fun copyText(ctx: Context, text: String, message: String = "") {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("netgozar", text))
+        toast(message.ifBlank { if (Lang.isEn()) "Copied" else "کپی شد" })
     }
 
     fun copyDeviceId(ctx: Context) {

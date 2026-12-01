@@ -72,6 +72,30 @@ object XrayEngine {
         try { LibXray.resetDNS() } catch (_: Throwable) { }
     }
 
+    /**
+     * تست تأخیر از داخل خود هسته (کانفیگ موقت با همان سرور).
+     * پاسخ هسته در نسخه‌های مختلف شکل یکسانی ندارد؛ محافظه‌کارانه خوانده می‌شود
+     * و در هر حالت نامشخص، -1 برمی‌گردد تا برنامه خطا ندهد.
+     */
+    fun probe(xrayJson: String, url: String = "https://www.gstatic.com/generate_204"): Long {
+        return try {
+            val res = invoke("testXray", JSONObject()
+                .put("xrayJson", xrayJson)
+                .put("outboundTag", "proxy")
+                .put("url", url)
+                .put("timeout", 6000)) ?: return -1L
+            val d = res.optJSONObject("data")
+            when {
+                d == null -> -1L
+                d.has("delay") -> d.optLong("delay", -1L)
+                d.has("Delay") -> d.optLong("Delay", -1L)
+                else -> -1L
+            }
+        } catch (_: Throwable) {
+            -1L
+        }
+    }
+
     fun running(): Boolean = try {
         invoke("getXrayState", JSONObject())
             ?.optJSONObject("data")?.optBoolean("running", false) ?: false

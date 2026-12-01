@@ -20,12 +20,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,11 +49,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
-import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Server
 
 @Composable
@@ -53,9 +61,11 @@ fun ServersScreen(ui: AppState.Ui) {
     var showAdd by remember { mutableStateOf(false) }
     var linkText by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
-    val en = Lang.isEn()
+    var newGroup by remember { mutableStateOf(false) }
+    var groupDraft by remember { mutableStateOf("") }
+    var renameFrom by remember { mutableStateOf<String?>(null) }
 
-    val list = ui.servers.filter {
+    val matches = ui.servers.filter {
         query.isBlank() ||
             it.name.contains(query, true) ||
             it.address.contains(query, true) ||
@@ -63,23 +73,42 @@ fun ServersScreen(ui: AppState.Ui) {
             it.group.contains(query, true)
     }
 
+    // گروه‌بندی: گروه‌های تعریف‌شده + سرورهای بدون گروه + گروه‌های ناشناخته
+    val known = ui.groups
+    val usedGroups = matches.map { it.group }.filter { it.isNotBlank() }.distinct()
+    val ordered = (known + usedGroups.filter { !known.contains(it) }).distinct()
+    val sections = buildList {
+        if (known.isEmpty() && usedGroups.isEmpty()) {
+            add(null to matches)
+        } else {
+            add(null to matches.filter { it.group.isBlank() })
+            ordered.forEach { g ->
+                val list = matches.filter { it.group == g }
+                if (list.isNotEmpty() || known.contains(g)) add(g to list)
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
+        // ---- نوار ابزار ----
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Box(Modifier.weight(1f)) {
                 NgTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = if (en) "Search servers…" else "جستجوی سرور…",
+                    placeholder = tr("جستجوی سرور…", "Search servers…"),
                     fontSize = 12.5.sp
                 )
             }
-            SquareAction(Icons.Filled.Refresh) { AppState.refreshSub() }
-            SquareAction(Icons.Filled.NetworkCheck) { AppState.pingAll() }
-            SquareAction(Icons.Filled.Add, accent = true) { showAdd = true }
+            SquareBtn(Icons.Filled.Refresh) { AppState.refreshSub() }
+            SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
+            SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
+            SquareBtn(Icons.Filled.Folder) { groupDraft = ""; newGroup = true }
+            SquareBtn(Icons.Filled.Add, accent = true) { showAdd = true }
         }
 
         Row(
@@ -87,7 +116,7 @@ fun ServersScreen(ui: AppState.Ui) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                if (en) "${ui.servers.size} servers" else "${ui.servers.size} سرور",
+                tr("${ui.servers.size} سرور · ${ordered.size} گروه", "${ui.servers.size} servers · ${ordered.size} groups"),
                 fontSize = 11.5.sp, color = NG.Muted, fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.weight(1f))
@@ -96,9 +125,12 @@ fun ServersScreen(ui: AppState.Ui) {
             }
         }
 
-        if (list.isEmpty()) {
+        if (matches.isEmpty()) {
             Box(Modifier.padding(14.dp)) {
-                EmptyBox(stringResource(R.string.no_servers))
+                EmptyBox(
+                    if (ui.servers.isEmpty()) stringResource(R.string.no_servers)
+                    else tr("نتیجه‌ای برای این جستجو نیست.", "Nothing matches this search.")
+                )
             }
         } else {
             LazyColumn(
@@ -106,15 +138,38 @@ fun ServersScreen(ui: AppState.Ui) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 14.dp, end = 14.dp, top = 6.dp, bottom = 18.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                items(list, key = { it.id }) { s ->
-                    ServerRow(s, active = s.id == ui.selectedId, ping = ui.pings[s.id])
+                sections.forEach { (group, list) ->
+                    if (group != null) {
+                        item(key = "g-$group") {
+                            GroupHeader(
+                                name = group,
+                                count = list.size,
+                                collapsed = ui.collapsed.contains(group),
+                                onToggle = { AppState.toggleGroup(group) },
+                                onRename = { renameFrom = group },
+                                onDelete = { AppState.deleteGroup(group) }
+                            )
+                        }
+                    }
+                    if (group == null || !ui.collapsed.contains(group)) {
+                        items(list, key = { it.id }) { s ->
+                            ServerRow(
+                                s,
+                                active = s.id == ui.selectedId,
+                                ping = ui.pings[s.id],
+                                groups = ordered,
+                                onMove = { g -> AppState.moveToGroup(s.id, g) }
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
+    // ---- افزودن سرور ----
     if (showAdd) {
         AlertDialog(
             onDismissRequest = { showAdd = false },
@@ -129,29 +184,61 @@ fun ServersScreen(ui: AppState.Ui) {
                         value = linkText,
                         onValueChange = { linkText = it },
                         placeholder = "vless://… / vmess://… / trojan://… / ss://…",
-                        singleLine = false,
-                        minLines = 4,
-                        mono = true,
-                        fontSize = 11.5.sp
+                        singleLine = false, minLines = 4, mono = true, fontSize = 11.5.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (en) "You can paste several links, one per line."
-                        else "می‌توانی چند لینک را خط‌به‌خط بچسبانی.",
+                        tr("می‌توانی چند لینک را خط‌به‌خط بچسبانی.", "You can paste several links, one per line."),
                         fontSize = 11.sp, color = NG.Faint
                     )
                 }
             },
             confirmButton = {
-                PrimaryButton(if (en) "Add" else "افزودن") {
+                PrimaryButton(tr("افزودن", "Add")) {
                     AppState.addLinks(linkText)
                     linkText = ""
                     showAdd = false
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAdd = false }) {
-                    Text(if (en) "Cancel" else "انصراف", color = NG.Muted)
+                TextButton(onClick = { showAdd = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
+    }
+
+    // ---- گروه جدید / تغییر نام ----
+    val renaming = renameFrom
+    if (newGroup || renaming != null) {
+        AlertDialog(
+            onDismissRequest = { newGroup = false; renameFrom = null },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    if (renaming != null) tr("تغییر نام گروه", "Rename group") else tr("گروه جدید", "New group"),
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp
+                )
+            },
+            text = {
+                NgTextField(
+                    value = groupDraft,
+                    onValueChange = { groupDraft = it },
+                    placeholder = tr("نام گروه، مثلاً «آلمان»", "Group name, e.g. Germany")
+                )
+            },
+            confirmButton = {
+                PrimaryButton(tr("ذخیره", "Save"), enabled = groupDraft.isNotBlank()) {
+                    if (renaming != null) AppState.renameGroup(renaming, groupDraft)
+                    else AppState.createGroup(groupDraft)
+                    groupDraft = ""
+                    newGroup = false
+                    renameFrom = null
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { newGroup = false; renameFrom = null }) {
+                    Text(tr("انصراف", "Cancel"), color = NG.Muted)
                 }
             }
         )
@@ -159,7 +246,57 @@ fun ServersScreen(ui: AppState.Ui) {
 }
 
 @Composable
-private fun SquareAction(
+private fun GroupHeader(
+    name: String,
+    count: Int,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(NG.Surface2.copy(alpha = 0.55f))
+            .border(1.dp, NG.Line, RoundedCornerShape(12.dp))
+            .clickable { onToggle() }
+            .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            if (collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+            contentDescription = null, tint = NG.Teal, modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(name, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        NgTag("$count", NG.Muted)
+        Box {
+            Icon(
+                Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
+                modifier = Modifier.size(20.dp).clickable { menu = true }
+            )
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                containerColor = NG.Surface3) {
+                DropdownMenuItem(
+                    text = { Text(tr("تغییر نام", "Rename"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Edit, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onRename() }
+                )
+                DropdownMenuItem(
+                    text = { Text(tr("حذف گروه", "Delete group"), color = NG.Danger, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareBtn(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: Boolean = false,
     onClick: () -> Unit
@@ -174,13 +311,19 @@ private fun SquareAction(
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = if (accent) NG.Teal else NG.Muted,
-            modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = null, tint = if (accent) NG.Teal else NG.Muted, modifier = Modifier.size(19.dp))
     }
 }
 
 @Composable
-private fun ServerRow(s: Server, active: Boolean, ping: Long?) {
+private fun ServerRow(
+    s: Server,
+    active: Boolean,
+    ping: Long?,
+    groups: List<String>,
+    onMove: (String) -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(15.dp)
     Row(
         Modifier
@@ -215,19 +358,18 @@ private fun ServerRow(s: Server, active: Boolean, ping: Long?) {
                 Text(
                     s.name.ifBlank { s.address },
                     fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NG.Text,
-                    maxLines = 1, modifier = Modifier.weight(1f, fill = false)
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                 )
                 if (s.favorite) {
                     Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Filled.Star, contentDescription = null, tint = NG.Amber,
-                        modifier = Modifier.size(13.dp))
+                    Icon(Icons.Filled.Star, contentDescription = null, tint = NG.Amber, modifier = Modifier.size(13.dp))
                 }
             }
             Spacer(Modifier.height(2.dp))
             Text(
                 "${s.address}:${s.port}",
                 style = Mono.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal),
-                color = NG.Muted, maxLines = 1
+                color = NG.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(5.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -241,7 +383,26 @@ private fun ServerRow(s: Server, active: Boolean, ping: Long?) {
             SmallIcon(Icons.Filled.StarBorder, if (s.favorite) NG.Amber else NG.Faint) {
                 AppState.toggleFavorite(s.id)
             }
-            SmallIcon(Icons.Filled.Delete, NG.Faint) { AppState.deleteServer(s.id) }
+            Box {
+                SmallIcon(Icons.Filled.MoreVert, NG.Faint) { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = NG.Surface3) {
+                    DropdownMenuItem(
+                        text = { Text(tr("بدون گروه", "No group"), fontSize = 12.5.sp, color = NG.Text) },
+                        onClick = { menu = false; onMove("") }
+                    )
+                    groups.forEach { g ->
+                        DropdownMenuItem(
+                            text = { Text(g, fontSize = 12.5.sp, color = NG.Text) },
+                            onClick = { menu = false; onMove(g) }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(tr("حذف سرور", "Delete server"), fontSize = 12.5.sp, color = NG.Danger) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(15.dp)) },
+                        onClick = { menu = false; AppState.deleteServer(s.id) }
+                    )
+                }
+            }
         }
     }
 }
@@ -273,10 +434,7 @@ private fun SmallIcon(
     onClick: () -> Unit
 ) {
     Box(
-        Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .clickable { onClick() },
+        Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))

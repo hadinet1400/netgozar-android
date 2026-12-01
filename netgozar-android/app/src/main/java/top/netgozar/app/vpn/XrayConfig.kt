@@ -2,21 +2,25 @@ package top.netgozar.app.vpn
 
 import org.json.JSONArray
 import org.json.JSONObject
+import top.netgozar.app.core.DnsCatalog
+import top.netgozar.app.core.GameCatalog
+import top.netgozar.app.core.Prefs
+import top.netgozar.app.core.RoutingPresets
+import top.netgozar.app.core.Rules
 import top.netgozar.app.core.Server
 
 /**
- * تولید کانفیگ Xray برای اندروید.
- * ترافیک از TUN می‌آید؛ فایل‌دیسکریپتور TUN با «xray.tun.fd» به هسته داده می‌شود
- * (روش رسمی Xray-core روی اندروید).
+ * ساخت کانفیگ Xray برای اندروید از روی تنظیمات فعلی کاربر.
+ * ترافیک از TUN می‌آید؛ فایل‌دیسکریپتور TUN با xray.tun.fd به هسته داده می‌شود.
  */
 object XrayConfig {
 
-    fun build(s: Server, tunFd: Int, smart: Boolean = true): String {
+    fun build(s: Server, tunFd: Int): String {
         val cfg = JSONObject()
-
         cfg.put("env", JSONObject().put("xray.tun.fd", tunFd.toString()))
         cfg.put("log", JSONObject().put("loglevel", "warning"))
 
+        // ---- ورودی TUN ----
         val inbound = JSONObject()
             .put("tag", "tun-in")
             .put("protocol", "tun")
@@ -26,43 +30,166 @@ object XrayConfig {
                 .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
         cfg.put("inbounds", JSONArray().put(inbound))
 
+        // ---- خروجی‌ها ----
         val outs = JSONArray()
         outs.put(proxyOutbound(s))
         outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
         outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        val dnsServers = dnsList()
         outs.put(JSONObject().put("tag", "dns-out").put("protocol", "dns")
-            .put("settings", JSONObject().put("address", "1.1.1.1").put("network", "udp")))
+            .put("settings", JSONObject().put("address", dnsServers.firstOrNull() ?: "1.1.1.1").put("network", "udp")))
         cfg.put("outbounds", outs)
 
-        cfg.put("dns", JSONObject()
-            .put("servers", JSONArray().put("1.1.1.1").put("8.8.8.8"))
-            .put("queryStrategy", "UseIPv4"))
+        // ---- DNS داخلی ----
+        val dns = JSONObject()
+        val servers = JSONArray()
+        dnsServers.forEach { servers.put(it) }
+        dns.put("servers", servers)
+        dns.put("queryStrategy", "UseIPv4")
+        cfg.put("dns", dns)
 
-        val rules = JSONArray()
-        rules.put(JSONObject().put("type", "field").put("inboundTag", JSONArray().put("tun-in"))
-            .put("port", 53).put("outboundTag", "dns-out"))
-        rules.put(JSONObject().put("type", "field")
-            .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12")
-                .put("192.168.0.0/16").put("169.254.0.0/16"))
-            .put("outboundTag", "direct"))
-        if (smart) {
-            rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray().put("regexp:\\.ir$"))
-                .put("outboundTag", "direct"))
-        }
-        rules.put(JSONObject().put("type", "field")
-            .put("network", "tcp,udp").put("outboundTag", "proxy"))
-
+        // ---- مسیریابی ----
         cfg.put("routing", JSONObject()
             .put("domainStrategy", "IPIfNonMatch")
-            .put("rules", rules))
+            .put("rules", routingRules()))
 
         return cfg.toString()
     }
 
-    /** خروجی اتصال مطابق همان ساختاری که نسخهٔ ویندوز برای Xray می‌سازد */
+    /** کانفیگ سبک برای تست تأخیر بدون تونل (بدون inbound) */
+    fun buildProbe(s: Server): String {
+        val cfg = JSONObject()
+        cfg.put("log", JSONObject().put("loglevel", "warning"))
+        val outs = JSONArray()
+        outs.put(proxyOutbound(s))
+        outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+        outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        cfg.put("outbounds", outs)
+        cfg.put("dns", JSONObject().put("servers", JSONArray().put("1.1.1.1")))
+        cfg.put("routing", JSONObject()
+            .put("domainStrategy", "IPIfNonMatch")
+            .put("rules", JSONArray().put(
+                JSONObject().put("type", "field").put("network", "tcp,udp").put("outboundTag", "proxy"))))
+        return cfg.toString()
+    }
+
+    /** سرورهای DNS از تنظیمات؛ «بدون DNS» یعنی پیش‌فرض امن */
+    private fun dnsList(): List<String> {
+        if (Prefs.dnsMode == "off") return listOf("1.1.1.1")
+        val list = DnsCatalog.tcpDns().filter { it.isNotBlank() }
+        return if (list.isEmpty()) listOf("1.1.1.1") else list
+    }
+
+    private fun routingRules(): JSONArray {
+        val rules = JSONArray()
+        val smart = Prefs.routingMode != "global"
+
+        // DNS تونل
+        rules.put(JSONObject().put("type", "field")
+            .put("inboundTag", JSONArray().put("tun-in"))
+            .put("port", 53)
+            .put("outboundTag", "dns-out"))
+
+        // QUIC مسدود (اگر کاربر خواسته) — جلوگیری از افت سرعت در بعضی شبکه‌ها
+        if (Prefs.blockQuic) {
+            rules.put(JSONObject().put("type", "field")
+                .put("network", "udp").put("port", 443)
+                .put("outboundTag", "block"))
+        }
+
+        // شبکهٔ محلی همیشه مستقیم
+        rules.put(JSONObject().put("type", "field")
+            .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12")
+                .put("192.168.0.0/16").put("169.254.0.0/16")
+                .put("127.0.0.0/8"))
+            .put("outboundTag", "direct"))
+
+        if (!smart) {
+            rules.put(JSONObject().put("type", "field")
+                .put("network", "tcp,udp").put("outboundTag", "proxy"))
+            return rules
+        }
+
+        // ---- پریست‌ها ----
+        if (Prefs.presetAds) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(RoutingPresets.ads))
+                .put("outboundTag", "block"))
+        }
+        if (Prefs.presetTelegram) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(RoutingPresets.telegram))
+                .put("outboundTag", "proxy"))
+        }
+        if (Prefs.presetYoutube) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(RoutingPresets.youtube))
+                .put("outboundTag", "proxy"))
+        }
+        if (Prefs.presetInstagram) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(RoutingPresets.instagram))
+                .put("outboundTag", "proxy"))
+        }
+
+        // ---- حالت بازی: دامنه‌های بازی مستقیم تا پینگ پایین بماند ----
+        if (Prefs.gameMode) {
+            val gameDomains = GameCatalog.directDomains()
+            if (gameDomains.isNotEmpty()) {
+                rules.put(JSONObject().put("type", "field")
+                    .put("domain", JSONArray(gameDomains))
+                    .put("outboundTag", "direct"))
+            }
+        }
+
+        // ---- دامنه‌های ایرانی مستقیم ----
+        if (Prefs.irDirect) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray().put("regexp:\\.ir$"))
+                .put("outboundTag", "direct"))
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray().put("geosite:category-ir"))
+                .put("outboundTag", "direct"))
+        }
+
+        // ---- قوانین دستی کاربر ----
+        val direct = Rules.split(Prefs.rulesDirect)
+        if (direct.domain.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(direct.domain)).put("outboundTag", "direct"))
+        }
+        if (direct.ip.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("ip", JSONArray(direct.ip)).put("outboundTag", "direct"))
+        }
+        val proxy = Rules.split(Prefs.rulesProxy)
+        if (proxy.domain.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(proxy.domain)).put("outboundTag", "proxy"))
+        }
+        if (proxy.ip.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("ip", JSONArray(proxy.ip)).put("outboundTag", "proxy"))
+        }
+        val block = Rules.split(Prefs.rulesBlock)
+        if (block.domain.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("domain", JSONArray(block.domain)).put("outboundTag", "block"))
+        }
+        if (block.ip.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("ip", JSONArray(block.ip)).put("outboundTag", "block"))
+        }
+
+        // پیش‌فرض: بقیه از تونل
+        rules.put(JSONObject().put("type", "field")
+            .put("network", "tcp,udp").put("outboundTag", "proxy"))
+        return rules
+    }
+
+    /** خروجی اتصال، مطابق همان ساختاری که نسخهٔ ویندوز می‌سازد */
     private fun proxyOutbound(s: Server): JSONObject {
-        var nw = s.network.lowercase().ifBlank { "tcp" }
+        val nw = s.network.lowercase().ifBlank { "tcp" }
         var sec = s.security.lowercase().ifBlank { "none" }
         if (s.pbk.isNotEmpty()) sec = "reality"
 
