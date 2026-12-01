@@ -19,6 +19,7 @@ import top.netgozar.app.MainActivity
 import top.netgozar.app.R
 import top.netgozar.app.core.Api
 import top.netgozar.app.core.DnsCatalog
+import top.netgozar.app.core.LogBook
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
 import java.io.File
@@ -174,13 +175,37 @@ class TunnelService : VpnService() {
                 tun = p
 
                 XrayEngine.install { fd -> protect(fd) }
-                val json = XrayConfig.build(server, p.fd)
                 val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
-                val err = XrayEngine.start(json, "$dns:53")
+
+                // تلاش اول با تنظیمات کامل کاربر
+                var err = try {
+                    XrayEngine.start(XrayConfig.build(server, p.fd), "$dns:53")
+                } catch (t: Throwable) {
+                    t.message ?: "کانفیگ ساخته نشد"
+                }
+
+                // اگر تنظیمات کامل رد شد، با کانفیگ ساده و مطمئن دوباره تلاش می‌شود
+                if (err != null) {
+                    Log.w(TAG, "full config failed: $err - retrying with the simple config")
+                    LogBook.add("VPN", "simple retry: $err")
+                    err = try {
+                        XrayEngine.start(XrayConfig.buildSimple(server, p.fd), "$dns:53")
+                    } catch (t: Throwable) {
+                        t.message ?: "کانفیگ ساخته نشد"
+                    }
+                    if (err == null) {
+                        VpnState.setRunning()
+                        notifyText(getString(R.string.vpn_running))
+                        LogBook.add("VPN", "connected with the simple config")
+                        loop()
+                        return@Thread
+                    }
+                }
                 if (err != null) throw IllegalStateException(err)
 
                 VpnState.setRunning()
                 notifyText(getString(R.string.vpn_running))
+                LogBook.add("VPN", "connected to ${server.name} (${server.address}:${server.port})")
                 loop()
             } catch (t: Throwable) {
                 if (active) {
@@ -244,7 +269,8 @@ class TunnelService : VpnService() {
     }
 
     private fun fail(message: String) {
-        VpnState.setError(message)
+        LogBook.add("VPN", "failed: $message")
+        VpnState.setError(friendly(message))
         val kill = Prefs.killSwitch
         if (!kill) {
             try { tun?.close() } catch (_: Exception) { }
@@ -256,6 +282,33 @@ class TunnelService : VpnService() {
         if (!kill) {
             stopForegroundCompat()
             stopSelf()
+        }
+    }
+
+    /**
+     * خطاهای هستهٔ Xray فنی و انگلیسی‌اند؛ این‌جا به یک جملهٔ کوتاه فارسی
+     * (یا انگلیسی، بسته به زبان برنامه) تبدیل می‌شوند. متن اصلی در لاگ می‌ماند.
+     */
+    private fun friendly(raw: String): String {
+        val en = Prefs.language == "en"
+        val m = raw.lowercase()
+        return when {
+            m.contains("already running") ->
+                if (en) "The core was already running. Try again." else "هسته از قبل در حال اجرا بود؛ دوباره امتحان کن."
+            m.contains("failed to parse") || m.contains("unknown") || m.contains("invalid") ->
+                if (en) "The server settings are not valid for this core." else "تنظیمات این سرور برای این هسته معتبر نیست."
+            m.contains("no such host") || m.contains("dns") || m.contains("resolve") ->
+                if (en) "The server address could not be resolved." else "آدرس سرور پیدا نشد؛ DNS را عوض کن."
+            m.contains("connection refused") || m.contains("connect") || m.contains("timeout") || m.contains("i/o timeout") ->
+                if (en) "The server did not answer. Check the port or try another server." else "سرور جواب نداد؛ پورت را چک کن یا سرور دیگری را امتحان کن."
+            m.contains("permission") || m.contains("denied") ->
+                if (en) "Android blocked the tunnel. Allow VPN access and try again." else "اندروید اجازهٔ تونل را نداد؛ دسترسی VPN را تأیید کن."
+            m.contains("tls") || m.contains("certificate") || m.contains("handshake") ->
+                if (en) "Secure handshake failed. Check SNI and the security settings." else "دست‌دادن امن برقرار نشد؛ SNI و تنظیمات امنیتی را چک کن."
+            m.contains("اجازهٔ ساخت تونل") -> raw
+            raw.isBlank() ->
+                if (en) "Could not connect." else "اتصال برقرار نشد."
+            else -> raw
         }
     }
 

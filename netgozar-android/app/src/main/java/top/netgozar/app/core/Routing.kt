@@ -50,6 +50,35 @@ object RoutingPresets {
     val instagram: List<String> get() = traffic.first { it.id == "instagram" }.domains
     val gaming: List<String> get() = traffic.first { it.id == "gaming" }.domains
     val ads: List<String> get() = traffic.first { it.id == "ads" }.domains
+
+    /**
+     * دامنه‌های پرکاربرد ایرانی برای اتصال مستقیم.
+     * عمداً از geosite استفاده نمی‌شود: فایل geosite.dat همراه برنامه نیست و
+     * اگر در کانفیگ به آن ارجاع داده شود، هستهٔ Xray اصلاً بالا نمی‌آید.
+     */
+    val iran: List<String> = listOf(
+        "regexp:\\.ir$",
+        "domain:digikala.com", "domain:divar.ir", "domain:torob.com", "domain:basalam.com",
+        "domain:snapp.ir", "domain:tapsi.ir", "domain:alopeyk.com", "domain:snappfood.ir",
+        "domain:aparat.com", "domain:filmnet.ir", "domain:namava.ir", "domain:filimo.com",
+        "domain:varzesh3.com", "domain:zoomit.ir", "domain:yjc.ir", "domain:irna.ir",
+        "domain:mehrnews.com", "domain:isna.ir", "domain:hamshahrionline.ir",
+        "domain:bale.ai", "domain:eitaa.com", "domain:rubika.ir", "domain:splus.ir",
+        "domain:shad.ir", "domain:balad.ir", "domain:neshan.org", "domain:mahex.com",
+        "domain:shaparak.ir", "domain:zarinpal.com", "domain:pay.ir", "domain:idpay.ir",
+        "domain:sep.shaparak.ir", "domain:asanpardakht.ir", "domain:behpardakht.com",
+        "domain:tejaratbank.ir", "domain:bankmellat.ir", "domain:bmi.ir", "domain:bsi.ir",
+        "domain:sb24.ir", "domain:refah-bank.ir", "domain:postbank.ir", "domain:parsian-bank.ir",
+        "domain:mci.ir", "domain:irancell.ir", "domain:rightel.ir", "domain:my.irancell.ir",
+        "domain:samandehi.ir", "domain:irnic.ir", "domain:nic.ir", "domain:adsl.tci.ir",
+        "domain:gov.ir", "domain:ut.ac.ir", "domain:sharif.ir", "domain:aut.ac.ir",
+        "domain:sanjesh.org", "domain:azmoon.org", "domain:medu.ir", "domain:behdasht.gov.ir",
+        "domain:time.ir", "domain:badnava.com", "domain:blogfa.com", "domain:persianblog.ir",
+        "domain:iranintl.com", "domain:radiofarda.com", "domain:manoto.news",
+        "domain:digiato.com", "domain:gadgetnews.net", "domain:honarnews.com",
+        "domain:salalam.com", "domain:ding.ir", "domain:okala.com", "domain:modiseh.com",
+        "domain:bamilo.com", "domain:cafebazaar.ir", "domain:myket.ir", "domain:sibapp.com"
+    )
 }
 
 /** بازی‌های آماده برای حالت بازی */
@@ -91,8 +120,11 @@ object Rules {
         text.split('\n', ',', ';').forEach { raw ->
             val v = raw.trim()
             if (v.isEmpty() || v.startsWith("#")) return@forEach
+            // geoip:/geosite: فایل دادهٔ همراه برنامه لازم دارند و بدون آن‌ها
+            // هستهٔ Xray بالا نمی‌آید؛ پس هرگز وارد کانفیگ نمی‌شوند.
+            if (v.startsWith("geoip:") || v.startsWith("geosite:")) return@forEach
             when {
-                ipRe.matches(v) || v.startsWith("geoip:") -> ip.add(v)
+                ipRe.matches(v) -> ip.add(v)
                 v.contains(":") -> domain.add(v)
                 domainRe.matches(v) -> domain.add("domain:$v")
                 else -> domain.add(v)
