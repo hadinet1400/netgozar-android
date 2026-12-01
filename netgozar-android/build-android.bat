@@ -127,16 +127,15 @@ for %%S in (
 ) do (
   if not defined SYS_SDK if exist "%%~S\platforms\android-34\android.jar" set "SYS_SDK=%%~S"
 )
-if not defined SYS_SDK (
-  echo       Searching for a local Android SDK, this may take a moment...
-  del /q "%TEMP%\ng_sdk.txt" 2>nul
-  powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$p = Get-ChildItem -Path $env:LOCALAPPDATA -Filter android.jar -Recurse -ErrorAction SilentlyContinue |" ^
-    "     Where-Object { $_.FullName -match 'platforms\\\\android-34' } | Select-Object -First 1;" ^
-    "if ($p) { $sdk = Split-Path (Split-Path (Split-Path $p.FullName)); Set-Content -Path (Join-Path $env:TEMP 'ng_sdk.txt') -Value $sdk }"
-  if exist "%TEMP%\ng_sdk.txt" for /f "usebackq delims=" %%S in ("%TEMP%\ng_sdk.txt") do set "SYS_SDK=%%S"
-  del /q "%TEMP%\ng_sdk.txt" 2>nul
+REM fast lookup only inside the usual Android folders (a full disk scan is slow)
+for %%R in ("%LOCALAPPDATA%\Android" "%USERPROFILE%\AppData\Local\Android" "C:\Android" "D:\Android") do (
+  if not defined SYS_SDK if exist "%%~R" (
+    for /d %%A in ("%%~R\*") do (
+      if not defined SYS_SDK if exist "%%~A\platforms\android-34\android.jar" set "SYS_SDK=%%~A"
+    )
+  )
 )
+if not defined SYS_SDK echo       No Android SDK found on this PC - it will be installed below.
 if defined SYS_SDK (
   echo [2/5] Using installed Android SDK: !SYS_SDK!
   set "SDK_DIR=!SYS_SDK!"

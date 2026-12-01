@@ -39,6 +39,21 @@ Program Files یا PATH نوشته نمی‌شود و اجرای دوباره، 
 می‌دهد؛ یا VPN را روشن کنید و دوباره اجرا کنید، یا فایل
 `cmdtools.zip` (از صفحهٔ Command-line tools اندروید) را کنار bat بگذارید.
 
+### ویندوز — با VS Code در سه کلیک
+
+پوشهٔ `netgozar-android` را در VS Code باز کنید (`File → Open Folder`). تنظیمات
+`.vscode/tasks.json` از قبل داخل پروژه است، پس لازم نیست چیزی تایپ کنید:
+
+1. `Ctrl+Shift+P` → تایپ کنید **Run Task** → انتخاب
+   **NetGozar: 1) نصب Android SDK**
+   (اگر VPN پورت محلی دارد، قبلش در ترمینال VS Code بزنید:
+   `set NG_PROXY_HOST=127.0.0.1` و `set NG_PROXY_PORT=10809` — پیش‌فرض همین است)
+2. بعد **NetGozar: 2) ساخت APK** را اجرا کنید (`Ctrl+Shift+B` هم همان است).
+3. با **NetGozar: 3) باز کردن پوشهٔ خروجی** فایل نصب را بردارید.
+
+اگر مرحلهٔ ۱ خطای دانلود داد، یعنی پروکسی به `dl.google.com` نمی‌رسد؛ VPN را در
+حالت سیستم‌پروکسی یا TUN بگذارید و دوباره همان کار را اجرا کنید.
+
 ### ویندوز ۱۰ — نصب ابزارها بدون Android Studio
 
 ۱. **JDK 17** را نصب کنید (Temurin 17 یا Microsoft OpenJDK 17). بعد متغیر محیطی بسازید:
