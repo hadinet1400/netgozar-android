@@ -46,8 +46,11 @@ object Updater {
                         // لینک مناسب همین گوشی: ۶۴ بیتی یا ۳۲ بیتی
                         val arm64 = android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
                         val direct = if (arm64) a.optString("arm64", "") else a.optString("arm32", "")
+                        // فقط فایل اندروید پذیرفته می‌شود؛ اگر لینک exe بود، خالی می‌ماند
+                        val fallback = a.optString("url", "")
                         val url = direct.ifBlank {
-                            a.optString("url", "").ifBlank { a.optString("arm64", a.optString("arm32", "")) }
+                            if (fallback.endsWith(".apk", true)) fallback
+                            else a.optString("arm64", a.optString("arm32", ""))
                         }
                         return build(current, v, a.optString("notes", ""), url)
                     }

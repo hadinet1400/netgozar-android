@@ -548,8 +548,11 @@ object AppState {
                         val o = raw as? org.json.JSONObject
                         val d = if (o != null) o.optString("domain", o.optString("url", ""))
                                 else raw?.toString().orEmpty()
-                        val clean = d.trim().removePrefix("https://").removePrefix("http://")
+                        var clean = d.trim().removePrefix("https://").removePrefix("http://")
                             .substringBefore('/').removePrefix("www.")
+                        // سایت ممکن است با پیشوند قاعده بدهد: domain:openai.com / full:x.com
+                        clean = clean.removePrefix("domain:").removePrefix("full:")
+                            .removePrefix("regexp:").trim()
                         if (clean.isEmpty() || !clean.contains('.')) continue
                         siteList = siteList + SanctionSites.Site(
                             nameFa = o?.optString("name", "")?.ifBlank { clean } ?: clean,
@@ -562,6 +565,10 @@ object AppState {
             } catch (_: Exception) { }
             val merged = (siteList + SanctionSites.all(Prefs.sanctionCustomList()))
                 .distinctBy { it.domain }
+            // برای مسیریابی هم نگه داشته می‌شوند تا بعد از اتصال اعمال شوند
+            if (siteList.isNotEmpty()) {
+                Prefs.sanctionSiteDomains = siteList.joinToString("\n") { it.domain }
+            }
             upd { it.copy(sanctionSiteList = merged) }
         }
     }
@@ -682,18 +689,26 @@ object AppState {
 
     /* ---------------- عیب‌یابی ---------------- */
 
+    /** سلامت سرویس‌های سایت: پیکربندی، سریال و اشتراک را جدا بررسی می‌کند */
     fun checkSite() {
         scope.launch {
-            val r = Net.call(Api.route("site.php?action=catalog"), "GET", null, 12000)
-            val ok = r.error.isEmpty() && r.status in 200..299
-            toast(
-                when {
-                    ok && Lang.isEn() -> "Connection to site is OK"
-                    ok -> "ارتباط با سایت برقرار است"
-                    Lang.isEn() -> "Connection failed: ${r.error.ifBlank { "HTTP ${r.status}" }}"
-                    else -> "ارتباط برقرار نشد: ${r.error.ifBlank { "HTTP ${r.status}" }}"
-                }
-            )
+            val cfg = Net.call(Api.route("app-config.php"), "GET", null, 12000)
+            val ser = Net.call(Api.route("serial.php?action=ping"), "GET", null, 12000)
+            val cfgOk = cfg.error.isEmpty() && cfg.status in 200..299
+            val serOk = ser.error.isEmpty() && ser.status in 200..299 &&
+                try { org.json.JSONObject(ser.body).optBoolean("ok", false) } catch (_: Exception) { false }
+            val msg = when {
+                cfgOk && serOk && Lang.isEn() -> "Site is OK: config and serial service both answer"
+                cfgOk && serOk -> "ارتباط با سایت سالم است: پیکربندی و سرویس سریال جواب دادند"
+                !cfgOk && !serOk && Lang.isEn() -> "Site unreachable: ${cfg.error.ifBlank { "HTTP ${cfg.status}" }}"
+                !cfgOk && !serOk -> "سایت در دسترس نیست: ${cfg.error.ifBlank { "HTTP ${cfg.status}" }}"
+                !serOk && Lang.isEn() -> "Serial service error: HTTP ${ser.status} ${ser.body.take(80)}"
+                !serOk -> "سرویس سریال خطا داد: HTTP ${ser.status} ${ser.body.take(80)}"
+                Lang.isEn() -> "Config service error: HTTP ${cfg.status}"
+                else -> "سرویس پیکربندی خطا داد: HTTP ${cfg.status}"
+            }
+            toast(msg)
+            LogBook.add("site", msg)
         }
     }
 

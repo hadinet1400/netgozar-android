@@ -46,7 +46,9 @@ fun SanctionScreen(ui: AppState.Ui) {
     var mode by remember { mutableStateOf(Prefs.sanctionMode) }
     var manual by remember { mutableStateOf("") }
 
-    val list = SanctionSites.all(Prefs.sanctionCustomList())
+    // فهرست پایه + فهرستی که از سایت آمده + دستی‌های کاربر (بدون تکرار)
+    val list = (SanctionSites.all(Prefs.sanctionCustomList()) + ui.sanctionSiteList)
+        .distinctBy { it.domain }
     val shown = list.filter { s ->
         (cat.isBlank() || s.cat == cat) && (
             query.isBlank() ||
