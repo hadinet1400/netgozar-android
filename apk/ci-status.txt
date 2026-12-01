@@ -1,64 +1,9 @@
-== checkout ==
-/home/runner/work/netgozar-android/netgozar-android
-total 104
-drwxr-xr-x 12 runner runner  4096 Dec  1 19:34 .
-drwxr-xr-x  3 runner runner  4096 Dec  1 19:34 ..
-drwxr-xr-x  7 runner runner  4096 Dec  1 19:34 .git
--rw-r--r--  1 runner runner    75 Dec  1 19:34 .gitattributes
-drwxr-xr-x  3 runner runner  4096 Dec  1 19:34 .github
--rw-r--r--  1 runner runner    25 Dec  1 19:34 .gitignore
--rw-r--r--  1 runner runner 41575 Dec  1 19:34 README-fa.md
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 apk
--rw-r--r--  1 runner runner    67 Dec  1 19:34 ci-status.txt
-drwxr-xr-x  5 runner runner  4096 Dec  1 19:34 netgozar-android
-drwxr-xr-x  9 runner runner  4096 Dec  1 19:34 netgozar-api
-drwxr-xr-x  8 runner runner  4096 Dec  1 19:34 netgozar-app
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 outputs
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 site
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 tools
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 uploads
-runner: Linux
-ANDROID_HOME=/usr/local/lib/android/sdk
-ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
-
-== java ==
-openjdk version "17.0.21.1" 2026-11-17
-OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
-OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
-JAVA_HOME=/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-
-== project: netgozar-android ==
-total 148
-drwxr-xr-x  5 runner runner  4096 Dec  1 19:34 .
-drwxr-xr-x 12 runner runner  4096 Dec  1 19:34 ..
--rw-r--r--  1 runner runner   219 Dec  1 19:34 .gitignore
-drwxr-xr-x  2 runner runner  4096 Dec  1 19:34 .vscode
--rw-r--r--  1 runner runner  2939 Dec  1 19:34 README-GITHUB.md
--rw-r--r--  1 runner runner 17478 Dec  1 19:34 README-fa.md
-drwxr-xr-x  4 runner runner  4096 Dec  1 19:34 app
--rw-r--r--  1 runner runner 13851 Dec  1 19:34 build-android.bat
--rw-r--r--  1 runner runner 17293 Dec  1 19:34 build-now.bat
--rw-r--r--  1 runner runner   142 Dec  1 19:34 build.gradle.kts
--rwxr-xr-x  1 runner runner  2945 Dec  1 19:34 ci-build.sh
--rw-r--r--  1 runner runner 11338 Dec  1 19:34 fetch-sdk-zips.bat
-drwxr-xr-x  3 runner runner  4096 Dec  1 19:34 gradle
--rw-r--r--  1 runner runner   185 Dec  1 19:34 gradle.properties
--rwxr-xr-x  1 runner runner  8714 Dec  1 19:34 gradlew
--rw-r--r--  1 runner runner  2940 Dec  1 19:34 gradlew.bat
--rw-r--r--  1 runner runner   328 Dec  1 19:34 settings.gradle.kts
--rw-r--r--  1 runner runner  2435 Dec  1 19:34 setup-ci.sh
--rw-r--r--  1 runner runner  5968 Dec  1 19:34 setup-sdk.bat
--rw-r--r--  1 runner runner  5934 Dec  1 19:34 use-local-sdk.bat
-total 51M
--rw-r--r-- 1 runner runner 51M Dec  1 19:34 libxray.aar
-
-== build log tail ==
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  1 19:34 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  1 20:06 libxray.aar
 sdk: /usr/local/lib/android/sdk
-build: assembleDebug
+build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
 ............10%.............20%.............30%.............40%............50%.............60%.............70%.............80%.............90%............100%
 
@@ -74,36 +19,49 @@ For more details see https://docs.gradle.org/8.7/release-notes.html
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 > Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:buildKotlinToolingMetadata
+> Task :app:mergeReleaseNativeLibs
 > Task :app:checkKotlinGradlePluginConfigurationErrors
-> Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:packageDebugResources
-> Task :app:mergeDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
-> Task :app:javaPreCompileDebug
-> Task :app:mergeDebugShaders
-> Task :app:compileDebugShaders NO-SOURCE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
-> Task :app:processDebugResources
-> Task :app:desugarDebugFileDependencies
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugStartupProfile
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
+> Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseDuplicateClasses
 
-> Task :app:compileDebugKotlin
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
+
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:javaPreCompileRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseStartupProfile
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:processReleaseResources
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+
+> Task :app:compileReleaseKotlin
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:131:24 Variable 'password' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:133:20 Variable 'port' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:193:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
@@ -115,28 +73,22 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:70:73 Unnecessary non-null assertion (!!) on a non-null receiver of type Diagnostics.Report
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:146:9 Variable 'ctx' is never used
 
-> Task :app:compileDebugJavaWithJavac
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:processDebugJavaRes
-> Task :app:mergeLibDexDebug
-> Task :app:mergeDebugJniLibFolders
-> Task :app:mergeProjectDexDebug
-> Task :app:mergeDebugNativeLibs
-> Task :app:mergeDebugJavaResource
-> Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:processReleaseJavaRes
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:mergeReleaseJavaResource
+> Task :app:minifyReleaseWithR8
+> Task :app:compileReleaseArtProfile
+> Task :app:shrinkReleaseRes
+> Task :app:optimizeReleaseResources
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
 
-> Task :app:stripDebugDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
-
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-
-BUILD SUCCESSFUL in 2m 19s
-39 actionable tasks: 39 executed
+BUILD SUCCESSFUL in 2m 14s
+46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 82M Dec  1 19:37 app/build/outputs/apk/debug/app-debug.apk
+-rw-r--r-- 1 runner runner 34M Dec  1 20:08 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  1 20:08 app/build/outputs/apk/release/app-arm64-v8a-release.apk
