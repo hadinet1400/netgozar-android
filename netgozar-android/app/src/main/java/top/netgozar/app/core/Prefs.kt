@@ -87,6 +87,11 @@ object Prefs {
         get() = s().getBoolean("notify_new", true)
         set(v) = s().edit().putBoolean("notify_new", v).apply()
 
+    /** نمایش سرعت لحظه‌ای دانلود/آپلود داخل اعلان */
+    var notifySpeed: Boolean
+        get() = s().getBoolean("notify_speed", true)
+        set(v) = s().edit().putBoolean("notify_speed", v).apply()
+
     /* ---------------- سرورها ---------------- */
     fun servers(): MutableList<Server> {
         val out = mutableListOf<Server>()

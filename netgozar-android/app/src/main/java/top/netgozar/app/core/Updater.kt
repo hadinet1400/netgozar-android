@@ -35,10 +35,23 @@ object Updater {
                 }
             }
         }
-        // ۳) پیکربندی برنامه
+        // ۳) پیکربندی برنامه (بلوک android که پنل سایت می‌دهد)
         runCatching {
             val (res, obj) = Api.callRoute("app-config.php", "GET", null, 10000)
             if (res.error.isEmpty() && obj != null) {
+                val a = obj.optJSONObject("android")
+                if (a != null) {
+                    val v = a.optString("version", "")
+                    if (v.isNotBlank()) {
+                        // لینک مناسب همین گوشی: ۶۴ بیتی یا ۳۲ بیتی
+                        val arm64 = android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+                        val direct = if (arm64) a.optString("arm64", "") else a.optString("arm32", "")
+                        val url = direct.ifBlank {
+                            a.optString("url", "").ifBlank { a.optString("arm64", a.optString("arm32", "")) }
+                        }
+                        return build(current, v, a.optString("notes", ""), url)
+                    }
+                }
                 val v = obj.optString("androidVersion", obj.optString("appVersion", ""))
                 if (v.isNotBlank()) {
                     return build(current, v, obj.optString("androidNotes", ""), obj.optString("androidUrl", ""))

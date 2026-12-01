@@ -63,6 +63,8 @@ class TunnelService : VpnService() {
     private var lastSentUp = 0L
     private var lastSentDown = 0L
     private var lastReportAt = 0L
+    @Volatile private var lastSpeedUp = 0L
+    @Volatile private var lastSpeedDown = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -216,13 +218,54 @@ class TunnelService : VpnService() {
         }, "ng-tunnel").apply { isDaemon = true; start() }
     }
 
+    /** متن اعلان: سرعت لحظه‌ای دانلود و آپلود، و در حالت بی‌کاری مقدار کل */
+    private fun liveText(up: Long, down: Long): String {
+        val en = Prefs.language == "en"
+        val upSpeed = lastSpeedUp
+        val downSpeed = lastSpeedDown
+        return if (downSpeed > 0 || upSpeed > 0) {
+            if (en) "↓ ${speedText(downSpeed)}   ↑ ${speedText(upSpeed)}"
+            else "↓ ${speedText(downSpeed)}   ↑ ${speedText(upSpeed)}"
+        } else {
+            if (en) "Connected · ↓ ${bytes(down)}  ↑ ${bytes(up)}"
+            else "متصل · ↓ ${bytes(down)}  ↑ ${bytes(up)}"
+        }
+    }
+
+    private fun bytes(v: Long): String = when {
+        v >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", v / 1073741824.0)
+        v >= 1L shl 20 -> String.format(java.util.Locale.US, "%.1f MB", v / 1048576.0)
+        v >= 1024 -> String.format(java.util.Locale.US, "%.0f KB", v / 1024.0)
+        else -> "$v B"
+    }
+
+    private fun speedText(perSec: Long): String = when {
+        perSec >= 1L shl 20 -> String.format(java.util.Locale.US, "%.1f MB/s", perSec / 1048576.0)
+        perSec >= 1024 -> String.format(java.util.Locale.US, "%.0f KB/s", perSec / 1024.0)
+        else -> "$perSec B/s"
+    }
+
     private fun loop() {
         var ticks = 0
+        var prevUp = 0L
+        var prevDown = 0L
+        var prevAt = System.currentTimeMillis()
         while (active) {
             Thread.sleep(2000)
             val (up, down) = traffic()
+            val now = System.currentTimeMillis()
+            val dt = ((now - prevAt).coerceAtLeast(1)) / 1000.0
+            // سرعت فقط وقتی معنا دارد که شمارنده‌ها جلو رفته باشند
+            lastSpeedUp = ((up - prevUp).coerceAtLeast(0) / dt).toLong()
+            lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
+            prevUp = up; prevDown = down; prevAt = now
+
             VpnState.traffic(up, down)
-            if (++ticks % 30 == 0) notifyText(getString(R.string.vpn_running))
+            VpnState.speeds(lastSpeedUp, lastSpeedDown)
+
+            if (Prefs.notifySpeed) notifyText(liveText(up, down))
+            else if (++ticks % 30 == 0) notifyText(getString(R.string.vpn_running))
+
             if (System.currentTimeMillis() - lastReportAt >= REPORT_MS) reportUsage(up, down)
         }
     }

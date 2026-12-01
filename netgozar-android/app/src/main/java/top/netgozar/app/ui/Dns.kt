@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.DnsCatalog
+import top.netgozar.app.core.DnsPingPresets
 import top.netgozar.app.core.Prefs
 
 @Composable
@@ -130,6 +131,51 @@ fun DnsScreen(ui: AppState.Ui) {
                         uncheckedBorderColor = NG.Line2
                     )
                 )
+            }
+        }
+
+        // ---- پینگ DNS ----
+        NgCard(title = tr("تست پینگ DNS", "DNS ping test")) {
+            Text(
+                tr("سرعت پاسخ DNSهای پرکاربرد را اندازه می‌گیرد؛ سبز یعنی جواب داده و سریع است.",
+                    "Measures how fast common DNS servers answer; green means it replied quickly."),
+                fontSize = 11.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(
+                    if (ui.dnsPinging) tr("در حال تست…", "Testing…") else tr("تست همه", "Test all"),
+                    modifier = Modifier.weight(1f),
+                    enabled = !ui.dnsPinging
+                ) { AppState.pingDns(DnsPingPresets.all()) }
+                GhostButton(tr("تست انتخاب‌شده", "Test selected"), modifier = Modifier.weight(1f)) {
+                    val p = DnsCatalog.byId(providerId)
+                    val list = if (p != null) listOf(p.primary, p.secondary) else listOf(customP, customS)
+                    AppState.pingDns(list)
+                }
+            }
+            if (ui.dnsPings.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                ui.dnsPings.sortedWith(compareBy({ !it.ok }, { it.ms })).forEach { r ->
+                    val color = when {
+                        !r.ok -> NG.Danger
+                        r.ms < 80 -> NG.Ok
+                        r.ms < 180 -> NG.Amber
+                        else -> NG.Muted
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Dot(color)
+                        Spacer(Modifier.width(8.dp))
+                        Text(r.server, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f))
+                        Text(
+                            if (r.ok) "${r.ms} ms" else tr("بی‌پاسخ", "no reply"),
+                            fontSize = 11.5.sp, color = color, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 

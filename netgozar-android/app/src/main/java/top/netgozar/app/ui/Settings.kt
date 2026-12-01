@@ -100,6 +100,12 @@ fun SettingsScreen(ui: AppState.Ui) {
             SwitchRow(stringResource(R.string.kill_switch), killS) { killS = it; Prefs.killSwitch = it }
             Spacer(Modifier.height(8.dp))
             SwitchRow(stringResource(R.string.notifications), notifyN) { notifyN = it; Prefs.notifyNew = it }
+            Spacer(Modifier.height(8.dp))
+            var notifyS by remember { mutableStateOf(Prefs.notifySpeed) }
+            SwitchRow(
+                if (en) "Download / upload speed in the notification" else "سرعت دانلود و آپلود در اعلان",
+                notifyS
+            ) { notifyS = it; Prefs.notifySpeed = it }
         }
 
         // ---- عیب‌یابی ----
