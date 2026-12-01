@@ -1,6 +1,7 @@
 package top.netgozar.app.vpn
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -208,15 +209,19 @@ class TunnelService : VpnService() {
         return tx to rx
     }
 
-    private fun detectIface(): String? = try {
-        val list = NetworkInterface.getNetworkInterfaces() ?: return null
-        for (n in list) {
-            if (!n.isUp) continue
-            val has = n.interfaceAddresses.any { it.address?.hostAddress?.contains("10.10.0.2") == true }
-            if (has) return n.name
+    private fun detectIface(): String? {
+        return try {
+            val list = NetworkInterface.getNetworkInterfaces() ?: return null
+            for (n in list) {
+                if (!n.isUp) continue
+                val has = n.interfaceAddresses.any { it.address?.hostAddress?.contains("10.10.0.2") == true }
+                if (has) return n.name
+            }
+            "tun0"
+        } catch (_: Exception) {
+            "tun0"
         }
-        "tun0"
-    } catch (_: Exception) { "tun0" }
+    }
 
     private fun readStat(name: String, file: String): Long = try {
         File("/sys/class/net/$name/statistics/$file").readText().trim().toLong()
