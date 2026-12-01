@@ -103,9 +103,31 @@ REM ---------------------------------------------------------------
 REM 2) Android SDK  (uses an installed SDK first)
 REM ---------------------------------------------------------------
 set "SYS_SDK="
-if defined ANDROID_HOME if exist "%ANDROID_HOME%\platforms\android-34\android.jar" set "SYS_SDK=%ANDROID_HOME%"
-if not defined SYS_SDK if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platforms\android-34\android.jar" set "SYS_SDK=%ANDROID_SDK_ROOT%"
-if not defined SYS_SDK if exist "%LOCALAPPDATA%\Android\Sdk\platforms\android-34\android.jar" set "SYS_SDK=%LOCALAPPDATA%\Android\Sdk"
+for %%S in (
+  "%ANDROID_HOME%"
+  "%ANDROID_SDK_ROOT%"
+  "%LOCALAPPDATA%\Android\Sdk"
+  "%LOCALAPPDATA%\Android\sdk"
+  "C:\Android\Sdk"
+  "C:\Android\sdk"
+  "C:\Android\android-sdk"
+  "D:\Android\Sdk"
+  "D:\Android\sdk"
+  "%ProgramFiles%\Android\Sdk"
+  "%ProgramFiles(x86)%\Android\android-sdk"
+) do (
+  if not defined SYS_SDK if exist "%%~S\platforms\android-34\android.jar" set "SYS_SDK=%%~S"
+)
+if not defined SYS_SDK (
+  echo       Searching for a local Android SDK, this may take a moment...
+  del /q "%TEMP%\ng_sdk.txt" 2>nul
+  powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$p = Get-ChildItem -Path $env:LOCALAPPDATA -Filter android.jar -Recurse -ErrorAction SilentlyContinue |" ^
+    "     Where-Object { $_.FullName -match 'platforms\\\\android-34' } | Select-Object -First 1;" ^
+    "if ($p) { $sdk = Split-Path (Split-Path (Split-Path $p.FullName)); Set-Content -Path (Join-Path $env:TEMP 'ng_sdk.txt') -Value $sdk }"
+  if exist "%TEMP%\ng_sdk.txt" for /f "usebackq delims=" %%S in ("%TEMP%\ng_sdk.txt") do set "SYS_SDK=%%S"
+  del /q "%TEMP%\ng_sdk.txt" 2>nul
+)
 if defined SYS_SDK (
   echo [2/5] Using installed Android SDK: !SYS_SDK!
   set "SDK_DIR=!SYS_SDK!"
@@ -161,14 +183,22 @@ if not exist "%SDKMAN%" (
 set "ANDROID_HOME=%SDK_DIR%"
 set "ANDROID_SDK_ROOT=%SDK_DIR%"
 
-echo [3/5] Installing SDK 34 - about 600 MB, please wait...
+echo [3/5] Checking SDK 34 components...
 if exist "%SDK_DIR%\platforms\android-34\android.jar" if exist "%SDK_DIR%\build-tools\34.0.0" goto :sdk_done
+if not exist "%SDKMAN%" (
+  echo       [!] sdkmanager not found - continuing with the SDK as it is.
+  echo       If the build below says "platform 34 missing", a VPN is needed once
+  echo       to fetch it, or install it from Android Studio's SDK Manager.
+  goto :sdk_done
+)
+echo       Installing missing pieces - about 600 MB, please wait...
 > "%ROOT%\yes.txt" (for /l %%i in (1,1,60) do @echo y)
 call "%SDKMAN%" --sdk_root="%SDK_DIR%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
 del /q "%ROOT%\yes.txt" 2>nul
 call "%SDKMAN%" --sdk_root="%SDK_DIR%" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 if not exist "%SDK_DIR%\platforms\android-34\android.jar" (
-  echo [X] SDK install did not finish. If dl.google.com is blocked, use a VPN and run again.
+  echo [X] SDK install did not finish. dl.google.com looks blocked.
+  echo     Turn on a VPN and run this file again, then it will continue from here.
   pause & exit /b 1
 )
 :sdk_done
