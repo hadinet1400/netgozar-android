@@ -130,7 +130,7 @@ object DnsPing {
 
     /** پینگ چند سرور هم‌زمان؛ خروجی به همان ترتیب ورودی برمی‌گردد */
     fun pingAll(servers: List<String>, timeoutMs: Int = 2500): List<Result> {
-        val list = servers.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(16)
+        val list = servers.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (list.isEmpty()) return emptyList()
         val results = java.util.concurrent.ConcurrentHashMap<String, Result>()
         val threads = list.map { s ->

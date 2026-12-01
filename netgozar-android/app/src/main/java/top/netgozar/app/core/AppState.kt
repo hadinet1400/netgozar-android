@@ -106,6 +106,11 @@ object AppState {
         }
         refreshIp()
         loadSanctionSites()
+        // مشخصات دستگاه در پنل سایت ثبت می‌شود تا مدیر بتواند اعلان/سرور بفرستد
+        scope.launch {
+            Prefs.launchCount = Prefs.launchCount + 1
+            try { Api.registerDevice() } catch (_: Throwable) { }
+        }
     }
 
     /* ---------------- زبان ---------------- */
@@ -196,7 +201,7 @@ object AppState {
                     s.id = prev?.id ?: s.id
                     s.favorite = prev?.favorite ?: favKeys.contains(k)
                     // سرور تازه در گروه همان اشتراک می‌رود؛ سرور قبلی گروه خودش را نگه می‌دارد
-                    s.group = prev?.group ?: subGroup
+                    s.group = prev?.group?.takeIf { it.isNotBlank() } ?: subGroup
                     s.fromSub = true
                     merged.add(s)
                 }
@@ -477,7 +482,7 @@ object AppState {
     /** پینگ واقعی DNS برای سرورهای انتخاب‌شده و پرکاربرد */
     fun pingDns(servers: List<String>) {
         if (flow.value.dnsPinging) return
-        val list = servers.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(24)
+        val list = servers.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (list.isEmpty()) return
         upd { it.copy(dnsPinging = true, dnsPings = emptyList()) }
         scope.launch {
@@ -577,9 +582,10 @@ object AppState {
         if (running) {
             // چند لحظه صبر تا مسیر تونل کامل بالا بیاید
             scope.launch {
-                kotlinx.coroutines.delay(1500)
+                kotlinx.coroutines.delay(2000)
+                val outside = IpInfo.beforeTunnel
                 val tunnel = try { IpInfo.fetch() } catch (_: Exception) { null }
-                upd { it.copy(ipTunnel = tunnel) }
+                upd { it.copy(ipTunnel = tunnel, ipNow = outside ?: it.ipNow) }
             }
         } else {
             upd { it.copy(ipTunnel = null) }

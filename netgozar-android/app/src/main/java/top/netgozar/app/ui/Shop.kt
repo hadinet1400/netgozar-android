@@ -65,14 +65,13 @@ fun ShopScreen(ui: AppState.Ui) {
         Spacer(Modifier.height(4.dp))
 
         if (!Prefs.hasSerial) {
-            NgCard(title = tr("برای خرید", "To buy"), icon = Icons.Filled.ShoppingCart) {
+            NgCard(title = tr("خرید بدون سریال", "Buy without a serial"), icon = Icons.Filled.ShoppingCart) {
                 Text(
-                    tr("اول سریال‌ات را در بخش «اشتراک من» فعال کن؛ سفارش به همان حساب ثبت می‌شود.",
-                        "Activate your serial under My plan first; the order is tied to that account."),
+                    tr("می‌توانی همین حالا پلن بخری؛ سفارش به شناسهٔ همین دستگاه ثبت می‌شود و پس از تأیید رسید، سریال برایت ساخته می‌شود.",
+                        "You can buy right now; the order is tied to this device ID and a serial is issued after your receipt is approved."),
                     fontSize = 12.sp, color = NG.Muted
                 )
             }
-            return@Column
         }
 
         // ---- کارت اشتراک فعلی ----

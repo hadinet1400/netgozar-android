@@ -198,19 +198,24 @@ class TunnelService : VpnService() {
                 }
                 // انتخاب برنامه‌ها: اگر کاربر چند برنامه را انتخاب کرده باشد،
                 // فقط همان‌ها از تونل عبور می‌کنند؛ وگرنه همه به‌جز خود برنامه.
+                // خود برنامه هم از تونل عبور می‌کند تا «IP تونل» همان IP خروجی سرور باشد.
+                // سوکت‌های خود هسته با protect خارج می‌مانند و حلقه ایجاد نمی‌شود.
                 val allowed = Prefs.allowedApps
-                if (allowed.isEmpty()) {
-                    try { builder.addDisallowedApplication(packageName) } catch (_: Exception) { }
-                } else {
-                    allowed.forEach { pkg ->
-                        if (pkg != packageName) {
-                            try { builder.addAllowedApplication(pkg) } catch (_: Exception) { }
-                        }
+                if (allowed.isNotEmpty()) {
+                    val set = allowed + packageName
+                    set.forEach { pkg ->
+                        try { builder.addAllowedApplication(pkg) } catch (_: Exception) { }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 29) {
                     try { builder.setMetered(false) } catch (_: Exception) { }
                 }
+                // قبل از بالا آمدن تونل، IP واقعی خوانده می‌شود تا با IP تونل مقایسه شود
+                try {
+                    top.netgozar.app.core.IpInfo.fetch(5000)?.let {
+                        top.netgozar.app.core.IpInfo.beforeTunnel = it
+                    }
+                } catch (_: Throwable) { }
                 val p = builder.establish() ?: throw IllegalStateException("اجازهٔ ساخت تونل داده نشد")
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p

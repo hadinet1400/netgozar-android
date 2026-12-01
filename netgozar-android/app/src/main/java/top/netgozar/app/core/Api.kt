@@ -239,6 +239,46 @@ object Api {
 
     /* ---------------- اطلاعات سایت ---------------- */
 
+    /**
+     * ثبت مشخصات دستگاه در پنل سایت (routes/devices.php).
+     * پنل از همین فهرست برای ارسال اعلان یا سرور به کاربر استفاده می‌کند.
+     */
+    fun registerDevice(): Boolean {
+        val ctx = Prefs.ctx ?: return false
+        return try {
+            val dm = android.util.DisplayMetrics()
+            try {
+                @Suppress("DEPRECATION")
+                (ctx.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager)
+                    .defaultDisplay.getMetrics(dm)
+            } catch (_: Throwable) { }
+            val body = JSONObject()
+                .put("install_id", Prefs.installId)
+                .put("machine_hash", Prefs.machineId)
+                .put("hostname", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                .put("os_name", "Android")
+                .put("os_release", android.os.Build.VERSION.RELEASE ?: "")
+                .put("os_arch", android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+                .put("cpu_model", android.os.Build.HARDWARE ?: "")
+                .put("app_version", top.netgozar.app.BuildConfig.VERSION_NAME)
+                .put("locale", java.util.Locale.getDefault().toString())
+                .put("timezone", java.util.TimeZone.getDefault().id)
+                .put("screen_w", dm.widthPixels)
+                .put("screen_h", dm.heightPixels)
+                .put("screen_scale", dm.density)
+                .put("serial_key", Prefs.serial)
+                .put("server_count", Prefs.servers().size)
+                .put("connected", top.netgozar.app.vpn.VpnState.flow.value.running)
+                .put("kill_switch", Prefs.killSwitch)
+                .put("game_mode", Prefs.gameMode)
+                .put("launch_count", Prefs.launchCount)
+            val (res, obj) = callRoute("devices.php?action=register", "POST", body.toString(), 15000)
+            res.error.isEmpty() && obj != null && obj.optBoolean("ok", false)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     data class SiteInfo(val botLink: String = "", val supportLink: String = "", val site: String = DEFAULT_SITE, val brand: String = "NetGozar")
 
     fun siteInfo(): SiteInfo {

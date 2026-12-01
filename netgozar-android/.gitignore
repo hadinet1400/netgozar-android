@@ -16,3 +16,7 @@ keystore.properties
 # سیستم
 .DS_Store
 Thumbs.db
+
+# کلید امضای ثابت پروژه (باید در مخزن بماند)
+!signing/
+!signing/*.p12

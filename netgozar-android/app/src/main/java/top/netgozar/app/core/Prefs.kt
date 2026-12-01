@@ -19,6 +19,8 @@ object Prefs {
         if (!::sp.isInitialized) sp = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     }
 
+    @Volatile private var appContext: Context? = null
+
     private fun s(): SharedPreferences = sp
 
     /* ---------------- سریال و دستگاه ---------------- */
@@ -47,7 +49,26 @@ object Prefs {
             return hex
         }
 
+    /** شناسهٔ نصب پایدار برای ثبت دستگاه در پنل سایت */
+    val installId: String
+        get() {
+            val saved = s().getString("install_id", "").orEmpty()
+            if (saved.isNotBlank()) return saved
+            val id = java.util.UUID.randomUUID().toString()
+            s().edit().putString("install_id", id).apply()
+            return id
+        }
+
+    /** تعداد دفعات اجرای برنامه (برای پنل) */
+    var launchCount: Int
+        get() = s().getInt("launch_count", 0)
+        set(v) { s().edit().putInt("launch_count", v).apply() }
+
+    /** دسترسی به Context برای درخواست‌های شبکه‌ای */
+    val ctx: Context? get() = appContext
+
     fun ensureIdentity(ctx: Context) {
+        appContext = ctx
         val e = s().edit()
         if (s().getString("android_id", "").isNullOrEmpty()) {
             val id = try {

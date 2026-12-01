@@ -9,6 +9,9 @@ object IpInfo {
 
     data class Info(val ip: String, val country: String = "", val source: String = "")
 
+    /** آخرین IP خوانده‌شده پیش از روشن شدن تونل (یعنی IP واقعی اینترنت) */
+    @Volatile var beforeTunnel: Info? = null
+
     /** سرویس‌های سادهٔ برگرداندن IP؛ هر کدام جواب نداد بعدی امتحان می‌شود */
     private val endpoints = listOf(
         Triple("https://api.ipify.org?format=json", "ip", "ipify"),
