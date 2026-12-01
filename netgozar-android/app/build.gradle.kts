@@ -13,8 +13,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2000
-        versionName = "2.0.0"
+        versionCode = 2100
+        versionName = "2.1.0"
     }
 
     // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.

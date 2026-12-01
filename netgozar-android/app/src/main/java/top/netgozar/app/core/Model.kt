@@ -30,6 +30,8 @@ data class Server(
     var allowInsecure: Boolean = false,
     var favorite: Boolean = false,
     var group: String = "",
+    /** از لینک اشتراک آمده (با هر بار بروزرسانی جایگزین می‌شود) */
+    var fromSub: Boolean = false,
     var raw: String = ""
 ) {
     fun key(): String = if (raw.isNotEmpty()) raw else "$type/$address/$port/$uuid$password"
@@ -44,7 +46,7 @@ data class Server(
         put("flow", flow); put("encryption", encryption)
         put("pbk", pbk); put("sid", sid); put("spx", spx)
         put("allowInsecure", allowInsecure); put("favorite", favorite)
-        put("group", group); put("raw", raw)
+        put("group", group); put("raw", raw); put("fromSub", fromSub)
     }
 
     companion object {
@@ -75,6 +77,7 @@ data class Server(
             allowInsecure = o.optBoolean("allowInsecure", false),
             favorite = o.optBoolean("favorite", false),
             group = o.optString("group", ""),
+            fromSub = o.optBoolean("fromSub", false),
             raw = o.optString("raw", "")
         )
     }

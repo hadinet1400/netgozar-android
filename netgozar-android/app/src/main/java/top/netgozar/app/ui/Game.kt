@@ -85,7 +85,7 @@ fun GameScreen(ui: AppState.Ui) {
                 installed.forEach { g ->
                     GameRow(
                         emoji = g.emoji,
-                        name = if (en) g.en else g.fa,
+                        name = g.en,
                         selected = gameId == g.id,
                         ping = pings[g.id],
                         onPing = {
@@ -145,7 +145,7 @@ fun GameScreen(ui: AppState.Ui) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Dot(if (v > 0) NG.Ok else NG.Danger)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (en) g.en else g.fa, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f))
+                        Text(g.en, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f))
                         Text(
                             if (v > 0) tr("در دسترس", "reachable") else tr("بی‌پاسخ", "no reply"),
                             fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
@@ -225,7 +225,7 @@ fun GameScreen(ui: AppState.Ui) {
                     pair.forEach { g ->
                         GameTile(
                             emoji = g.emoji,
-                            name = if (en) g.en else g.fa,
+                            name = g.en,
                             selected = gameId == g.id,
                             modifier = Modifier.weight(1f)
                         ) {

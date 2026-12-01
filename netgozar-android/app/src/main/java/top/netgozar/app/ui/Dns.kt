@@ -57,8 +57,14 @@ fun DnsScreen(ui: AppState.Ui) {
     // پینگ هر DNS جلوی خودش
     var pings by remember { mutableStateOf(mapOf<String, Long>()) }
     val pingScope = androidx.compose.runtime.rememberCoroutineScope()
+    // ویرایش/افزودن DNS سفارشی
+    var ownList by remember { mutableStateOf(Prefs.dnsCustomList()) }
+    var editId by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editP by remember { mutableStateOf("") }
+    var editS by remember { mutableStateOf("") }
 
-    val list = DnsCatalog.all.filter { p ->
+    val list = DnsCatalog.everything().filter { p ->
         (cat.isBlank() || p.category == cat) &&
             (query.isBlank() || p.name.contains(query, true) || p.primary.contains(query) || p.tag.contains(query, true))
     }
@@ -114,6 +120,97 @@ fun DnsScreen(ui: AppState.Ui) {
             }
         }
 
+        // ---- DNS اختصاصی خود کاربر ----
+        NgCard(title = tr("DNS اختصاصی من", "My own DNS")) {
+            Text(
+                tr("اگر DNS اختصاصی خریده‌ای، همین‌جا اضافه‌اش کن؛ در فهرست پایین هم می‌آید و می‌شود ویرایش یا حذفش کرد.",
+                    "If you bought a private DNS, add it here; it also appears in the list below and can be edited or removed."),
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+            Spacer(Modifier.height(9.dp))
+            NgTextField(
+                value = editName,
+                onValueChange = { editName = it },
+                placeholder = tr("نام (مثلاً DNS من)", "Name (e.g. My DNS)")
+            )
+            Spacer(Modifier.height(7.dp))
+            NgTextField(
+                value = editP,
+                onValueChange = { editP = it.trim() },
+                placeholder = tr("آدرس اصلی، مثلاً 10.1.2.3", "Primary address, e.g. 10.1.2.3"),
+                mono = true
+            )
+            Spacer(Modifier.height(7.dp))
+            NgTextField(
+                value = editS,
+                onValueChange = { editS = it.trim() },
+                placeholder = tr("آدرس دوم (اختیاری)", "Secondary (optional)"),
+                mono = true
+            )
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(
+                    if (editId == null) tr("افزودن", "Add") else tr("ذخیرهٔ ویرایش", "Save edit"),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val ipOk = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(editP) ||
+                        Regex("^[0-9a-fA-F:]{6,}$").matches(editP)
+                    if (!ipOk) {
+                        AppState.toast(tr("آدرس IP معتبر وارد کن", "Enter a valid IP address"))
+                    } else {
+                        val id = editId ?: DnsCatalog.newCustomId()
+                        val entry = top.netgozar.app.core.DnsProvider(
+                            id = id,
+                            name = editName.ifBlank { editP },
+                            primary = editP,
+                            secondary = editS,
+                            tag = tr("دستی", "custom"),
+                            category = "own"
+                        )
+                        ownList = if (editId == null) ownList + entry
+                                  else ownList.map { if (it.id == id) entry else it }
+                        Prefs.saveDnsCustom(ownList)
+                        Prefs.dnsProviderId = id
+                        Prefs.dnsPrimary = editP
+                        Prefs.dnsSecondary = editS
+                        editId = null; editName = ""; editP = ""; editS = ""
+                        AppState.toast(tr("ذخیره شد — برای اعمال، دوباره وصل شو", "Saved — reconnect to apply"))
+                    }
+                }
+                if (editId != null) {
+                    GhostButton(tr("انصراف", "Cancel"), modifier = Modifier.weight(1f)) {
+                        editId = null; editName = ""; editP = ""; editS = ""
+                    }
+                }
+            }
+            if (ownList.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                HLine()
+                Spacer(Modifier.height(8.dp))
+                ownList.forEach { d ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.name, fontSize = 12.sp, color = NG.Text, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (d.secondary.isBlank()) d.primary else "${d.primary} · ${d.secondary}",
+                                fontSize = 10.sp, color = NG.Faint,
+                                style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal)
+                            )
+                        }
+                        MiniButton(tr("ویرایش", "Edit"), null, NG.Teal) {
+                            editId = d.id; editName = d.name; editP = d.primary; editS = d.secondary
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        MiniButton(tr("حذف", "Delete"), null, NG.Danger) {
+                            ownList = ownList.filter { it.id != d.id }
+                            Prefs.saveDnsCustom(ownList)
+                            if (Prefs.dnsProviderId == d.id) Prefs.dnsProviderId = "cloudflare"
+                        }
+                    }
+                }
+            }
+        }
+
         // ---- QUIC ----
         NgCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -152,7 +249,12 @@ fun DnsScreen(ui: AppState.Ui) {
                     if (ui.dnsPinging) tr("در حال تست…", "Testing…") else tr("تست همه", "Test all"),
                     modifier = Modifier.weight(1f),
                     enabled = !ui.dnsPinging
-                ) { AppState.pingDns(DnsPingPresets.all()) }
+                ) {
+                    // همهٔ سرورهای همین فهرست (شامل DNSهای دستی) تست می‌شوند
+                    val addrs = list.flatMap { listOf(it.primary, it.secondary) }
+                        .filter { it.isNotBlank() }
+                    AppState.pingDns(addrs.ifEmpty { DnsPingPresets.all() })
+                }
                 GhostButton(tr("تست انتخاب‌شده", "Test selected"), modifier = Modifier.weight(1f)) {
                     val p = DnsCatalog.byId(providerId)
                     val list = if (p != null) listOf(p.primary, p.secondary) else listOf(customP, customS)
@@ -240,7 +342,8 @@ fun DnsScreen(ui: AppState.Ui) {
                         secondary = p.secondary,
                         tag = p.tag,
                         selected = providerId == p.id,
-                        ping = pings[p.id],
+                        ping = pings[p.id] ?: ui.dnsPings.firstOrNull { it.server == p.primary }
+                            ?.let { if (it.ok) it.ms else -1L },
                         onPing = {
                             pingScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                 val r = top.netgozar.app.core.DnsPing.ping(p.primary, 2500)

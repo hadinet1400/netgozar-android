@@ -53,6 +53,24 @@ class TunnelService : VpnService() {
             val i = Intent(ctx, TunnelService::class.java).setAction(ACTION_STOP)
             try { ctx.startService(i) } catch (_: Exception) { }
         }
+
+        /** نمونهٔ فعال سرویس؛ برای protect کردن سوکت‌های تست بیرون از تونل */
+        @Volatile private var live: TunnelService? = null
+
+        fun protectDatagram(sock: java.net.DatagramSocket): Boolean {
+            val svc = live ?: return false
+            return try { svc.protect(sock) } catch (_: Throwable) { false }
+        }
+
+        fun protectSocket(sock: java.net.Socket): Boolean {
+            val svc = live ?: return false
+            return try { svc.protect(sock) } catch (_: Throwable) { false }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        live = this
     }
 
     @Volatile private var active = false
@@ -420,6 +438,7 @@ class TunnelService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (live === this) live = null
         active = false
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }

@@ -194,14 +194,28 @@ fun ServersScreen(ui: AppState.Ui) {
                     NgTextField(
                         value = linkText,
                         onValueChange = { linkText = it },
-                        placeholder = "vless://… / vmess://… / trojan://… / ss://…",
+                        placeholder = "vless://… / vmess://… / https://… (subscription)",
                         singleLine = false, minLines = 4, mono = true, fontSize = 11.5.sp
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        tr("می‌توانی چند لینک را خط‌به‌خط بچسبانی.", "You can paste several links, one per line."),
+                        tr("چند لینک را خط‌به‌خط بچسبان، یا لینک اشتراک (https) را بگذار تا سرورهایش گرفته شوند.",
+                            "Paste several links one per line, or a subscription URL (https) to fetch its servers."),
                         fontSize = 11.sp, color = NG.Faint
                     )
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton(tr("افزودن از لینک اشتراک", "Add from subscription URL"),
+                        modifier = Modifier.fillMaxWidth()) {
+                        val url = linkText.lines().firstOrNull { it.trim().startsWith("http") }?.trim()
+                        if (url.isNullOrBlank()) {
+                            AppState.toast(tr("اول لینک اشتراک (https://…) را بگذار",
+                                "Put the subscription URL (https://…) first"))
+                        } else {
+                            AppState.addSubscriptionUrl(url)
+                            linkText = ""
+                            showAdd = false
+                        }
+                    }
                 }
             },
             confirmButton = {

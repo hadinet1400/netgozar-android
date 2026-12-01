@@ -96,6 +96,40 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
     val vpn by VpnState.flow.collectAsState()
     val ctx = LocalContext.current
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    // تاریخچهٔ صفحه‌ها برای دکمهٔ برگشت گوشی
+    var stack by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var lastBackAt by remember { mutableStateOf(0L) }
+
+    fun go(target: Page) {
+        if (target == page) return
+        stack = (stack + page.name).takeLast(30)
+        page = target
+    }
+
+    // true یعنی برگشت انجام شد؛ false یعنی در خانه هستیم
+    fun back(): Boolean {
+        if (stack.isNotEmpty()) {
+            val prev = stack.last()
+            stack = stack.dropLast(1)
+            page = runCatching { Page.valueOf(prev) }.getOrDefault(Page.HOME)
+            return true
+        }
+        if (page != Page.HOME) { page = Page.HOME; return true }
+        return false
+    }
+
+    // دکمهٔ برگشت سیستم: اول مرحلهٔ قبل، و فقط با دو بار زدن از برنامه خارج می‌شود
+    androidx.activity.compose.BackHandler(enabled = true) {
+        if (!back()) {
+            val now = System.currentTimeMillis()
+            if (now - lastBackAt < 2000) {
+                (ctx as? android.app.Activity)?.finish()
+            } else {
+                lastBackAt = now
+                AppState.toast(if (Lang.isEn()) "Press back again to exit" else "برای خروج دوباره برگشت را بزن")
+            }
+        }
+    }
     val snack = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { AppState.boot() }
@@ -134,26 +168,26 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
             topBar = {
                 TopBar(
                     ui, vpn, page,
-                    onBack = { page = Page.MORE },
+                    onBack = { back() },
                     onLanguage = {
                         AppState.setLang(if (Lang.isEn()) "fa" else "en")
                         (ctx as? android.app.Activity)?.recreate()
                     },
-                    onNotices = { page = Page.NOTICES }
+                    onNotices = { go(Page.NOTICES) }
                 )
             },
             bottomBar = {
-                BottomNav(tabs, page, ui.unread) { page = it }
+                BottomNav(tabs, page, ui.unread) { go(it) }
             }
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (page) {
-                    Page.HOME -> HomeScreen(ui, vpn, onToggleVpn, onGoServers = { page = Page.SERVERS })
+                    Page.HOME -> HomeScreen(ui, vpn, onToggleVpn, onGoServers = { go(Page.SERVERS) })
                     Page.SERVERS -> ServersScreen(ui)
                     Page.SHOP -> ShopScreen(ui)
-                    Page.ACCOUNT -> AccountScreen(ui, onBuy = { page = Page.SHOP })
+                    Page.ACCOUNT -> AccountScreen(ui, onBuy = { go(Page.SHOP) })
                     Page.NOTICES -> NoticesScreen(ui)
-                    Page.MORE -> MoreScreen(ui) { page = it }
+                    Page.MORE -> MoreScreen(ui) { go(it) }
                     Page.DNS -> DnsScreen(ui)
                     Page.ROUTING -> RoutingScreen(ui)
                     Page.GAME -> GameScreen(ui)

@@ -55,11 +55,20 @@ object DnsCatalog {
         DnsProvider("cleanbrowsing", "CleanBrowsing", "185.228.168.9", "185.228.169.9", "خانوادگی", "family")
     )
 
-    fun byId(id: String): DnsProvider? = all.firstOrNull { it.id == id }
-        ?: all.firstOrNull { it.primary == id || it.secondary == id }
+    /** DNSهای دستی خود کاربر که در صفحهٔ DNS ویرایش می‌شوند */
+    fun custom(): List<DnsProvider> = Prefs.dnsCustomList()
+
+    /** فهرست کامل: پایه + دستی‌های کاربر */
+    fun everything(): List<DnsProvider> = all + custom()
+
+    fun byId(id: String): DnsProvider? = everything().firstOrNull { it.id == id }
+        ?: everything().firstOrNull { it.primary == id || it.secondary == id }
 
     fun current(): DnsProvider =
         byId(Prefs.dnsProviderId) ?: all.first { it.id == "cloudflare" }
+
+    /** یک DNS دستی با شناسهٔ یکتا می‌سازد */
+    fun newCustomId(): String = "own-" + java.util.UUID.randomUUID().toString().take(8)
 
     fun categoryLabel(cat: String): String =
         categories.firstOrNull { it.first == cat }?.second ?: cat
