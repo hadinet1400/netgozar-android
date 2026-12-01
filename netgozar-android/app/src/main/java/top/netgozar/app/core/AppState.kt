@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -50,7 +51,14 @@ object AppState {
         val checkingUpdate: Boolean = false,
         // ---- پینگ DNS ----
         val dnsPings: List<DnsPing.Result> = emptyList(),
-        val dnsPinging: Boolean = false
+        val dnsPinging: Boolean = false,
+        // ---- IP و سایت‌های تحریمی ----
+        val ipNow: IpInfo.Info? = null,
+        val ipTunnel: IpInfo.Info? = null,
+        val ipLoading: Boolean = false,
+        val sanctionSiteList: List<SanctionSites.Site> = emptyList(),
+        val sanctionStatus: Map<String, Boolean> = emptyMap(),
+        val sanctionChecking: Boolean = false
     )
 
     val flow = MutableStateFlow(Ui())
@@ -96,6 +104,8 @@ object AppState {
             val info = Api.siteInfo()
             upd { it.copy(siteInfo = info) }
         }
+        refreshIp()
+        loadSanctionSites()
     }
 
     /* ---------------- زبان ---------------- */
@@ -215,6 +225,22 @@ object AppState {
         Prefs.selectedId = sel
         upd { it.copy(servers = list, selectedId = sel) }
         toast(if (Lang.isEn()) "$added server(s) added" else "$added سرور اضافه شد")
+    }
+
+    /**
+     * لینک اشتراک (http) که از QR اسکن شده: محتوایش گرفته و به سرورها اضافه می‌شود.
+     * اگر لینک خودش اشتراک نبود، همان متن به‌عنوان چند لینک خوانده می‌شود.
+     */
+    fun addSubscriptionUrl(url: String) {
+        scope.launch {
+            val r = try { Net.call(url, "GET", null, 20000, "v2rayN/6.45 NetGozar-Android") } catch (_: Exception) { null }
+            val body = if (r != null && r.error.isEmpty() && r.status in 200..299) r.body else ""
+            if (body.isBlank()) {
+                toast(if (Lang.isEn()) "Subscription link did not respond" else "لینک اشتراک پاسخ نداد")
+                return@launch
+            }
+            withContext(Dispatchers.Main) { addLinks(body) }
+        }
     }
 
     /* ---------------- گروه‌ها ---------------- */
@@ -459,11 +485,108 @@ object AppState {
         }
     }
 
-    private fun ping(s: Server): Long? = try {
-        val t0 = System.nanoTime()
-        Socket().use { it.connect(InetSocketAddress(s.address, s.port), 3000) }
-        (System.nanoTime() - t0) / 1_000_000
-    } catch (_: Exception) { null }
+    /**
+     * پینگ سرور بر اساس نوع انتخاب‌شده:
+     *  tcp   → اتصال خام به پورت سرور (سریع‌ترین و ساده‌ترین)
+     *  proxy → درخواست واقعی از داخل هسته (نزدیک‌ترین به تجربهٔ کاربر)
+     *  icmp  → isReachable سیستم (اگر اجازه بدهد)
+     */
+    private fun ping(s: Server): Long? {
+        val timeout = Prefs.pingTimeout
+        return when (Prefs.pingType) {
+            "proxy" -> {
+                val ms = try {
+                    top.netgozar.app.vpn.XrayEngine.probe(
+                        top.netgozar.app.vpn.XrayConfig.buildProbe(s),
+                        Prefs.pingUrl.ifBlank { "https://www.gstatic.com/generate_204" }
+                    )
+                } catch (_: Exception) { -1L }
+                if (ms > 0) ms else null
+            }
+            "icmp" -> try {
+                val t0 = System.nanoTime()
+                val addr = InetAddress.getByName(s.address)
+                if (addr.isReachable(timeout)) (System.nanoTime() - t0) / 1_000_000 else null
+            } catch (_: Exception) { null }
+            else -> try {
+                val t0 = System.nanoTime()
+                Socket().use { it.connect(InetSocketAddress(s.address, s.port), timeout) }
+                (System.nanoTime() - t0) / 1_000_000
+            } catch (_: Exception) { null }
+        }
+    }
+
+    /* ---------------- IP و سایت‌های تحریمی ---------------- */
+
+    /** IP فعلی و IP تونل را می‌گیرد */
+    fun refreshIp() {
+        if (flow.value.ipLoading) return
+        upd { it.copy(ipLoading = true) }
+        scope.launch {
+            val now = try { IpInfo.fetch() } catch (_: Exception) { null }
+            upd { it.copy(ipNow = now) }
+            // اگر تونل وصل است، همین درخواست از تونل می‌رود و IP خروجی را می‌دهد
+            val tunnel = if (top.netgozar.app.vpn.VpnState.flow.value.running) {
+                try { IpInfo.fetch() } catch (_: Exception) { null }
+            } else null
+            upd { it.copy(ipTunnel = tunnel, ipLoading = false) }
+            if (now == null) toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+        }
+    }
+
+    /** فهرست پایه + هر چه سایت داده + دستی‌های کاربر */
+    fun loadSanctionSites() {
+        scope.launch {
+            var siteList = emptyList<SanctionSites.Site>()
+            try {
+                val (res, obj) = Api.callRoute("app-config.php", "GET", null, 12000)
+                val arr = if (res.error.isEmpty() && obj != null) obj.optJSONArray("sanctionSites") else null
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        // سایت ممکن است رشته («example.com») یا شیء ({name, domain}) بدهد
+                        val raw = arr.opt(i)
+                        val o = raw as? org.json.JSONObject
+                        val d = if (o != null) o.optString("domain", o.optString("url", ""))
+                                else raw?.toString().orEmpty()
+                        val clean = d.trim().removePrefix("https://").removePrefix("http://")
+                            .substringBefore('/').removePrefix("www.")
+                        if (clean.isEmpty() || !clean.contains('.')) continue
+                        siteList = siteList + SanctionSites.Site(
+                            nameFa = o?.optString("name", "")?.ifBlank { clean } ?: clean,
+                            nameEn = o?.optString("nameEn", "")?.ifBlank { o.optString("name", clean) } ?: clean,
+                            domain = clean,
+                            cat = o?.optString("cat", "work") ?: "work"
+                        )
+                    }
+                }
+            } catch (_: Exception) { }
+            val merged = (siteList + SanctionSites.all(Prefs.sanctionCustomList()))
+                .distinctBy { it.domain }
+            upd { it.copy(sanctionSiteList = merged) }
+        }
+    }
+
+    /** بررسی دسترسی به چند دامنه به‌صورت هم‌زمان */
+    fun checkSanction(domains: List<String>) {
+        if (flow.value.sanctionChecking || domains.isEmpty()) return
+        upd { it.copy(sanctionChecking = true) }
+        scope.launch {
+            val map = HashMap<String, Boolean>()
+            val threads = domains.take(24).map { d ->
+                Thread {
+                    val ok = try { IpInfo.reachable(d, 6000) } catch (_: Exception) { false }
+                    synchronized(map) { map[d] = ok }
+                }.apply { isDaemon = true; start() }
+            }
+            threads.forEach { try { it.join(9000) } catch (_: Exception) { } }
+            upd { it.copy(sanctionStatus = map, sanctionChecking = false) }
+            val okCount = map.count { it.value }
+            toast(
+                if (Lang.isEn()) "$okCount of ${map.size} sites answered"
+                else "$okCount از ${map.size} سایت پاسخ داد"
+            )
+        }
+    }
 
     /* ---------------- اعلان‌ها ---------------- */
 

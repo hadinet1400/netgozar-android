@@ -80,7 +80,9 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     TOOLS("DIAGNOSTICS", "عیب‌یابی", "Diagnostics"),
     LOGS("LOGS", "گزارش‌ها", "Logs"),
     SETTINGS("SETTINGS", "تنظیمات", "Settings"),
-    ABOUT("ABOUT", "درباره", "About");
+    ABOUT("ABOUT", "درباره", "About"),
+    SANCTION("SANCTION", "سایت‌های تحریمی", "Blocked sites"),
+    APPS("APPS", "برنامه‌ها", "Apps");
 
     val title: String get() = if (Lang.isEn()) titleEn else titleFa
     val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == ACCOUNT || this == MORE
@@ -159,6 +161,8 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
                     Page.LOGS -> LogsScreen(ui)
                     Page.SETTINGS -> SettingsScreen(ui)
                     Page.ABOUT -> AboutScreen(ui)
+                    Page.SANCTION -> SanctionScreen(ui)
+                    Page.APPS -> AppsScreen()
                 }
             }
         }

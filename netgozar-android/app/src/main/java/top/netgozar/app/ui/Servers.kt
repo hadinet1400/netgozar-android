@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Speed
@@ -104,6 +105,14 @@ fun ServersScreen(ui: AppState.Ui) {
                     fontSize = 12.5.sp
                 )
             }
+            val scan = rememberQrScanner { text ->
+                if (text.startsWith("http://") || text.startsWith("https://")) {
+                    AppState.addSubscriptionUrl(text)
+                } else {
+                    AppState.addLinks(text)
+                }
+            }
+            SquareBtn(Icons.Filled.QrCodeScanner) { scan() }
             SquareBtn(Icons.Filled.Refresh) { AppState.refreshSub() }
             SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
             SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }

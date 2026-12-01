@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SmartToy
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.BuildConfig
 import top.netgozar.app.R
+import top.netgozar.app.core.Prefs
+import top.netgozar.app.vpn.XrayEngine
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Prefs
 
@@ -97,6 +100,31 @@ fun AboutScreen(ui: AppState.Ui) {
                     openUrl(ctx, url)
                 }
             }
+        }
+
+        // ---- شناسهٔ دستگاه و اطلاعات فنی ----
+        NgCard(title = tr("دستگاه و هسته", "Device and core")) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("شناسهٔ دستگاه (HWID)", "Device ID (HWID)"), fontSize = 12.sp, color = NG.Muted)
+                    Text(
+                        Prefs.machineId,
+                        fontSize = 11.sp, color = NG.Text,
+                        fontFamily = Mono, maxLines = 1
+                    )
+                }
+                MiniButton(tr("کپی", "Copy"), Icons.Filled.ContentCopy) {
+                    AppState.copyText(ctx, Prefs.machineId, tr("شناسهٔ دستگاه کپی شد", "Device ID copied"))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            HLine()
+            Spacer(Modifier.height(8.dp))
+            LabelValue(tr("نسخهٔ Xray", "Xray version"), XrayEngine.version().ifBlank { "—" })
+            Spacer(Modifier.height(6.dp))
+            LabelValue(tr("اندروید", "Android"), android.os.Build.VERSION.RELEASE ?: "—")
+            Spacer(Modifier.height(6.dp))
+            LabelValue(tr("مدل دستگاه", "Device model"), "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
         }
 
         NgCard(title = tr("هستهٔ اتصال", "Connection core"), icon = Icons.Filled.CheckCircle) {

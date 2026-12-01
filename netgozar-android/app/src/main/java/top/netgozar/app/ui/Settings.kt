@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -106,6 +107,83 @@ fun SettingsScreen(ui: AppState.Ui) {
                 if (en) "Download / upload speed in the notification" else "سرعت دانلود و آپلود در اعلان",
                 notifyS
             ) { notifyS = it; Prefs.notifySpeed = it }
+        }
+
+        // ---- نوع پینگ ----
+        NgCard(title = if (en) "Ping" else "پینگ", icon = Icons.Filled.Speed) {
+            var pingT by remember { mutableStateOf(Prefs.pingType) }
+            ModeRow(
+                if (en) "TCP (fastest)" else "TCP (سریع‌ترین)",
+                if (en) "Raw connection to the server port" else "اتصال خام به پورت سرور",
+                selected = pingT == "tcp"
+            ) { pingT = "tcp"; Prefs.pingType = "tcp" }
+            Spacer(Modifier.height(7.dp))
+            ModeRow(
+                if (en) "Via proxy" else "از داخل پروکسی",
+                if (en) "A real request through the core (closest to real use)" else "درخواست واقعی از داخل هسته (نزدیک‌ترین به تجربهٔ واقعی)",
+                selected = pingT == "proxy"
+            ) { pingT = "proxy"; Prefs.pingType = "proxy" }
+            Spacer(Modifier.height(7.dp))
+            ModeRow(
+                if (en) "ICMP" else "ICMP",
+                if (en) "System reachability test" else "تست دسترسی سیستم",
+                selected = pingT == "icmp"
+            ) { pingT = "icmp"; Prefs.pingType = "icmp" }
+            Spacer(Modifier.height(10.dp))
+            var timeout by remember { mutableStateOf(Prefs.pingTimeout) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (en) "Timeout" else "مهلت", fontSize = 12.sp, color = NG.Muted, modifier = Modifier.weight(1f))
+                Text("${timeout / 1000}s", fontSize = 12.sp, color = NG.Teal, fontWeight = FontWeight.Bold)
+            }
+            androidx.compose.material3.Slider(
+                value = timeout.toFloat(),
+                onValueChange = { timeout = it.toInt() },
+                onValueChangeFinished = { Prefs.pingTimeout = timeout },
+                valueRange = 1000f..15000f,
+                steps = 13,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = NG.Teal, activeTrackColor = NG.Teal,
+                    inactiveTrackColor = NG.Surface3
+                )
+            )
+            NgTextField(
+                value = Prefs.pingUrl,
+                onValueChange = { Prefs.pingUrl = it },
+                placeholder = if (en) "Test URL" else "آدرس تست",
+                mono = true
+            )
+        }
+
+        // ---- Mux ----
+        NgCard(title = "Mux", icon = Icons.Filled.Speed) {
+            var mux by remember { mutableStateOf(Prefs.muxEnabled) }
+            var conc by remember { mutableStateOf(Prefs.muxConcurrency) }
+            SwitchRow(if (en) "Multiplexing" else "ترکیب اتصال‌ها (Mux)", mux) {
+                mux = it; Prefs.muxEnabled = it
+            }
+            Text(
+                if (en) "Fewer connections and smoother browsing on high-latency links."
+                else "اتصال‌های کمتر و بارگذاری روان‌تر روی اینترنت پرتأخیر.",
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+            if (mux) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (en) "Concurrency" else "تعداد هم‌زمان", fontSize = 12.sp, color = NG.Muted, modifier = Modifier.weight(1f))
+                    Text("$conc", fontSize = 12.sp, color = NG.Teal, fontWeight = FontWeight.Bold)
+                }
+                androidx.compose.material3.Slider(
+                    value = conc.toFloat(),
+                    onValueChange = { conc = it.toInt() },
+                    onValueChangeFinished = { Prefs.muxConcurrency = conc },
+                    valueRange = 1f..32f,
+                    steps = 30,
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = NG.Teal, activeTrackColor = NG.Teal,
+                        inactiveTrackColor = NG.Surface3
+                    )
+                )
+            }
         }
 
         // ---- عیب‌یابی ----
