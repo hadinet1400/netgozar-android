@@ -182,6 +182,10 @@ object AppState {
                 val old = Prefs.servers()
                 val favKeys = old.filter { it.favorite }.map { it.key() }.toSet()
                 val groupByKey = old.associate { it.key() to it.group }
+                // هر اشتراک گروه خودش را دارد تا با سرورهای دیگر قاطی نشود
+                val subGroup = "اشتراک " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                    .format(java.util.Date())
+                Prefs.addGroup(subGroup)
                 val merged = mutableListOf<Server>()
                 var unparsed = 0
                 sub.links.forEach { link ->
@@ -191,7 +195,8 @@ object AppState {
                     val prev = old.firstOrNull { it.key() == k }
                     s.id = prev?.id ?: s.id
                     s.favorite = prev?.favorite ?: favKeys.contains(k)
-                    s.group = prev?.group ?: groupByKey[k].orEmpty()
+                    // سرور تازه در گروه همان اشتراک می‌رود؛ سرور قبلی گروه خودش را نگه می‌دارد
+                    s.group = prev?.group ?: subGroup
                     s.fromSub = true
                     merged.add(s)
                 }
@@ -213,7 +218,7 @@ object AppState {
                 Prefs.saveServers(merged)
                 val sel = Prefs.selectedId.takeIf { id -> merged.any { it.id == id } } ?: merged.firstOrNull()?.id.orEmpty()
                 Prefs.selectedId = sel
-                upd { it.copy(servers = merged, selectedId = sel, loadingSub = false) }
+                upd { it.copy(servers = merged, selectedId = sel, loadingSub = false, groups = Prefs.groups()) }
                 if (!silent) toast(
                     if (Lang.isEn()) "${merged.size} servers loaded" else "${merged.size} سرور بارگذاری شد"
                 )
@@ -426,6 +431,15 @@ object AppState {
         upd { it.copy(servers = list, selectedId = sel) }
     }
 
+    /** حذف همهٔ سرورها (و گروه‌ها) با یک تأیید از رابط کاربری */
+    fun deleteAllServers() {
+        Prefs.saveServers(emptyList())
+        Prefs.selectedId = ""
+        Prefs.saveGroups(mutableListOf())
+        upd { it.copy(servers = emptyList(), selectedId = "", groups = emptyList()) }
+        toast(if (Lang.isEn()) "All servers removed" else "همهٔ سرورها حذف شدند")
+    }
+
     fun toggleFavorite(id: String) {
         val list = Prefs.servers()
         val s = list.firstOrNull { it.id == id } ?: return
@@ -539,19 +553,36 @@ object AppState {
 
     /* ---------------- IP و سایت‌های تحریمی ---------------- */
 
-    /** IP فعلی و IP تونل را می‌گیرد */
+    /** IP فعلی (بدون تونل) و IP خروجی تونل را می‌گیرد */
     fun refreshIp() {
         if (flow.value.ipLoading) return
         upd { it.copy(ipLoading = true) }
         scope.launch {
+            val running = top.netgozar.app.vpn.VpnState.flow.value.running
             val now = try { IpInfo.fetch() } catch (_: Exception) { null }
             upd { it.copy(ipNow = now) }
-            // اگر تونل وصل است، همین درخواست از تونل می‌رود و IP خروجی را می‌دهد
+            // وقتی تونل وصل است، همین درخواست از تونل می‌رود و IP خروجی سرور را می‌دهد
             val tunnel = if (top.netgozar.app.vpn.VpnState.flow.value.running) {
                 try { IpInfo.fetch() } catch (_: Exception) { null }
             } else null
             upd { it.copy(ipTunnel = tunnel, ipLoading = false) }
-            if (now == null) toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+            if (now == null && !running) {
+                toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+            }
+        }
+    }
+
+    /** بعد از هر تغییر وضعیت تونل صدا زده می‌شود تا IP تازه خوانده شود */
+    fun onTunnelChanged(running: Boolean) {
+        if (running) {
+            // چند لحظه صبر تا مسیر تونل کامل بالا بیاید
+            scope.launch {
+                kotlinx.coroutines.delay(1500)
+                val tunnel = try { IpInfo.fetch() } catch (_: Exception) { null }
+                upd { it.copy(ipTunnel = tunnel) }
+            }
+        } else {
+            upd { it.copy(ipTunnel = null) }
         }
     }
 

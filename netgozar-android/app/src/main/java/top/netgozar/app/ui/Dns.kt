@@ -262,27 +262,12 @@ fun DnsScreen(ui: AppState.Ui) {
                 }
             }
             if (ui.dnsPings.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                ui.dnsPings.sortedWith(compareBy({ !it.ok }, { it.ms })).forEach { r ->
-                    val color = when {
-                        !r.ok -> NG.Danger
-                        r.ms < 80 -> NG.Ok
-                        r.ms < 180 -> NG.Amber
-                        else -> NG.Muted
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Dot(color)
-                        Spacer(Modifier.width(8.dp))
-                        Text(r.server, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f))
-                        Text(
-                            if (r.ok) "${r.ms} ms" else tr("بی‌پاسخ", "no reply"),
-                            fontSize = 11.5.sp, color = color, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("نتیجه روی هر سرور در فهرست پایین نوشته شد؛ همان‌جا ببین.",
+                        "Results are shown next to each server in the list below."),
+                    fontSize = 10.5.sp, color = NG.Faint
+                )
             }
         }
 

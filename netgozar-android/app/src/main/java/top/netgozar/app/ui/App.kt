@@ -133,6 +133,8 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
     val snack = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { AppState.boot() }
+    // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
+    LaunchedEffect(vpn.running) { AppState.onTunnelChanged(vpn.running) }
     LaunchedEffect(ui.busy) {
         val msg = ui.busy
         if (msg.isNotEmpty()) {

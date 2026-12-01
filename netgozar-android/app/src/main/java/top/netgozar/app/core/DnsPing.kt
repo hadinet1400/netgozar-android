@@ -18,21 +18,32 @@ object DnsPing {
 
     data class Result(val server: String, val ms: Long, val ok: Boolean, val via: String = "")
 
-    private const val QUERY_NAME = "example.com"
 
-    /** پرس‌وجوی UDP با سوکت محافظت‌شده */
+    /** نام‌هایی که به‌ترتیب پرسیده می‌شوند؛ اگر اولی فیلتر بود دومی امتحان می‌شود */
+    private val QUERY_NAMES = listOf("example.com", "cloudflare.com", "google.com")
+
+    /**
+     * پرس‌وجوی UDP با سوکت محافظت‌شده.
+     * دو تلاش با دو نام مختلف انجام می‌شود؛ بعضی شبکه‌ها فقط نام خاصی را
+     * بلاک می‌کنند و نتیجه «بی‌پاسخ» کاذب می‌شد.
+     */
     fun ping(server: String, timeoutMs: Int = 2500): Result {
         val clean = server.trim().removePrefix("[").removeSuffix("]")
         if (clean.isEmpty()) return Result(server, -1, false)
 
-        val udp = pingUdp(clean, timeoutMs)
-        if (udp.ok) return udp
-        // بعضی شبکه‌ها UDP را می‌بندند؛ روی TCP دوباره امتحان می‌شود
+        var best: Result? = null
+        for (name in QUERY_NAMES) {
+            val r = pingUdp(clean, name, timeoutMs)
+            if (r.ok) return r
+            if (best == null || (r.via.isNotEmpty() && best.via.isEmpty())) best = r
+        }
+        // بعضی شبکه‌ها UDP را کامل می‌بندند؛ روی TCP دوباره امتحان می‌شود
         val tcp = pingTcp(clean, timeoutMs)
-        return if (tcp.ok) tcp else Result(clean, -1, false, udp.via)
+        if (tcp.ok) return tcp
+        return Result(clean, -1, false, best?.via ?: "udp")
     }
 
-    private fun pingUdp(server: String, timeoutMs: Int): Result {
+    private fun pingUdp(server: String, queryName: String, timeoutMs: Int): Result {
         val t0 = System.nanoTime()
         var sock: DatagramSocket? = null
         return try {
@@ -40,7 +51,7 @@ object DnsPing {
             // بیرون از تونل: وگرنه پرس‌وجو به resolver داخلی Xray می‌رسد
             val protected = top.netgozar.app.vpn.TunnelService.protectDatagram(sock)
             sock.soTimeout = timeoutMs
-            val q = buildQuery(QUERY_NAME)
+            val q = buildQuery(queryName)
             sock.send(DatagramPacket(q, q.size, InetSocketAddress(server, 53)))
             val buf = ByteArray(512)
             val reply = DatagramPacket(buf, buf.size)
@@ -58,7 +69,7 @@ object DnsPing {
     private fun pingTcp(server: String, timeoutMs: Int): Result {
         val t0 = System.nanoTime()
         return try {
-            val q = buildQuery(QUERY_NAME)
+            val q = buildQuery(QUERY_NAMES[0])
             val framed = byteArrayOf(((q.size shr 8) and 0xFF).toByte(), (q.size and 0xFF).toByte()) + q
             val s = Socket()
             top.netgozar.app.vpn.TunnelService.protectSocket(s)

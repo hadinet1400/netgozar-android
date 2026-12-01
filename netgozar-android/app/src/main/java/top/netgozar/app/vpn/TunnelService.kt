@@ -83,6 +83,9 @@ class TunnelService : VpnService() {
     private var lastReportAt = 0L
     @Volatile private var lastSpeedUp = 0L
     @Volatile private var lastSpeedDown = 0L
+    // عدد پایهٔ شمارندهٔ سیستم در لحظهٔ اتصال
+    @Volatile private var baseRx = -1L
+    @Volatile private var baseTx = -1L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -169,6 +172,13 @@ class TunnelService : VpnService() {
             return
         }
         VpnState.setConnecting(server.id, server.name)
+        // پایهٔ شمارنده در همین لحظه گرفته می‌شود تا آمار از صفر شروع شود
+        baseRx = -1L
+        baseTx = -1L
+        try {
+            baseRx = android.net.TrafficStats.getTotalRxBytes()
+            baseTx = android.net.TrafficStats.getTotalTxBytes()
+        } catch (_: Throwable) { }
         active = true
         worker = Thread({
             try {
@@ -301,11 +311,32 @@ class TunnelService : VpnService() {
 
     private var zeroTicks = 0
 
+    /**
+     * آمار ترافیک.
+     *
+     * خواندن /sys/class/net/... روی اندروید معمولاً با SELinux رد می‌شود و همیشه
+     * صفر برمی‌گردد؛ برای همین از TrafficStats خود اندروید استفاده می‌کنیم که
+     * شمارندهٔ کل دستگاه است و همیشه خوانا. اختلافش با عدد شروع اتصال، همان
+     * حجم رد و بدل‌شده از زمان وصل شدن است.
+     */
     private fun traffic(): Pair<Long, Long> {
+        // ۱) شمارندهٔ سیستم
+        try {
+            val rxTotal = android.net.TrafficStats.getTotalRxBytes()
+            val txTotal = android.net.TrafficStats.getTotalTxBytes()
+            if (rxTotal >= 0 && txTotal >= 0) {
+                if (baseRx < 0 || rxTotal < baseRx) baseRx = rxTotal
+                if (baseTx < 0 || txTotal < baseTx) baseTx = txTotal
+                val rx = (rxTotal - baseRx).coerceAtLeast(0)
+                val tx = (txTotal - baseTx).coerceAtLeast(0)
+                if (rx > 0 || tx > 0) return tx to rx
+            }
+        } catch (_: Throwable) { }
+
+        // ۲) اگر سیستم عدد نداد، آمار رابط تونل امتحان می‌شود
         var name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return 0L to 0L
         var rx = readStat(name, "rx_bytes")
         var tx = readStat(name, "tx_bytes")
-        // اگر چند بار صفر ماند یعنی رابط اشتباه است؛ دوباره شناسایی می‌شود
         if (rx == 0L && tx == 0L) {
             if (++zeroTicks >= 4) {
                 zeroTicks = 0
