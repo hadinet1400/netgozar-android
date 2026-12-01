@@ -107,7 +107,7 @@ object AppState {
     fun activate(raw: String) {
         val serial = raw.trim().uppercase().replace(" ", "")
         if (!Prefs.SERIAL_RE.matches(serial)) {
-            toast(Lang.isEn() ? "Serial format is not valid (NG-XXXX-XXXX-XXXX)" : "فرمت سریال درست نیست (نمونه: NG-A1B2-C3D4-E5F6)")
+            toast(if (Lang.isEn()) "Serial format is not valid (NG-XXXX-XXXX-XXXX)" else "فرمت سریال درست نیست (نمونه: NG-A1B2-C3D4-E5F6)")
             return
         }
         upd { it.copy(loadingPlan = true) }
@@ -117,7 +117,7 @@ object AppState {
                 Prefs.serial = serial
                 val plan = Api.status(serial, Prefs.machineId)
                 upd { it.copy(plan = plan, loadingPlan = false) }
-                toast(Lang.isEn() ? "Serial activated" : "سریال با موفقیت فعال شد")
+                toast(if (Lang.isEn()) "Serial activated" else "سریال با موفقیت فعال شد")
                 refreshSub()
                 refreshNotices(manual = false)
             } catch (e: Exception) {
@@ -154,7 +154,7 @@ object AppState {
     fun refreshSub(silent: Boolean = false) {
         val serial = Prefs.serial
         if (!Prefs.SERIAL_RE.matches(serial)) {
-            if (!silent) toast(Lang.isEn() ? "Activate a serial first" : "اول سریال را فعال کن")
+            if (!silent) toast(if (Lang.isEn()) "Activate a serial first" else "اول سریال را فعال کن")
             return
         }
         upd { it.copy(loadingSub = true) }
@@ -193,7 +193,7 @@ object AppState {
     fun addLinks(text: String) {
         val found = Links.extract(text)
         if (found.isEmpty()) {
-            toast(Lang.isEn() ? "No valid link found" : "لینک معتبری پیدا نشد")
+            toast(if (Lang.isEn()) "No valid link found" else "لینک معتبری پیدا نشد")
             return
         }
         val list = Prefs.servers().toMutableList()
@@ -204,7 +204,7 @@ object AppState {
             list.add(s); added++
         }
         if (added == 0) {
-            toast(Lang.isEn() ? "These servers already exist" : "این سرورها قبلاً اضافه شده‌اند")
+            toast(if (Lang.isEn()) "These servers already exist" else "این سرورها قبلاً اضافه شده‌اند")
             return
         }
         Prefs.saveServers(list)
@@ -460,7 +460,7 @@ object AppState {
             try {
                 val arr = Api.notices()
                 if (arr == null) {
-                    if (manual) toast(Lang.isEn() ? "Could not refresh notices" : "دریافت اعلان‌ها ناموفق بود")
+                    if (manual) toast(if (Lang.isEn()) "Could not refresh notices" else "دریافت اعلان‌ها ناموفق بود")
                     upd { it.copy(noticesError = Lang.isEn().let { en -> if (en) "Could not reach the server" else "ارتباط با سرور برقرار نشد" }) }
                     return@launch
                 }
@@ -476,7 +476,7 @@ object AppState {
                 upd { it.copy(notices = vis, noticesError = "", noticesAt = System.currentTimeMillis()) }
                 recountUnread()
                 if (fresh.isNotEmpty() && prevIds.isNotEmpty() && Prefs.notifyNew) notifyNew(fresh.size, fresh.first())
-                if (manual) toast(Lang.isEn() ? "Notices updated" : "اعلان‌ها به‌روز شد")
+                if (manual) toast(if (Lang.isEn()) "Notices updated" else "اعلان‌ها به‌روز شد")
             } catch (e: Exception) {
                 Log.w("NG", e.message.orEmpty())
                 upd { it.copy(noticesError = e.message.orEmpty()) }
@@ -559,7 +559,7 @@ object AppState {
     fun copyDeviceId(ctx: Context) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
         cm.setPrimaryClip(android.content.ClipData.newPlainText("device", Prefs.machineId))
-        toast(Lang.isEn() ? "Copied" : "کپی شد")
+        toast(if (Lang.isEn()) "Copied" else "کپی شد")
     }
 
     suspend fun withIo(block: suspend () -> Unit) = withContext(Dispatchers.IO) { block() }
