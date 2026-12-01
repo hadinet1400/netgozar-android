@@ -168,7 +168,18 @@ class TunnelService : VpnService() {
                         try { builder.addDnsServer(ip) } catch (_: Exception) { }
                     }
                 }
-                try { builder.addDisallowedApplication(packageName) } catch (_: Exception) { }
+                // انتخاب برنامه‌ها: اگر کاربر چند برنامه را انتخاب کرده باشد،
+                // فقط همان‌ها از تونل عبور می‌کنند؛ وگرنه همه به‌جز خود برنامه.
+                val allowed = Prefs.allowedApps
+                if (allowed.isEmpty()) {
+                    try { builder.addDisallowedApplication(packageName) } catch (_: Exception) { }
+                } else {
+                    allowed.forEach { pkg ->
+                        if (pkg != packageName) {
+                            try { builder.addAllowedApplication(pkg) } catch (_: Exception) { }
+                        }
+                    }
+                }
                 if (Build.VERSION.SDK_INT >= 29) {
                     try { builder.setMetered(false) } catch (_: Exception) { }
                 }

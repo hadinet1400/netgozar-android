@@ -7,6 +7,7 @@ import top.netgozar.app.core.GameCatalog
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.RoutingPresets
 import top.netgozar.app.core.Rules
+import top.netgozar.app.core.SanctionSites
 import top.netgozar.app.core.Server
 
 /**
@@ -164,6 +165,16 @@ object XrayConfig {
             }
         }
 
+        // ---- سایت‌های تحریمی: همیشه از تونل ----
+        if (Prefs.sanctionMode) {
+            val sanction = SanctionSites.domains(Prefs.sanctionCustomList())
+            if (sanction.isNotEmpty()) {
+                rules.put(JSONObject().put("type", "field")
+                    .put("domain", JSONArray(sanction))
+                    .put("outboundTag", "proxy"))
+            }
+        }
+
         // ---- دامنه‌های ایرانی مستقیم ----
         // بدون geosite: فایل geosite.dat همراه برنامه نیست و ارجاع به آن
         // باعث می‌شود هستهٔ Xray اصلاً بالا نیاید.
@@ -303,6 +314,13 @@ object XrayConfig {
             else -> throw IllegalArgumentException("protocol")
         }
         out.put("streamSettings", st)
+        // Mux: چند اتصال روی یک اتصال — سرعت بارگذاری و تعداد اتصال کمتر
+        if (Prefs.muxEnabled) {
+            out.put("mux", JSONObject()
+                .put("enabled", true)
+                .put("concurrency", Prefs.muxConcurrency)
+                .put("xudpConcurrency", Prefs.muxConcurrency))
+        }
         return out
     }
 }

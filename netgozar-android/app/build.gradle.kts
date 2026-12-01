@@ -13,8 +13,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1800
-        versionName = "1.8.0"
+        versionCode = 1900
+        versionName = "1.9.0"
     }
 
     // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.
@@ -110,6 +110,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling:$compose")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // اسکن بارکد و QR برای افزودن سرور یا لینک اشتراک
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // هستهٔ اتصال Xray — فایل app/libs/libxray.aar داخل پروژه هست
     implementation(files("libs/libxray.aar"))

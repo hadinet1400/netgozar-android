@@ -78,6 +78,29 @@ fun HomeScreen(
     ) {
         Spacer(Modifier.height(4.dp))
 
+        // ---- IP فعلی و IP تونل ----
+        NgCard(title = tr("آدرس IP", "IP address")) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    LabelValue(tr("IP فعلی", "Current IP"), ui.ipNow?.ip ?: "—")
+                    Spacer(Modifier.height(6.dp))
+                    LabelValue(
+                        tr("IP تونل", "Tunnel IP"),
+                        ui.ipTunnel?.ip ?: if (vpn.running) tr("در حال خواندن…", "reading…") else tr("اتصال برقرار نیست", "not connected"),
+                        if (ui.ipTunnel != null) NG.Ok else NG.Muted
+                    )
+                }
+                MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshIp() }
+            }
+            if (ui.ipNow != null && ui.ipTunnel != null && ui.ipNow.ip != ui.ipTunnel.ip) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("آدرس خروجی عوض شد؛ تونل فعال است.", "Exit address changed; the tunnel is working."),
+                    fontSize = 11.sp, color = NG.Ok
+                )
+            }
+        }
+
         // ---- صحنهٔ اتصال ----
         NgCard(big = true) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

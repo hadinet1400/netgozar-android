@@ -251,6 +251,49 @@ object Prefs {
         get() = s().getString("game_extra", "").orEmpty()
         set(v) { s().edit().putString("game_extra", v).apply() }
 
+    /* ---------------- سایت‌های تحریمی ---------------- */
+    /** فهرست پایه از تونل عبور می‌کند (پیش‌فرض روشن) */
+    var sanctionMode: Boolean
+        get() = s().getBoolean("sanction_mode", true)
+        set(v) = s().edit().putBoolean("sanction_mode", v).apply()
+
+    /** دامنه‌هایی که کاربر دستی اضافه کرده، خط‌به‌خط */
+    var sanctionCustom: String
+        get() = s().getString("sanction_custom", "").orEmpty()
+        set(v) { s().edit().putString("sanction_custom", v).apply() }
+
+    fun sanctionCustomList(): List<String> =
+        sanctionCustom.split('\n', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /* ---------------- نوع پینگ ---------------- */
+    /** tcp | proxy | icmp */
+    var pingType: String
+        get() = s().getString("ping_type", "tcp").orEmpty()
+        set(v) { s().edit().putString("ping_type", if (v in listOf("tcp", "proxy", "icmp")) v else "tcp").apply() }
+
+    var pingTimeout: Int
+        get() = s().getInt("ping_timeout", 5000)
+        set(v) { s().edit().putInt("ping_timeout", v.coerceIn(1000, 15000)).apply() }
+
+    /** آدرس تست پینگ پروکسی */
+    var pingUrl: String
+        get() = s().getString("ping_url", "https://www.gstatic.com/generate_204").orEmpty()
+        set(v) { s().edit().putString("ping_url", v.trim()).apply() }
+
+    /* ---------------- Mux و برنامه‌ها ---------------- */
+    var muxEnabled: Boolean
+        get() = s().getBoolean("mux_enabled", false)
+        set(v) = s().edit().putBoolean("mux_enabled", v).apply()
+
+    var muxConcurrency: Int
+        get() = s().getInt("mux_concurrency", 8)
+        set(v) { s().edit().putInt("mux_concurrency", v.coerceIn(1, 1024)).apply() }
+
+    /** بسته‌های مجاز؛ خالی یعنی همهٔ برنامه‌ها از تونل عبور می‌کنند */
+    var allowedApps: Set<String>
+        get() = s().getStringSet("allowed_apps", emptySet())?.toSet() ?: emptySet()
+        set(v) { s().edit().putStringSet("allowed_apps", v).apply() }
+
     /* ---------------- عیب‌یابی و بروزرسانی ---------------- */
     var lastUpdateCheck: Long
         get() = s().getLong("update_checked", 0L)

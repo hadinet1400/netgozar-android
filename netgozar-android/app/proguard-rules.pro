@@ -16,3 +16,8 @@
 
 # Compose
 -dontwarn androidx.compose.**
+
+# اسکنر QR
+-keep class com.journeyapps.barcodescanner.** { *; }
+-keep class com.google.zxing.** { *; }
+-dontwarn com.google.zxing.**
