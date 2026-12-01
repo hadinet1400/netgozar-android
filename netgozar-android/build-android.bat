@@ -42,6 +42,15 @@ if errorlevel 1 (
 if not exist "%ROOT%" mkdir "%ROOT%"
 
 REM ---------------------------------------------------------------
+REM Optional proxy for downloads (VPN apps usually open a local port)
+REM   set NG_PROXY_HOST=127.0.0.1
+REM   set NG_PROXY_PORT=10809
+REM ---------------------------------------------------------------
+set "PROXY_ARGS="
+if defined NG_PROXY_HOST if defined NG_PROXY_PORT set "PROXY_ARGS=--proxy=http --proxy_host=%NG_PROXY_HOST% --proxy_port=%NG_PROXY_PORT%"
+if defined NG_PROXY_HOST if defined NG_PROXY_PORT echo       Proxy: %NG_PROXY_HOST%:%NG_PROXY_PORT%
+
+REM ---------------------------------------------------------------
 REM 1) JDK 17  (uses an installed JDK 17 first, downloads only if none)
 REM ---------------------------------------------------------------
 if exist "%JDK_DIR%\bin\javac.exe" goto :jdk_done
@@ -193,12 +202,18 @@ if not exist "%SDKMAN%" (
 )
 echo       Installing missing pieces - about 600 MB, please wait...
 > "%ROOT%\yes.txt" (for /l %%i in (1,1,60) do @echo y)
-call "%SDKMAN%" --sdk_root="%SDK_DIR%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
+call "%SDKMAN%" %PROXY_ARGS% --sdk_root="%SDK_DIR%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
 del /q "%ROOT%\yes.txt" 2>nul
-call "%SDKMAN%" --sdk_root="%SDK_DIR%" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+call "%SDKMAN%" %PROXY_ARGS% --sdk_root="%SDK_DIR%" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 if not exist "%SDK_DIR%\platforms\android-34\android.jar" (
-  echo [X] SDK install did not finish. dl.google.com looks blocked.
-  echo     Turn on a VPN and run this file again, then it will continue from here.
+  echo [X] SDK install did not finish. dl.google.com is blocked on this network.
+  echo.
+  echo     Fix 1: turn on your VPN, then run this file again - it continues
+  echo            from here and will not redo the finished steps.
+  echo     Fix 2: if your VPN gives a local port, run these two lines first:
+  echo              set NG_PROXY_HOST=127.0.0.1
+  echo              set NG_PROXY_PORT=^<port^>
+  echo            then run this file again.
   pause & exit /b 1
 )
 :sdk_done
@@ -248,6 +263,17 @@ if not exist "%PROJ_DIR%\settings.gradle.kts" (
   pause & exit /b 1
 )
 :proj_done
+
+if defined NG_PROXY_HOST if defined NG_PROXY_PORT (
+  findstr /i /c:"systemProp.http.proxyHost" "%PROJ_DIR%\gradle.properties" >nul 2>&1
+  if errorlevel 1 (
+    >> "%PROJ_DIR%\gradle.properties" echo systemProp.http.proxyHost=%NG_PROXY_HOST%
+    >> "%PROJ_DIR%\gradle.properties" echo systemProp.http.proxyPort=%NG_PROXY_PORT%
+    >> "%PROJ_DIR%\gradle.properties" echo systemProp.https.proxyHost=%NG_PROXY_HOST%
+    >> "%PROJ_DIR%\gradle.properties" echo systemProp.https.proxyPort=%NG_PROXY_PORT%
+    echo       Gradle will use proxy %NG_PROXY_HOST%:%NG_PROXY_PORT%
+  )
+)
 
 set "SDK_FWD=%SDK_DIR:\=/%"
 > "%PROJ_DIR%\local.properties" echo sdk.dir=%SDK_FWD%
