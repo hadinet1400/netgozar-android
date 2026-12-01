@@ -183,19 +183,40 @@ object AppState {
                 val favKeys = old.filter { it.favorite }.map { it.key() }.toSet()
                 val groupByKey = old.associate { it.key() to it.group }
                 val merged = mutableListOf<Server>()
+                var unparsed = 0
                 sub.links.forEach { link ->
-                    val s = Links.parse(link) ?: return@forEach
+                    val s = Links.parse(link)
+                    if (s == null) { unparsed++; return@forEach }
                     val k = s.key()
                     val prev = old.firstOrNull { it.key() == k }
                     s.id = prev?.id ?: s.id
                     s.favorite = prev?.favorite ?: favKeys.contains(k)
                     s.group = prev?.group ?: groupByKey[k].orEmpty()
+                    s.fromSub = true
                     merged.add(s)
+                }
+                // اگر هیچ لینکی خوانده نشد، فهرست قبلی پاک نمی‌شود
+                if (merged.isEmpty()) {
+                    upd { it.copy(loadingSub = false) }
+                    toast(
+                        if (Lang.isEn())
+                            "The subscription arrived but none of its links could be read ($unparsed). Paste them manually in Servers."
+                        else
+                            "اشتراک آمد ولی هیچ‌کدام از لینک‌هایش خوانده نشد ($unparsed). در صفحهٔ سرورها دستی اضافه کن."
+                    )
+                    return@launch
+                }
+                // سرورهایی که خود کاربر دستی اضافه کرده و در اشتراک نیستند هم می‌مانند
+                old.forEach { s ->
+                    if (merged.none { it.key() == s.key() } && !s.fromSub) merged.add(s)
                 }
                 Prefs.saveServers(merged)
                 val sel = Prefs.selectedId.takeIf { id -> merged.any { it.id == id } } ?: merged.firstOrNull()?.id.orEmpty()
                 Prefs.selectedId = sel
                 upd { it.copy(servers = merged, selectedId = sel, loadingSub = false) }
+                if (!silent) toast(
+                    if (Lang.isEn()) "${merged.size} servers loaded" else "${merged.size} سرور بارگذاری شد"
+                )
             } catch (e: Exception) {
                 upd { it.copy(loadingSub = false) }
                 toast(e.message ?: "خطا")
@@ -442,7 +463,7 @@ object AppState {
     /** پینگ واقعی DNS برای سرورهای انتخاب‌شده و پرکاربرد */
     fun pingDns(servers: List<String>) {
         if (flow.value.dnsPinging) return
-        val list = servers.filter { it.isNotBlank() }.distinct().take(12)
+        val list = servers.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(24)
         if (list.isEmpty()) return
         upd { it.copy(dnsPinging = true, dnsPings = emptyList()) }
         scope.launch {

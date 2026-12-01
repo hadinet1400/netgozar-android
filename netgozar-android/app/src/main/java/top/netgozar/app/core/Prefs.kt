@@ -195,6 +195,44 @@ object Prefs {
         get() = s().getString("dns_provider", "cloudflare").orEmpty()
         set(v) { s().edit().putString("dns_provider", v).apply() }
 
+    /** DNSهای دستی کاربر به‌صورت JSON: [{id,name,primary,secondary}] */
+    var dnsCustomRaw: String
+        get() = s().getString("dns_custom", "[]").orEmpty()
+        set(v) { s().edit().putString("dns_custom", v).apply() }
+
+    fun dnsCustomList(): List<DnsProvider> {
+        val out = mutableListOf<DnsProvider>()
+        try {
+            val arr = org.json.JSONArray(dnsCustomRaw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val p = o.optString("primary", "").trim()
+                if (p.isEmpty()) continue
+                out.add(
+                    DnsProvider(
+                        id = o.optString("id", "own-$i"),
+                        name = o.optString("name", p),
+                        primary = p,
+                        secondary = o.optString("secondary", "").trim(),
+                        tag = o.optString("tag", "دستی"),
+                        category = "own"
+                    )
+                )
+            }
+        } catch (_: Exception) { }
+        return out
+    }
+
+    fun saveDnsCustom(list: List<DnsProvider>) {
+        val arr = org.json.JSONArray()
+        list.forEach { d ->
+            arr.put(org.json.JSONObject()
+                .put("id", d.id).put("name", d.name)
+                .put("primary", d.primary).put("secondary", d.secondary))
+        }
+        dnsCustomRaw = arr.toString()
+    }
+
     var blockQuic: Boolean
         get() = s().getBoolean("block_quic", false)
         set(v) = s().edit().putBoolean("block_quic", v).apply()

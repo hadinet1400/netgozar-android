@@ -7,73 +7,87 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
- * تست پینگ DNS — یک پرس‌وجوی واقعی DNS می‌فرستد و زمان پاسخ را می‌سنجد.
- * هیچ سرور یا سرویس بیرونی لازم نیست؛ هر DNS استاندارد جواب می‌دهد.
+ * تست پینگ DNS — یک پرس‌وجوی واقعی DNS به همان سرور می‌فرستد و زمان پاسخ را می‌سنجد.
+ *
+ * نکتهٔ مهم: وقتی VPN وصل است، بسته‌های UDP به پورت ۵۳ داخل تونل می‌افتند و
+ * Xray همهٔ آن‌ها را به resolver داخلی خودش می‌دهد؛ نتیجه این می‌شد که همهٔ
+ * DNSها عدد یکسان (و گاهی «بی‌پاسخ») نشان می‌دادند. برای همین سوکت تست را
+ * با VpnService.protect از تونل بیرون می‌بریم تا هر سرور خودش جواب بدهد.
  */
 object DnsPing {
 
-    data class Result(val server: String, val ms: Long, val ok: Boolean)
+    data class Result(val server: String, val ms: Long, val ok: Boolean, val via: String = "")
 
-    /** نامی که تست می‌شود — عمداً یک نام ساده و جهانی */
     private const val QUERY_NAME = "example.com"
 
-    /** پرس‌وجوی DNS روی UDP؛ زمان رفت‌وبرگشت به میلی‌ثانیه */
+    /** پرس‌وجوی UDP با سوکت محافظت‌شده */
     fun ping(server: String, timeoutMs: Int = 2500): Result {
         val clean = server.trim().removePrefix("[").removeSuffix("]")
+        if (clean.isEmpty()) return Result(server, -1, false)
+
+        val udp = pingUdp(clean, timeoutMs)
+        if (udp.ok) return udp
+        // بعضی شبکه‌ها UDP را می‌بندند؛ روی TCP دوباره امتحان می‌شود
+        val tcp = pingTcp(clean, timeoutMs)
+        return if (tcp.ok) tcp else Result(clean, -1, false, udp.via)
+    }
+
+    private fun pingUdp(server: String, timeoutMs: Int): Result {
         val t0 = System.nanoTime()
+        var sock: DatagramSocket? = null
         return try {
-            val sock = DatagramSocket()
+            sock = DatagramSocket()
+            // بیرون از تونل: وگرنه پرس‌وجو به resolver داخلی Xray می‌رسد
+            val protected = top.netgozar.app.vpn.TunnelService.protectDatagram(sock)
             sock.soTimeout = timeoutMs
             val q = buildQuery(QUERY_NAME)
-            sock.send(DatagramPacket(q, q.size, InetSocketAddress(clean, 53)))
+            sock.send(DatagramPacket(q, q.size, InetSocketAddress(server, 53)))
             val buf = ByteArray(512)
             val reply = DatagramPacket(buf, buf.size)
             sock.receive(reply)
-            sock.close()
             val ms = (System.nanoTime() - t0) / 1_000_000
-            // پاسخ معتبر باید شناسهٔ همان پرس‌وجو را داشته باشد
             val ok = reply.length >= 12 && buf[0] == q[0] && buf[1] == q[1]
-            Result(clean, if (ok) ms else -1, ok)
+            Result(server, if (ok) ms else -1, ok, if (protected) "udp" else "udp-direct")
         } catch (_: Exception) {
-            // UDP بسته شده بود؛ روی TCP هم امتحان می‌شود
-            pingTcp(clean, timeoutMs, t0)
+            Result(server, -1, false, "udp")
+        } finally {
+            try { sock?.close() } catch (_: Exception) { }
         }
     }
 
-    private fun pingTcp(server: String, timeoutMs: Int, t0: Long): Result {
+    private fun pingTcp(server: String, timeoutMs: Int): Result {
+        val t0 = System.nanoTime()
         return try {
             val q = buildQuery(QUERY_NAME)
             val framed = byteArrayOf(((q.size shr 8) and 0xFF).toByte(), (q.size and 0xFF).toByte()) + q
-            Socket().use { s ->
-                s.connect(InetSocketAddress(server, 53), timeoutMs)
-                s.soTimeout = timeoutMs
-                s.getOutputStream().write(framed)
-                s.getOutputStream().flush()
+            val s = Socket()
+            top.netgozar.app.vpn.TunnelService.protectSocket(s)
+            s.use {
+                it.connect(InetSocketAddress(server, 53), timeoutMs)
+                it.soTimeout = timeoutMs
+                it.getOutputStream().write(framed)
+                it.getOutputStream().flush()
                 val head = ByteArray(2)
                 var read = 0
                 while (read < 2) {
-                    val n = s.getInputStream().read(head, read, 2 - read)
+                    val n = it.getInputStream().read(head, read, 2 - read)
                     if (n <= 0) break
                     read += n
                 }
-                if (read < 2) return Result(server, -1, false)
-                val ms = (System.nanoTime() - t0) / 1_000_000
-                Result(server, ms, true)
+                if (read < 2) return Result(server, -1, false, "tcp")
+                Result(server, (System.nanoTime() - t0) / 1_000_000, true, "tcp")
             }
         } catch (_: Exception) {
-            Result(server, -1, false)
+            Result(server, -1, false, "tcp")
         }
     }
 
     /** یک پرس‌وجوی A برای نام داده‌شده می‌سازد (شناسهٔ ثابت و قابل‌مقایسه) */
     private fun buildQuery(name: String): ByteArray {
         val out = ArrayList<Byte>(64)
-        // شناسه
-        out.add(0x4E); out.add(0x47)
-        // flags: recursion desired
-        out.add(0x01); out.add(0x00)
-        // counts: 1 question
-        out.add(0x00); out.add(0x01)
+        out.add(0x4E); out.add(0x47)   // شناسه
+        out.add(0x01); out.add(0x00)   // recursion desired
+        out.add(0x00); out.add(0x01)   // یک پرس‌وجو
         out.add(0x00); out.add(0x00)
         out.add(0x00); out.add(0x00)
         out.add(0x00); out.add(0x00)
@@ -82,16 +96,13 @@ object DnsPing {
             out.add(b.size.toByte())
             b.forEach { out.add(it) }
         }
-        out.add(0)          // پایان نام
-        out.add(0x00); out.add(0x01)  // type A
-        out.add(0x00); out.add(0x01)  // class IN
+        out.add(0)
+        out.add(0x00); out.add(0x01)   // type A
+        out.add(0x00); out.add(0x01)   // class IN
         return out.toByteArray()
     }
 
-    /**
-     * زمان پیدا کردن آدرس یک دامنه (مثلاً سرور بازی) با DNS فعلی دستگاه.
-     * true یعنی دامنه جواب داد.
-     */
+    /** زمان پیدا کردن آدرس یک دامنه (مثلاً سرور بازی) با DNS فعلی دستگاه */
     fun pingHost(host: String, timeoutMs: Int = 2500): Boolean {
         val h = host.trim().removePrefix("domain:").substringBefore('/')
         if (h.isEmpty()) return false
@@ -106,18 +117,18 @@ object DnsPing {
         }
     }
 
-    /** پینگ چند سرور به‌صورت هم‌زمان؛ سریع‌ترین اول برمی‌گردد */
+    /** پینگ چند سرور هم‌زمان؛ خروجی به همان ترتیب ورودی برمی‌گردد */
     fun pingAll(servers: List<String>, timeoutMs: Int = 2500): List<Result> {
-        val list = servers.filter { it.isNotBlank() }.distinct().take(12)
+        val list = servers.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(16)
+        if (list.isEmpty()) return emptyList()
+        val results = java.util.concurrent.ConcurrentHashMap<String, Result>()
         val threads = list.map { s ->
             Thread {
-                val r = ping(s, timeoutMs)
-                synchronized(results) { results[s] = r }
+                val r = try { ping(s, timeoutMs) } catch (_: Throwable) { Result(s, -1, false) }
+                results[s] = r
             }.apply { isDaemon = true; start() }
         }
-        threads.forEach { try { it.join((timeoutMs + 800).toLong()) } catch (_: Exception) { } }
+        threads.forEach { try { it.join((timeoutMs * 2L) + 1500L) } catch (_: Exception) { } }
         return list.map { results[it] ?: Result(it, -1, false) }
     }
-
-    private val results = HashMap<String, Result>()
 }

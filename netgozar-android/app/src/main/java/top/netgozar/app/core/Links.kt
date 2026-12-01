@@ -67,7 +67,28 @@ object Links {
         val noHash = if (hashAt >= 0) body.substring(0, hashAt) else body
         val qAt = noHash.indexOf('?')
         val authority = if (qAt >= 0) noHash.substring(0, qAt) else noHash
-        val q = if (qAt >= 0) query(noHash.substring(qAt + 1)) else emptyMap()
+        val base = if (qAt >= 0) query(noHash.substring(qAt + 1)) else emptyMap<String, String>()
+        // بعضی پنل‌ها پارامترهای reality/xhttp را داخل JSON به نام extra می‌فرستند
+        val q = HashMap(base)
+        val extraRaw = base["extra"].orEmpty()
+        if (extraRaw.startsWith("{")) {
+            try {
+                val j = org.json.JSONObject(extraRaw)
+                fun pick(vararg keys: String): String {
+                    for (k in keys) if (j.has(k) && !j.isNull(k)) {
+                        val v = j.optString(k, "")
+                        if (v.isNotBlank()) return v
+                    }
+                    return ""
+                }
+                if (q["pbk"].isNullOrEmpty()) pick("publicKey", "pbk").let { if (it.isNotEmpty()) q["pbk"] = it }
+                if (q["sid"].isNullOrEmpty()) pick("shortId", "sid").let { if (it.isNotEmpty()) q["sid"] = it }
+                if (q["spx"].isNullOrEmpty()) pick("spiderX", "spx").let { if (it.isNotEmpty()) q["spx"] = it }
+                if (q["sni"].isNullOrEmpty()) pick("serverName", "sni").let { if (it.isNotEmpty()) q["sni"] = it }
+                if (q["path"].isNullOrEmpty()) pick("path").let { if (it.isNotEmpty()) q["path"] = it }
+                if (q["host"].isNullOrEmpty()) pick("host").let { if (it.isNotEmpty()) q["host"] = it }
+            } catch (_: Exception) { }
+        }
 
         val at = authority.lastIndexOf('@')
         if (at < 0) return null
