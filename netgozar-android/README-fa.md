@@ -21,6 +21,24 @@
 (ناشر: Microsoft) را نصب کنید. ساخت APK با VS Code فقط از راه ترمینال و Gradle ممکن است
 (Android Studio برای امضا و اجرا راحت‌تر است).
 
+### ویندوز ۱۰ — ساده‌ترین راه: یک فایل bat
+
+فایل `build-android.bat` کنار پروژه هست. کافی است:
+
+1. بستهٔ `NetGozar-Android-1.6.5.zip` را در یک پوشه خالی باز کنید
+   (یا فقط همین فایل bat و همان zip را کنار هم بگذارید).
+2. روی `build-android.bat` دوبار کلیک کنید (یا در cmd همان پوشه اجرا کنید).
+
+اسکریپت خودش JDK 17، Android SDK 34 و هستهٔ Xray را داخل پوشهٔ `ng-build`
+دانلود می‌کند، `local.properties` را می‌سازد و APK را می‌سازد. هیچ چیزی در
+Program Files یا PATH نوشته نمی‌شود و اجرای دوباره، کارهای انجام‌شده را رد می‌کند.
+
+خروجی: `ng-build\netgozar-android\app\build\outputs\apk\debug\app-debug.apk`
+
+اگر دانلود `dl.google.com` یا `services.gradle.org` بسته بود، اسکریپت خودش پیام روشن
+می‌دهد؛ یا VPN را روشن کنید و دوباره اجرا کنید، یا فایل
+`cmdtools.zip` (از صفحهٔ Command-line tools اندروید) را کنار bat بگذارید.
+
 ### ویندوز ۱۰ — نصب ابزارها بدون Android Studio
 
 ۱. **JDK 17** را نصب کنید (Temurin 17 یا Microsoft OpenJDK 17). بعد متغیر محیطی بسازید:

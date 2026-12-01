@@ -1,0 +1,240 @@
+@echo off
+setlocal EnableDelayedExpansion
+chcp 65001 >nul
+title NetGozar Android Builder
+
+REM =====================================================================
+REM  NetGozar Android - all-in-one builder (Windows 10 / 11)
+REM
+REM  What it does, in order:
+REM    1. Downloads JDK 17 into .\ng-build\jdk17
+REM    2. Downloads Android command-line tools + SDK 34
+REM    3. Unpacks the NetGozar project (local zip first, then GitHub)
+REM    4. Downloads the Xray core if it is missing
+REM    5. Builds app-debug.apk
+REM
+REM  Nothing is written to Program Files, PATH or the registry.
+REM  Everything stays inside the .\ng-build folder.
+REM =====================================================================
+
+set "HERE=%~dp0"
+set "ROOT=%HERE%ng-build"
+set "JDK_DIR=%ROOT%\jdk17"
+set "SDK_DIR=%ROOT%\android-sdk"
+set "PROJ_DIR=%ROOT%\netgozar-android"
+if exist "%HERE%settings.gradle.kts" set "PROJ_DIR=%HERE:~0,-1%"
+set "GRADLE_USER_HOME=%ROOT%\gradle-home"
+set "CORE_URL=https://github.com/XTLS/libXray/releases/download/v26.11.9/libxray-android.zip"
+
+echo ==========================================================
+echo   NetGozar Android Builder
+echo   Everything is installed inside:
+echo     %ROOT%
+echo ==========================================================
+echo.
+
+where powershell >nul 2>&1
+if errorlevel 1 (
+  echo [X] PowerShell not found. Windows 10/11 normally has it.
+  pause & exit /b 1
+)
+
+if not exist "%ROOT%" mkdir "%ROOT%"
+
+REM ---------------------------------------------------------------
+REM 1) JDK 17
+REM ---------------------------------------------------------------
+if exist "%JDK_DIR%\bin\javac.exe" goto :jdk_done
+echo [1/5] Downloading JDK 17 - about 190 MB, please wait...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+  "$u='https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse';" ^
+  "Invoke-WebRequest -Uri $u -OutFile '%ROOT%\jdk17.zip'"
+if errorlevel 1 (
+  echo [X] JDK download failed. Check the internet connection / VPN, then run again.
+  pause & exit /b 1
+)
+echo       Extracting JDK...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "Expand-Archive -LiteralPath '%ROOT%\jdk17.zip' -DestinationPath '%ROOT%\jdk-tmp' -Force"
+set "FOUND="
+for /d %%D in ("%ROOT%\jdk-tmp\jdk*") do (
+  if not defined FOUND (
+    move "%%D" "%JDK_DIR%" >nul 2>&1
+    set "FOUND=1"
+  )
+)
+rmdir /s /q "%ROOT%\jdk-tmp" 2>nul
+del /q "%ROOT%\jdk17.zip" 2>nul
+if not exist "%JDK_DIR%\bin\javac.exe" (
+  echo [X] JDK extraction failed.
+  pause & exit /b 1
+)
+:jdk_done
+set "JAVA_HOME=%JDK_DIR%"
+set "PATH=%JDK_DIR%\bin;%PATH%"
+echo       JDK: "%JDK_DIR%"
+
+REM ---------------------------------------------------------------
+REM 2) Android command-line tools
+REM ---------------------------------------------------------------
+set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
+if exist "%SDKMAN%" goto :tools_done
+echo [2/5] Downloading Android command-line tools...
+
+if exist "%HERE%cmdtools.zip" (
+  echo       Using local cmdtools.zip
+  copy /y "%HERE%cmdtools.zip" "%ROOT%\cmdtools.zip" >nul
+) else (
+  set "TOOLS_OK="
+  for %%V in (13114758 12700392 12266719 11076708 10406996 9477386) do (
+    if not defined TOOLS_OK (
+      echo       trying build %%V ...
+      powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+        "$ProgressPreference='SilentlyContinue';" ^
+        "try { Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/commandlinetools-win-%%V_latest.zip' -OutFile '%ROOT%\cmdtools.zip' -ErrorAction Stop; exit 0 } catch { exit 1 }"
+      if not errorlevel 1 set "TOOLS_OK=1"
+    )
+  )
+  if not defined TOOLS_OK (
+    echo.
+    echo [X] Could not download the Android command-line tools.
+    echo     dl.google.com may be blocked in your network.
+    echo.
+    echo     Fix: turn on a VPN, or download this file by hand:
+    echo       https://developer.android.com/studio#command-line-tools-only
+    echo     rename it to  cmdtools.zip  and put it next to this file,
+    echo     then run this file again.
+    pause & exit /b 1
+  )
+)
+
+echo       Extracting tools...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "Expand-Archive -LiteralPath '%ROOT%\cmdtools.zip' -DestinationPath '%ROOT%\cmdtmp' -Force"
+if not exist "%SDK_DIR%\cmdline-tools" mkdir "%SDK_DIR%\cmdline-tools"
+if exist "%SDK_DIR%\cmdline-tools\latest" rmdir /s /q "%SDK_DIR%\cmdline-tools\latest"
+move "%ROOT%\cmdtmp\cmdline-tools" "%SDK_DIR%\cmdline-tools\latest" >nul
+rmdir /s /q "%ROOT%\cmdtmp" 2>nul
+del /q "%ROOT%\cmdtools.zip" 2>nul
+if not exist "%SDKMAN%" (
+  echo [X] Tools folder looks wrong: %SDKMAN% not found.
+  pause & exit /b 1
+)
+:tools_done
+set "ANDROID_HOME=%SDK_DIR%"
+set "ANDROID_SDK_ROOT=%SDK_DIR%"
+
+echo [3/5] Installing SDK 34 - about 600 MB, please wait...
+if exist "%SDK_DIR%\platforms\android-34\android.jar" if exist "%SDK_DIR%\build-tools\34.0.0" goto :sdk_done
+> "%ROOT%\yes.txt" (for /l %%i in (1,1,60) do @echo y)
+call "%SDKMAN%" --sdk_root="%SDK_DIR%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
+del /q "%ROOT%\yes.txt" 2>nul
+call "%SDKMAN%" --sdk_root="%SDK_DIR%" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+if not exist "%SDK_DIR%\platforms\android-34\android.jar" (
+  echo [X] SDK install did not finish. If dl.google.com is blocked, use a VPN and run again.
+  pause & exit /b 1
+)
+:sdk_done
+
+REM ---------------------------------------------------------------
+REM 3) Project source
+REM ---------------------------------------------------------------
+if exist "%PROJ_DIR%\settings.gradle.kts" goto :proj_done
+echo [4/5] Unpacking the NetGozar Android project...
+set "PROJ_ZIP="
+if exist "%HERE%NetGozar-Android-1.6.5.zip" set "PROJ_ZIP=%HERE%NetGozar-Android-1.6.5.zip"
+if not defined PROJ_ZIP if exist "%HERE%NetGozar-Android-source.zip" set "PROJ_ZIP=%HERE%NetGozar-Android-source.zip"
+if not defined PROJ_ZIP (
+  for /f "delims=" %%Z in ('dir /b /o-n "%HERE%NetGozar-Android*.zip" 2^>nul') do (
+    if not defined PROJ_ZIP set "PROJ_ZIP=%HERE%%%Z"
+  )
+)
+if not defined PROJ_ZIP (
+  echo       No local zip found, trying GitHub...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+    "Invoke-WebRequest -Uri 'https://github.com/hadinet1400/NetGozar/raw/main/NetGozar-Android-1.6.5.zip' -OutFile '%ROOT%\project.zip'"
+  if errorlevel 1 (
+    echo.
+    echo [X] Project zip not found.
+    echo     Download NetGozar-Android-1.6.5.zip from the panel file tab
+    echo     and put it in the same folder as this file, then run again.
+    pause & exit /b 1
+  )
+  set "PROJ_ZIP=%ROOT%\project.zip"
+)
+echo       using %PROJ_ZIP%
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop';" ^
+  "Expand-Archive -LiteralPath '%PROJ_ZIP%' -DestinationPath '%ROOT%\src' -Force"
+if exist "%ROOT%\src\netgozar-android\settings.gradle.kts" (
+  move "%ROOT%\src\netgozar-android" "%PROJ_DIR%" >nul 2>&1
+  rmdir /s /q "%ROOT%\src" 2>nul
+) else (
+  if exist "%ROOT%\src\*.gradle.kts" (
+    move "%ROOT%\src" "%PROJ_DIR%" >nul 2>&1
+  )
+)
+if not exist "%PROJ_DIR%\settings.gradle.kts" (
+  echo [X] Project files not found after extraction.
+  echo     Check that the zip contains a netgozar-android folder.
+  pause & exit /b 1
+)
+:proj_done
+
+set "SDK_FWD=%SDK_DIR:\=/%"
+> "%PROJ_DIR%\local.properties" echo sdk.dir=%SDK_FWD%
+
+REM ---------------------------------------------------------------
+REM 4) Xray core
+REM ---------------------------------------------------------------
+if exist "%PROJ_DIR%\app\libs\libxray.aar" goto :core_done
+if not exist "%PROJ_DIR%\app\libs" mkdir "%PROJ_DIR%\app\libs"
+echo [5/5] Downloading the Xray core - about 50 MB...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+  "Invoke-WebRequest -Uri '%CORE_URL%' -OutFile '%ROOT%\core.zip';" ^
+  "Expand-Archive -LiteralPath '%ROOT%\core.zip' -DestinationPath '%ROOT%\coretmp' -Force;" ^
+  "Copy-Item '%ROOT%\coretmp\libxray-android\libXray.aar' '%PROJ_DIR%\app\libs\libxray.aar' -Force"
+rmdir /s /q "%ROOT%\coretmp" 2>nul
+del /q "%ROOT%\core.zip" 2>nul
+if not exist "%PROJ_DIR%\app\libs\libxray.aar" (
+  echo [X] Core download failed. Check the internet / VPN and run again.
+  pause & exit /b 1
+)
+:core_done
+
+REM ---------------------------------------------------------------
+REM 5) Build
+REM ---------------------------------------------------------------
+echo.
+echo ==========================================================
+echo   Building the APK. First run also downloads Gradle,
+echo   so it can take 10-20 minutes. Do not close this window.
+echo ==========================================================
+cd /d "%PROJ_DIR%"
+if exist "%PROJ_DIR%\gradlew.bat" (
+  call "%PROJ_DIR%\gradlew.bat" assembleDebug --no-daemon
+) else (
+  echo [X] gradlew.bat missing from the project.
+  pause & exit /b 1
+)
+if errorlevel 1 (
+  echo.
+  echo [X] Build failed - see the red lines above.
+  echo     Most common cause: services.gradle.org or dl.google.com is blocked.
+  echo     Turn on a VPN and run this file again.
+  pause & exit /b 1
+)
+
+set "APK=%PROJ_DIR%\app\build\outputs\apk\debug\app-debug.apk"
+echo.
+echo ==========================================================
+echo   DONE
+echo   APK: %APK%
+echo ==========================================================
+if exist "%APK%" explorer /select,"%APK%"
+pause
