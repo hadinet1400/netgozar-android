@@ -70,9 +70,10 @@ if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javac.exe" (
   )
 )
 
-echo       downloading JDK 17 (about 190 MB)...
+echo       downloading JDK 17, about 190 MB...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+  "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;" ^
   "Invoke-WebRequest %PS_PROXY% -Uri 'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse' -OutFile '%ROOT%\jdk17.zip' -UseBasicParsing"
 if errorlevel 1 (
   echo [X] JDK download failed. Turn on the VPN and run this file again.
@@ -298,7 +299,12 @@ if defined NEED (
 if defined NEED (
   echo.
   echo [X] platform 34 is still missing - the download was blocked.
-  echo     Turn on the VPN (system proxy or TUN mode) and run again.
+  echo     Turn on the VPN, system proxy or TUN mode, and run again.
+  echo     If it keeps failing, download these two files in the browser:
+  echo       https://dl.google.com/android/repository/platform-34_r03.zip
+  echo       https://dl.google.com/android/repository/build-tools_r34-windows.zip
+  echo     then rename the first to platform-34.zip, keep the second name,
+  echo     and put both next to build-now.bat. Run it again.
   pause & exit /b 1
 )
 echo       platform 34: OK
@@ -315,10 +321,11 @@ echo [4/6] Xray core
 if exist "%PROJ%\app\libs\libxray.aar" (
   echo       present
 ) else (
-  echo       downloading (about 50 MB)...
+  echo       downloading, about 50 MB...
   if not exist "%PROJ%\app\libs" mkdir "%PROJ%\app\libs"
   powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+  "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;" ^
     "Invoke-WebRequest %PS_PROXY% -Uri 'https://github.com/XTLS/libXray/releases/download/v26.11.9/libxray-android.zip' -OutFile '%ROOT%\core.zip' -UseBasicParsing;" ^
     "Expand-Archive -LiteralPath '%ROOT%\core.zip' -DestinationPath '%ROOT%\coretmp' -Force;" ^
     "Copy-Item '%ROOT%\coretmp\libxray-android\libXray.aar' '%PROJ%\app\libs\libxray.aar' -Force"
