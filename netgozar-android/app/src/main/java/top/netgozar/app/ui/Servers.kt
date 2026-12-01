@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -65,6 +66,7 @@ fun ServersScreen(ui: AppState.Ui) {
     var newGroup by remember { mutableStateOf(false) }
     var groupDraft by remember { mutableStateOf("") }
     var renameFrom by remember { mutableStateOf<String?>(null) }
+    var showClear by remember { mutableStateOf(false) }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -118,6 +120,7 @@ fun ServersScreen(ui: AppState.Ui) {
             SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
             SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
             SquareBtn(Icons.Filled.Folder) { groupDraft = ""; newGroup = true }
+            SquareBtn(Icons.Filled.DeleteSweep) { showClear = true }
             Spacer(Modifier.weight(1f))
             SquareBtn(Icons.Filled.Add, accent = true) { showAdd = true }
         }
@@ -181,6 +184,34 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 
     // ---- افزودن سرور ----
+    // ---- تأیید حذف همه ----
+    if (showClear) {
+        AlertDialog(
+            onDismissRequest = { showClear = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            textContentColor = NG.Muted,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("حذف همهٔ سرورها", "Remove all servers"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    tr("همهٔ سرورها و گروه‌ها پاک می‌شوند. با «بروزرسانی اشتراک» دوباره برمی‌گردند.",
+                        "All servers and groups will be removed. Refreshing the subscription brings them back."),
+                    fontSize = 12.sp
+                )
+            },
+            confirmButton = {
+                PrimaryButton(tr("حذف همه", "Remove all")) {
+                    AppState.deleteAllServers()
+                    showClear = false
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClear = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
+    }
+
     if (showAdd) {
         AlertDialog(
             onDismissRequest = { showAdd = false },
