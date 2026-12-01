@@ -92,7 +92,7 @@ if exist "%SDK%\platforms\android-34\android.jar" (
   exit /b 0
 )
 echo [1/3] downloading Android SDK Platform 34 (about 60 MB)...
-for %%N in (platform-34_r03 platform-34_r02 platform-34) do (
+for %%N in (platform-34_r05 platform-34_r04 platform-34_r03 platform-34_r02 platform-34) do (
   if not exist "%SDK%\platforms\android-34\android.jar" (
     del /q "%ROOT%\p.zip" 2>nul
     powershell -NoProfile -ExecutionPolicy Bypass -Command ^

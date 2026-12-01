@@ -113,6 +113,8 @@ if not defined SDK for /d %%D in ("%PROJ%\*") do (
   if not defined SDK if exist "%%~D\platforms\android-34\android.jar" set "SDK=%%~D"
   if not defined SDK if exist "%%~D\tools\platforms\android-34\android.jar" set "SDK=%%~D\tools"
   if not defined SDK_PARTIAL if exist "%%~D\tools\bin\sdkmanager.bat" set "SDK_PARTIAL=%%~D"
+  REM old Android SDK releases (e.g. Android.SDK.Release.26.1.1.Win) keep it in bin
+  if not defined SDK_PARTIAL if exist "%%~D\bin\sdkmanager.bat" set "SDK_PARTIAL=%%~D"
   if not defined SDK for /d %%E in ("%%~D\*") do (
     if not defined SDK if exist "%%~E\platforms\android-34\android.jar" set "SDK=%%~E"
     if not defined SDK if exist "%%~E\tools\platforms\android-34\android.jar" set "SDK=%%~E\tools"
@@ -159,6 +161,10 @@ if not defined SDK if defined SDK_PARTIAL (
   set "SDK=!SDK_PARTIAL!"
 )
 
+REM (d3) the private SDK folder this script manages, even if platform 34 is still missing
+if not defined SDK if exist "%SDK_DIR%\cmdline-tools" set "SDK=%SDK_DIR%"
+if not defined SDK if exist "%SDK_DIR%\build-tools" set "SDK=%SDK_DIR%"
+
 REM (e) ask only when nothing was found
 if not defined SDK (
   echo       No complete SDK found automatically.
@@ -178,16 +184,60 @@ REM 3) sdkmanager + the missing parts
 REM =========================================================
 echo.
 echo [3/6] SDK components: platform 34, build-tools 34, platform-tools
+
+REM ---- recover leftovers from earlier interrupted runs ----
+if exist "%ROOT%\cmdtmp\cmdline-tools\bin\sdkmanager.bat" (
+  echo       recovering command-line tools left in ng-build\cmdtmp
+  if not exist "%SDK_DIR%\cmdline-tools" mkdir "%SDK_DIR%\cmdline-tools"
+  if not exist "%SDK_DIR%\cmdline-tools\latest" move "%ROOT%\cmdtmp\cmdline-tools" "%SDK_DIR%\cmdline-tools\latest" >nul 2>&1
+  if exist "%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat" rmdir /s /q "%ROOT%\cmdtmp" 2>nul
+)
+if exist "%ROOT%\btmp" (
+  for /d %%B in ("%ROOT%\btmp\*") do (
+    if exist "%%~B\aapt2.exe" (
+      echo       recovering build-tools left in ng-build\btmp
+      if not exist "%SDK_DIR%\build-tools" mkdir "%SDK_DIR%\build-tools"
+      if not exist "%SDK_DIR%\build-tools\34.0.0" move "%%~B" "%SDK_DIR%\build-tools\34.0.0" >nul 2>&1
+    )
+  )
+  if exist "%SDK_DIR%\build-tools\34.0.0" rmdir /s /q "%ROOT%\btmp" 2>nul
+)
+if not exist "%SDK_DIR%\platform-tools\adb.exe" if exist "%PROJ%\platform-tools\adb.exe" (
+  echo       recovering platform-tools from the project folder
+  xcopy /e /i /y "%PROJ%\platform-tools\*" "%SDK_DIR%\platform-tools\" >nul 2>&1
+)
+
 set "SDKMAN="
-if defined SDK (
-  if exist "!SDK!\cmdline-tools\latest\bin\sdkmanager.bat" set "SDKMAN=!SDK!\cmdline-tools\latest\bin\sdkmanager.bat"
-  if not defined SDKMAN if exist "!SDK!\tools\bin\sdkmanager.bat" set "SDKMAN=!SDK!\tools\bin\sdkmanager.bat"
-  if not defined SDKMAN if exist "!SDK!\bin\sdkmanager.bat" set "SDKMAN=!SDK!\bin\sdkmanager.bat"
+set "SDKMAN_SRC="
+if defined SDK set "SDKMAN_SRC=!SDK!"
+if not defined SDKMAN_SRC set "SDKMAN_SRC=%SDK_DIR%"
+REM modern layout: cmdline-tools\latest\bin
+if exist "%SDKMAN_SRC%\cmdline-tools\latest\bin\sdkmanager.bat" set "SDKMAN=%SDKMAN_SRC%\cmdline-tools\latest\bin\sdkmanager.bat"
+REM modern layout extracted without the "latest" folder
+if not defined SDKMAN if exist "%SDKMAN_SRC%\cmdline-tools\bin\sdkmanager.bat" set "SDKMAN=%SDKMAN_SRC%\cmdline-tools\bin\sdkmanager.bat"
+REM modern zip extracted one level too deep
+if not defined SDKMAN if exist "%SDKMAN_SRC%\cmdline-tools\cmdline-tools\bin\sdkmanager.bat" (
+  if not exist "%SDKMAN_SRC%\cmdline-tools\latest" move "%SDKMAN_SRC%\cmdline-tools\cmdline-tools" "%SDKMAN_SRC%\cmdline-tools\latest" >nul 2>&1
+  if exist "%SDKMAN_SRC%\cmdline-tools\latest\bin\sdkmanager.bat" set "SDKMAN=%SDKMAN_SRC%\cmdline-tools\latest\bin\sdkmanager.bat"
 )
-if not defined SDKMAN if exist "%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat" (
-  set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
-  if not defined SDK set "SDK=%SDK_DIR%"
+REM very old tools package
+if not defined SDKMAN if exist "%SDKMAN_SRC%\tools\bin\sdkmanager.bat" set "SDKMAN=%SDKMAN_SRC%\tools\bin\sdkmanager.bat"
+if not defined SDKMAN if exist "%SDKMAN_SRC%\bin\sdkmanager.bat" set "SDKMAN=%SDKMAN_SRC%\bin\sdkmanager.bat"
+
+if defined SDKMAN if not defined SDK (
+  set "SDK=%SDKMAN_SRC%"
+  if exist "!SDKMAN_SRC!\cmdline-tools" set "SDK=!SDKMAN_SRC!"
 )
+if not defined SDK if exist "%SDK_DIR%\cmdline-tools" set "SDK=%SDK_DIR%"
+REM old releases such as Android.SDK.Release.26.1.1.Win ship a 2017-era sdkmanager
+REM that cannot read todays repository with JDK 17 - go straight to direct download
+set "SDKMAN_LEGACY="
+if defined SDKMAN (
+  echo !SDKMAN! | findstr /i /c:"cmdline-tools" >nul
+  if errorlevel 1 set "SDKMAN_LEGACY=1"
+)
+if defined SDKMAN if defined SDKMAN_LEGACY echo       that sdkmanager is an old release - its packages will be downloaded directly
+if defined SDKMAN if not defined SDKMAN_LEGACY echo       sdkmanager: !SDKMAN!
 
 if not defined SDKMAN (
   echo       command-line tools are missing - downloading them...
@@ -224,7 +274,7 @@ if not exist "%SDK%\platforms\android-34\android.jar" set "NEED=1"
 if not exist "%SDK%\build-tools\34.0.0" set "NEED=1"
 
 REM ---- try sdkmanager first when it exists ----
-if defined NEED if defined SDKMAN (
+if defined NEED if defined SDKMAN if not defined SDKMAN_LEGACY (
   echo       installing the missing parts through sdkmanager...
   > "%ROOT%\yes.txt" (for /l %%i in (1,1,80) do @echo y)
   call "%SDKMAN%" %SDK_PROXY% --sdk_root="%SDK%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
