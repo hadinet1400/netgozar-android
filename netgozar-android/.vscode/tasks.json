@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "NetGozar: 1) نصب Android SDK",
+      "detail": "JDK و SDK لازم را با پروکسی نصب می‌کند (فقط یک بار)",
+      "type": "shell",
+      "command": "${workspaceFolder}\\setup-sdk.bat",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "NetGozar: 2) ساخت APK",
+      "detail": "فایل app-debug.apk را می‌سازد",
+      "type": "shell",
+      "command": "${workspaceFolder}\\build-android.bat",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "NetGozar: 3) باز کردن پوشهٔ خروجی",
+      "detail": "پوشهٔ app-debug.apk را در Explorer باز می‌کند",
+      "type": "shell",
+      "command": "explorer \"${workspaceFolder}\\app\\build\\outputs\\apk\\debug\"",
+      "problemMatcher": []
+    }
+  ]
+}
