@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
+/** متن دوزبانه برای بخش‌های تازه؛ در فارسی همان فارسی، در انگلیسی همان انگلیسی */
+fun tr(fa: String, en: String): String = if (top.netgozar.app.core.Lang.isEn()) en else fa
+
 fun bytesText(v: Long): String {
     if (v <= 0) return "0"
     val units = arrayOf("B", "KB", "MB", "GB", "TB")

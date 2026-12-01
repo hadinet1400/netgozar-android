@@ -117,56 +117,6 @@ fun SettingsScreen(ui: AppState.Ui) {
             ) { AppState.checkSite() }
         }
 
-        // ---- درباره ----
-        NgCard(title = stringResource(R.string.about), icon = Icons.Filled.CheckCircle) {
-            LabelValue(stringResource(R.string.version), "v" + BuildConfig.VERSION_NAME)
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (en) "Connection core" else "هستهٔ اتصال", fontSize = 12.5.sp, color = NG.Muted)
-                Spacer(Modifier.weight(1f))
-                NgTag(
-                    if (ui.coreReady) (if (en) "READY" else "نصب است") else (if (en) "MISSING" else "نصب نیست"),
-                    if (ui.coreReady) NG.Ok else NG.Danger
-                )
-            }
-            if (!ui.coreReady) {
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(NG.Amber.copy(alpha = 0.11f))
-                        .border(1.dp, NG.Amber.copy(alpha = 0.34f), RoundedCornerShape(11.dp))
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = NG.Amber,
-                        modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.core_missing), fontSize = 11.sp, color = NG.Amber)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(
-                    text = if (en) "Website" else "سایت",
-                    icon = Icons.Filled.Cloud,
-                    modifier = Modifier.weight(1f)
-                ) { openUrl(ctx, Prefs.siteUrl.ifBlank { "https://netgozar.top" }) }
-                GhostButton(
-                    text = stringResource(R.string.help_bot),
-                    icon = Icons.Filled.SmartToy,
-                    modifier = Modifier.weight(1f)
-                ) { openUrl(ctx, ui.siteInfo.botLink.ifBlank { "https://ble.ir/" }) }
-            }
-            if (ui.siteInfo.supportLink.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                GhostButton(
-                    text = stringResource(R.string.support),
-                    modifier = Modifier.fillMaxWidth()
-                ) { openUrl(ctx, ui.siteInfo.supportLink) }
-            }
-        }
-
         Spacer(Modifier.height(18.dp))
     }
 }

@@ -47,7 +47,7 @@ import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Prefs
 
 @Composable
-fun AccountScreen(ui: AppState.Ui) {
+fun AccountScreen(ui: AppState.Ui, onBuy: () -> Unit = {}) {
     val ctx = LocalContext.current
     val en = Lang.isEn()
     var serial by remember { mutableStateOf(Prefs.serial) }
@@ -152,15 +152,7 @@ fun AccountScreen(ui: AppState.Ui) {
             text = stringResource(R.string.buy),
             icon = Icons.Filled.ShoppingCart,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            val url = ui.siteInfo.botLink.ifBlank { Prefs.siteUrl.ifBlank { "https://netgozar.top" } }
-            try {
-                ctx.startActivity(
-                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            } catch (_: Exception) { }
-        }
+        ) { onBuy() }
 
         Spacer(Modifier.height(12.dp))
 

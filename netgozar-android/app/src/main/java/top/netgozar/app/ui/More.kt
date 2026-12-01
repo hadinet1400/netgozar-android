@@ -1,0 +1,121 @@
+package top.netgozar.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import top.netgozar.app.core.AppState
+
+@Composable
+fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Spacer(Modifier.height(4.dp))
+
+        NgCard(title = tr("تنظیمات اتصال", "Connection settings")) {
+            MoreRow(Icons.Filled.Dns, tr("DNS", "DNS"),
+                tr("انتخاب سرور DNS و نوع استفاده", "Choose DNS servers and how they are used")) {
+                onOpen(Page.DNS)
+            }
+            MoreRow(Icons.Filled.Route, tr("مسیریابی", "Routing"),
+                tr("هوشمند، سراسری و قوانین دلخواه", "Smart, global and custom rules")) {
+                onOpen(Page.ROUTING)
+            }
+            MoreRow(Icons.Filled.SportsEsports, tr("حالت بازی", "Game mode"),
+                tr("پینگ پایین‌تر برای بازی‌ها", "Lower ping for games")) {
+                onOpen(Page.GAME)
+            }
+        }
+
+        NgCard(title = tr("ابزارها", "Tools")) {
+            MoreRow(Icons.Filled.BugReport, tr("عیب‌یابی", "Diagnostics"),
+                tr("بررسی مرحله‌به‌مرحلهٔ ارتباط", "Step-by-step connection check")) {
+                onOpen(Page.TOOLS)
+            }
+            MoreRow(Icons.Filled.Article, tr("گزارش‌ها", "Logs"),
+                tr("آخرین رویدادهای برنامه", "Recent app events")) {
+                onOpen(Page.LOGS)
+            }
+            MoreRow(Icons.Filled.Notifications, tr("اعلان‌ها", "Notices"),
+                if (ui.unread > 0) tr("${ui.unread} خوانده‌نشده", "${ui.unread} unread") else tr("همه خوانده شده", "All read")) {
+                onOpen(Page.NOTICES)
+            }
+        }
+
+        NgCard(title = tr("برنامه", "App")) {
+            MoreRow(Icons.Filled.Settings, tr("تنظیمات", "Settings"),
+                tr("زبان، اتصال خودکار و امنیت", "Language, auto-connect and security")) {
+                onOpen(Page.SETTINGS)
+            }
+            MoreRow(Icons.Filled.Info, tr("درباره و بروزرسانی", "About & update"),
+                tr("نسخه، هستهٔ اتصال و بروزرسانی", "Version, core and updates")) {
+                onOpen(Page.ABOUT)
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
+private fun MoreRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(NG.Surface2.copy(alpha = 0.9f), NG.Surface.copy(alpha = 0.6f))))
+            .border(1.dp, NG.Line, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(NG.Teal.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = NG.Teal, modifier = Modifier.size(17.dp))
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NG.Text)
+            Text(subtitle, fontSize = 11.sp, color = NG.Muted, maxLines = 1)
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = NG.Faint,
+            modifier = Modifier.size(18.dp))
+    }
+}

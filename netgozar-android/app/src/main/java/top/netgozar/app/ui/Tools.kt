@@ -1,0 +1,204 @@
+package top.netgozar.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Diagnostics
+import top.netgozar.app.core.SpeedTest
+
+@Composable
+fun ToolsScreen(ui: AppState.Ui) {
+    val ctx = LocalContext.current
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+        Spacer(Modifier.height(4.dp))
+
+        // ---- عیب‌یابی ----
+        NgCard(title = tr("عیب‌یابی", "Diagnostics"), icon = Icons.Filled.BugReport) {
+            Text(
+                tr("ارتباط با سایت را مرحله‌به‌مرحله بررسی می‌کند.",
+                    "Checks the connection to the site step by step."),
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(
+                    text = if (ui.diagnosing) tr("در حال بررسی…", "Checking…") else tr("شروع بررسی", "Run check"),
+                    modifier = Modifier.weight(1f),
+                    enabled = !ui.diagnosing
+                ) { AppState.runDiagnostics() }
+                if (ui.diag != null) {
+                    GhostButton(
+                        text = tr("کپی", "Copy"),
+                        icon = Icons.Filled.ContentCopy,
+                        modifier = Modifier.weight(0.6f)
+                    ) { AppState.copyText(ctx, Diagnostics.plain(ui.diag!!), tr("گزارش کپی شد", "Report copied")) }
+                }
+            }
+
+            ui.diag?.let { rep ->
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (rep.ok) Icons.Filled.CheckCircle else Icons.Filled.Error,
+                        contentDescription = null,
+                        tint = if (rep.ok) NG.Ok else NG.Danger,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(rep.summary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold,
+                        color = if (rep.ok) NG.Ok else NG.Danger)
+                }
+                Spacer(Modifier.height(8.dp))
+                rep.steps.forEach { st ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Dot(if (st.ok) NG.Ok else NG.Danger, 7.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(st.title, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f))
+                        Text(st.detail, fontSize = 11.sp, color = if (st.ok) NG.Muted else NG.Danger)
+                    }
+                }
+            }
+        }
+
+        // ---- تست سرعت ----
+        NgCard(title = tr("تست سرعت", "Speed test"), icon = Icons.Filled.Speed) {
+            Text(
+                tr("سرعت اتصال پایهٔ دستگاه را می‌سنجد (حدود ۱۰ مگابایت). برای مقایسه، یک‌بار قبل و یک‌بار بعد از اتصال اجرا کن.",
+                    "Measures the device's underlying connection speed (about 10 MB). Run it before and after connecting to compare."),
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            if (ui.speedRunning) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(bytesText(ui.speedProgress), style = Mono.copy(fontSize = 12.sp), color = NG.Cyan)
+                }
+            } else {
+                PrimaryButton(
+                    text = tr("شروع تست", "Start test"),
+                    modifier = Modifier.fillMaxWidth()
+                ) { AppState.runSpeedTest() }
+            }
+            ui.speed?.let { r ->
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard(
+                        tr("سرعت", "Speed"),
+                        if (r.ok) "%.1f Mbps".format(r.mbps) else "—",
+                        icon = Icons.Filled.Speed, tone = NG.Cyan, modifier = Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        tr("حجم", "Data"),
+                        bytesText(r.bytes),
+                        icon = Icons.Filled.Speed, tone = NG.Violet, modifier = Modifier.weight(1f)
+                    )
+                }
+                if (!r.ok && r.error.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(r.error, fontSize = 11.sp, color = NG.Danger)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
+fun LogsScreen(ui: AppState.Ui) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(
+                text = tr("بروزرسانی", "Refresh"),
+                modifier = Modifier.weight(1f)
+            ) { AppState.refreshLogs() }
+            GhostButton(
+                text = tr("پاک‌کردن", "Clear"),
+                icon = Icons.Filled.Delete,
+                danger = true,
+                modifier = Modifier.weight(1f)
+            ) { AppState.clearLogs() }
+        }
+
+        if (ui.logs.isEmpty()) {
+            EmptyBox(tr("هنوز رویدادی ثبت نشده است.", "No events recorded yet."))
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(NG.Void.copy(alpha = 0.55f))
+                    .border(1.dp, NG.Line, RoundedCornerShape(13.dp))
+                    .padding(10.dp)
+            ) {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    items(ui.logs.size) { i ->
+                        val e = ui.logs[ui.logs.size - 1 - i]
+                        val color = when (e.level) {
+                            "error" -> NG.Danger
+                            "warn" -> NG.Amber
+                            else -> NG.Muted
+                        }
+                        val d = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                        Row {
+                            Text(
+                                d.format(java.util.Date(e.at)),
+                                style = Mono.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Normal),
+                                color = NG.Faint
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                e.text,
+                                fontSize = 11.sp, color = color
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}

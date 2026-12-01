@@ -117,6 +117,144 @@ object Prefs {
         return list.firstOrNull { it.id == id } ?: list.firstOrNull()
     }
 
+    /* ---------------- گروه‌های سرور ---------------- */
+    fun groups(): MutableList<String> {
+        val raw = s().getString("server_groups", "").orEmpty()
+        return raw.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+    }
+
+    fun saveGroups(list: List<String>) {
+        val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        s().edit().putString("server_groups", clean.joinToString("\n")).apply()
+    }
+
+    fun addGroup(name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        val g = groups()
+        if (!g.contains(n)) { g.add(n); saveGroups(g) }
+    }
+
+    fun removeGroup(name: String) {
+        saveGroups(groups().filter { it != name })
+        // اعضای گروه حذف‌شده به «بدون گروه» برمی‌گردند
+        val list = servers()
+        var changed = false
+        list.forEach { if (it.group == name) { it.group = ""; changed = true } }
+        if (changed) saveServers(list)
+    }
+
+    fun renameGroup(from: String, to: String) {
+        val n = to.trim()
+        if (n.isEmpty()) return
+        saveGroups(groups().map { if (it == from) n else it })
+        val list = servers()
+        var changed = false
+        list.forEach { if (it.group == from) { it.group = n; changed = true } }
+        if (changed) saveServers(list)
+    }
+
+    fun collapsedGroups(): MutableSet<String> =
+        s().getString("group_collapsed", "").orEmpty()
+            .split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+
+    fun setGroupCollapsed(name: String, collapsed: Boolean) {
+        val set = collapsedGroups()
+        if (collapsed) set.add(name) else set.remove(name)
+        s().edit().putString("group_collapsed", set.joinToString("\n")).apply()
+    }
+
+    fun moveToGroup(serverId: String, group: String) {
+        val list = servers()
+        var changed = false
+        list.forEach { if (it.id == serverId) { it.group = group; changed = true } }
+        if (changed) saveServers(list)
+        if (group.isNotEmpty()) addGroup(group)
+    }
+
+    /* ---------------- DNS ---------------- */
+    /** نوع DNS: tunnel = از داخل تونل، off = بدون تغییر، custom = سرورهای انتخابی */
+    var dnsMode: String
+        get() = s().getString("dns_mode", "tunnel").orEmpty()
+        set(v) { s().edit().putString("dns_mode", v).apply() }
+
+    var dnsPrimary: String
+        get() = s().getString("dns_primary", "1.1.1.1").orEmpty()
+        set(v) { s().edit().putString("dns_primary", v.trim()).apply() }
+
+    var dnsSecondary: String
+        get() = s().getString("dns_secondary", "8.8.8.8").orEmpty()
+        set(v) { s().edit().putString("dns_secondary", v.trim()).apply() }
+
+    var dnsProviderId: String
+        get() = s().getString("dns_provider", "cloudflare").orEmpty()
+        set(v) { s().edit().putString("dns_provider", v).apply() }
+
+    var blockQuic: Boolean
+        get() = s().getBoolean("block_quic", false)
+        set(v) = s().edit().putBoolean("block_quic", v).apply()
+
+    /* ---------------- مسیریابی ---------------- */
+    var routingMode: String
+        get() = s().getString("routing_mode", "smart").orEmpty()
+        set(v) { s().edit().putString("routing_mode", if (v == "global") "global" else "smart").apply() }
+
+    var irDirect: Boolean
+        get() = s().getBoolean("ir_direct", true)
+        set(v) = s().edit().putBoolean("ir_direct", v).apply()
+
+    var presetTelegram: Boolean
+        get() = s().getBoolean("preset_telegram", false)
+        set(v) = s().edit().putBoolean("preset_telegram", v).apply()
+
+    var presetYoutube: Boolean
+        get() = s().getBoolean("preset_youtube", false)
+        set(v) = s().edit().putBoolean("preset_youtube", v).apply()
+
+    var presetInstagram: Boolean
+        get() = s().getBoolean("preset_instagram", false)
+        set(v) = s().edit().putBoolean("preset_instagram", v).apply()
+
+    var presetAds: Boolean
+        get() = s().getBoolean("preset_ads", false)
+        set(v) = s().edit().putBoolean("preset_ads", v).apply()
+
+    /** قوانین دستی؛ هر خط یک قاعده. پشتیبانی domain: / full: / regexp: / geosite: و CIDR */
+    var rulesDirect: String
+        get() = s().getString("rules_direct", "").orEmpty()
+        set(v) { s().edit().putString("rules_direct", v).apply() }
+
+    var rulesProxy: String
+        get() = s().getString("rules_proxy", "").orEmpty()
+        set(v) { s().edit().putString("rules_proxy", v).apply() }
+
+    var rulesBlock: String
+        get() = s().getString("rules_block", "").orEmpty()
+        set(v) { s().edit().putString("rules_block", v).apply() }
+
+    /* ---------------- حالت بازی ---------------- */
+    var gameMode: Boolean
+        get() = s().getBoolean("game_mode", false)
+        set(v) = s().edit().putBoolean("game_mode", v).apply()
+
+    var gameId: String
+        get() = s().getString("game_id", "").orEmpty()
+        set(v) { s().edit().putString("game_id", v).apply() }
+
+    /** دامنه‌های بازی که مستقیم می‌روند، خط‌به‌خط (بازی‌های دلخواه هم اینجا می‌آیند) */
+    var gameExtra: String
+        get() = s().getString("game_extra", "").orEmpty()
+        set(v) { s().edit().putString("game_extra", v).apply() }
+
+    /* ---------------- عیب‌یابی و بروزرسانی ---------------- */
+    var lastUpdateCheck: Long
+        get() = s().getLong("update_checked", 0L)
+        set(v) { s().edit().putLong("update_checked", v).apply() }
+
+    var lastUpdateVersion: String
+        get() = s().getString("update_version", "").orEmpty()
+        set(v) { s().edit().putString("update_version", v).apply() }
+
     /* ---------------- اعلان‌ها ---------------- */
     fun noticeCache(): List<Notice> {
         val out = mutableListOf<Notice>()
