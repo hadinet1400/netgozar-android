@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -30,11 +32,11 @@ android {
     // (همین چیزی که گوگل‌پلی، بازار و مایکت می‌خواهند). نبودنش بیلد را خراب نمی‌کند.
     val storeFileProp = rootProject.file("keystore.properties")
     if (storeFileProp.exists()) {
-        val props = java.util.Properties()
+        val props = Properties()
         storeFileProp.inputStream().use { props.load(it) }
         signingConfigs {
             create("upload") {
-                storeFile = file(props.getProperty("storeFile"))
+                storeFile = file(props.getProperty("storeFile").orEmpty())
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
