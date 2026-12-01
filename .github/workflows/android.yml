@@ -11,11 +11,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip sources if needed
+      # پروژه یا در پوشهٔ netgozar-android است یا محتوایش در ریشهٔ مخزن
+      - name: Locate project
+        id: find
         run: |
-          if [ ! -f netgozar-android/gradlew ]; then
+          if [ -f netgozar-android/settings.gradle.kts ]; then
+            echo "dir=netgozar-android" >> "$GITHUB_OUTPUT"
+          elif [ -f settings.gradle.kts ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            echo "no project folder; unzipping"
             unzip -q -o NetGozar-Android*.zip 'netgozar-android/*' -d .
+            echo "dir=netgozar-android" >> "$GITHUB_OUTPUT"
           fi
+          ls -la
 
       - uses: actions/setup-java@v4
         with:
@@ -23,10 +32,10 @@ jobs:
           java-version: '17'
 
       - name: Build
-        run: bash netgozar-android/ci-build.sh
+        run: bash "${{ steps.find.outputs.dir }}/ci-build.sh"
 
       - uses: actions/upload-artifact@v4
         with:
           name: NetGozar-Android-APK
-          path: netgozar-android/app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.find.outputs.dir }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

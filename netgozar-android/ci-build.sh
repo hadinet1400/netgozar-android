@@ -1,8 +1,31 @@
 #!/usr/bin/env bash
 # ساخت APK روی گیت‌هاب یا هر لینوکس — بدون نیاز به Android Studio یا SDK از قبل
+# این اسکریپت هر دو چیدمان را می‌شناسد:
+#   ۱) پروژه داخل پوشهٔ netgozar-android است
+#   ۲) محتوای پروژه مستقیم در ریشهٔ مخزن است
 set -euo pipefail
 
-PROJ="$(cd "$(dirname "$0")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+find_project() {
+  local d
+  for d in "$HERE" "$HERE/netgozar-android" "$HERE/.." "$PWD" "$PWD/netgozar-android"; do
+    if [ -f "$d/settings.gradle.kts" ] && [ -f "$d/gradlew" ]; then
+      (cd "$d" && pwd)
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! PROJ="$(find_project)"; then
+  echo "پروژه پیدا نشد. این اسکریپت باید کنار settings.gradle.kts باشد." >&2
+  echo "پوشهٔ فعلی: $PWD" >&2
+  echo "محتوای این پوشه:" >&2
+  ls -la >&2
+  exit 1
+fi
+
 cd "$PROJ"
 echo "project: $PROJ"
 
