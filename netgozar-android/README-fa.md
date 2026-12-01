@@ -60,6 +60,18 @@ build-now.bat "C:\Users\hadi\Downloads\Compressed\Android.SDK.Release.26.1.1.Win
 
 در VS Code هم: `Ctrl+Shift+B` (کار پیش‌فرض) → **NetGozar: همه‌چیز با هم (چک + بیلد)**.
 
+### اگر SDK قدیمی (مثل Android.SDK.Release.26.1.1) دارید
+
+بستهٔ `26.1.1` فقط پوشهٔ `tools` دارد و **پلتفرم ۳۴ را ندارد**؛ برای بیلد کافی نیست.
+دو راه:
+
+- `build-now.bat` خودش این را تشخیص می‌دهد و اگر `sdkmanager` قدیمی کار نکند،
+  اجزای لازم را **مستقیم** دانلود و در `ng-build\android-sdk` می‌چیند.
+- یا جدا اجرا کنید: `fetch-sdk-zips.bat` (فقط platform 34 و build-tools 34 و
+  platform-tools را می‌گیرد و `local.properties` را می‌نویسد).
+
+در VS Code: **NetGozar: دانلود مستقیم اجزای SDK**.
+
 ### اگر SDK را از قبل دانلود کرده‌اید
 
 اگر پوشه‌ای مثل `Android.SDK.Release.26.1.1.Win` دارید، لازم نیست دوباره دانلود کنید:

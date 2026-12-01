@@ -26,6 +26,18 @@
       }
     },
     {
+      "label": "NetGozar: دانلود مستقیم اجزای SDK",
+      "detail": "platform 34 و build-tools را بدون sdkmanager می‌گیرد",
+      "type": "shell",
+      "command": "${workspaceFolder}\\fetch-sdk-zips.bat",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
       "label": "NetGozar: 0) استفاده از SDK دانلودشده",
       "detail": "پوشهٔ SDK را بررسی و به پروژه وصل می‌کند",
       "type": "shell",

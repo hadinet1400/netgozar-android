@@ -101,11 +101,23 @@ REM =========================================================
 echo.
 echo [2/6] Android SDK
 set "SDK="
+set "SDK_PARTIAL="
 
 REM (a) a folder the user passed on the command line
 set "ARG=%~1"
 if defined ARG if exist "%ARG%\platforms\android-34\android.jar" set "SDK=%ARG%"
 if not defined SDK if defined ARG if exist "%ARG%\tools\platforms\android-34\android.jar" set "SDK=%ARG%\tools"
+
+REM (a2) anything the user dropped inside the project folder itself
+if not defined SDK for /d %%D in ("%PROJ%\*") do (
+  if not defined SDK if exist "%%~D\platforms\android-34\android.jar" set "SDK=%%~D"
+  if not defined SDK if exist "%%~D\tools\platforms\android-34\android.jar" set "SDK=%%~D\tools"
+  if not defined SDK_PARTIAL if exist "%%~D\tools\bin\sdkmanager.bat" set "SDK_PARTIAL=%%~D"
+  if not defined SDK for /d %%E in ("%%~D\*") do (
+    if not defined SDK if exist "%%~E\platforms\android-34\android.jar" set "SDK=%%~E"
+    if not defined SDK if exist "%%~E\tools\platforms\android-34\android.jar" set "SDK=%%~E\tools"
+  )
+)
 
 REM (b) a folder remembered from a previous run
 if not defined SDK if exist "%ROOT%\sdk-path.txt" (
@@ -140,6 +152,13 @@ if not defined SDK if exist "%USERPROFILE%\Downloads" (
 REM (d) our own install folder
 if not defined SDK if exist "%SDK_DIR%\platforms\android-34\android.jar" set "SDK=%SDK_DIR%"
 
+REM (d2) an older tools-only SDK: usable for installing the missing parts
+if not defined SDK if defined SDK_PARTIAL (
+  echo       found an older SDK tools folder: !SDK_PARTIAL!
+  echo       it has sdkmanager, so the missing parts can be installed into it
+  set "SDK=!SDK_PARTIAL!"
+)
+
 REM (e) ask only when nothing was found
 if not defined SDK (
   echo       No complete SDK found automatically.
@@ -162,6 +181,8 @@ echo [3/6] SDK components: platform 34, build-tools 34, platform-tools
 set "SDKMAN="
 if defined SDK (
   if exist "!SDK!\cmdline-tools\latest\bin\sdkmanager.bat" set "SDKMAN=!SDK!\cmdline-tools\latest\bin\sdkmanager.bat"
+  if not defined SDKMAN if exist "!SDK!\tools\bin\sdkmanager.bat" set "SDKMAN=!SDK!\tools\bin\sdkmanager.bat"
+  if not defined SDKMAN if exist "!SDK!\bin\sdkmanager.bat" set "SDKMAN=!SDK!\bin\sdkmanager.bat"
 )
 if not defined SDKMAN if exist "%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat" (
   set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
@@ -183,19 +204,18 @@ if not defined SDKMAN (
     )
   )
   if not defined GOT (
-    echo [X] Could not download the command-line tools.
-    echo     Put cmdtools.zip next to this file (from developer.android.com),
-    echo     or turn on the VPN and run again.
-    pause & exit /b 1
+    echo       command-line tools could not be downloaded - skipping sdkmanager,
+    echo       the packages will be fetched directly instead.
+  ) else (
+    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+      "Expand-Archive -LiteralPath '%ROOT%\cmdtools.zip' -DestinationPath '%ROOT%\cmdtmp' -Force"
+    if not exist "%SDK_DIR%\cmdline-tools" mkdir "%SDK_DIR%\cmdline-tools"
+    if exist "%SDK_DIR%\cmdline-tools\latest" rmdir /s /q "%SDK_DIR%\cmdline-tools\latest"
+    move "%ROOT%\cmdtmp\cmdline-tools" "%SDK_DIR%\cmdline-tools\latest" >nul
+    rmdir /s /q "%ROOT%\cmdtmp" 2>nul
+    del /q "%ROOT%\cmdtools.zip" 2>nul
+    set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
   )
-  powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "Expand-Archive -LiteralPath '%ROOT%\cmdtools.zip' -DestinationPath '%ROOT%\cmdtmp' -Force"
-  if not exist "%SDK_DIR%\cmdline-tools" mkdir "%SDK_DIR%\cmdline-tools"
-  if exist "%SDK_DIR%\cmdline-tools\latest" rmdir /s /q "%SDK_DIR%\cmdline-tools\latest"
-  move "%ROOT%\cmdtmp\cmdline-tools" "%SDK_DIR%\cmdline-tools\latest" >nul
-  rmdir /s /q "%ROOT%\cmdtmp" 2>nul
-  del /q "%ROOT%\cmdtools.zip" 2>nul
-  set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
   if not defined SDK set "SDK=%SDK_DIR%"
 )
 
@@ -203,22 +223,38 @@ set "NEED="
 if not exist "%SDK%\platforms\android-34\android.jar" set "NEED=1"
 if not exist "%SDK%\build-tools\34.0.0" set "NEED=1"
 
-if defined NEED (
-  echo       installing the missing parts - about 600 MB, keep the VPN on...
+REM ---- try sdkmanager first when it exists ----
+if defined NEED if defined SDKMAN (
+  echo       installing the missing parts through sdkmanager...
   > "%ROOT%\yes.txt" (for /l %%i in (1,1,80) do @echo y)
   call "%SDKMAN%" %SDK_PROXY% --sdk_root="%SDK%" --licenses < "%ROOT%\yes.txt" >nul 2>&1
   del /q "%ROOT%\yes.txt" 2>nul
   call "%SDKMAN%" %SDK_PROXY% --sdk_root="%SDK%" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+  if exist "%SDK%\platforms\android-34\android.jar" set "NEED="
 )
-if not exist "%SDK%\platforms\android-34\android.jar" (
+
+REM ---- fallback: download the three packages directly (no sdkmanager) ----
+if defined NEED (
+  echo.
+  echo       sdkmanager could not finish. Downloading the packages directly
+  echo       instead - this does not need sdkmanager or Java 8.
+  call "%HERE%fetch-sdk-zips.bat" /auto
+  if exist "%SDK_DIR%\platforms\android-34\android.jar" (
+    set "SDK=%SDK_DIR%"
+    set "NEED="
+  )
+)
+
+if defined NEED (
   echo.
   echo [X] platform 34 is still missing - the download was blocked.
-  echo     Run with the VPN on. If the log mentions javax/xml/bind,
-  echo     that sdkmanager is too old for Java 17.
+  echo     Turn on the VPN (system proxy or TUN mode) and run again.
   pause & exit /b 1
 )
 echo       platform 34: OK
-if exist "%SDK%\build-tools\34.0.0" ( echo       build-tools 34: OK ) else ( echo       build-tools 34: MISSING )
+if exist "%SDK%\build-tools\34.0.0" ( echo       build-tools 34: OK ) else (
+  echo       build-tools 34: MISSING - the build will stop and tell you
+)
 > "%ROOT%\sdk-path.txt" echo %SDK%
 
 REM =========================================================
