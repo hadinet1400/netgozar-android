@@ -81,10 +81,11 @@ echo "sdk: $SDK"
 echo "sdk.dir=$SDK" > local.properties
 
 # ---------- 3) بیلد ----------
-echo "build: assembleDebug"
+TASK="${1:-assembleDebug}"
+echo "build: $TASK"
 chmod +x gradlew
-./gradlew assembleDebug --no-daemon --stacktrace
+./gradlew "$TASK" --no-daemon --stacktrace
 
 echo
 echo "===== APK ====="
-ls -lh app/build/outputs/apk/debug/*.apk
+find app/build/outputs/apk -name '*.apk' -exec ls -lh {} \;
