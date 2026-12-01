@@ -1,6 +1,27 @@
 {
   "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "sdkPath",
+      "type": "promptString",
+      "description": "مسیر پوشهٔ Android SDK (مثلاً C:\\Users\\hadi\\Downloads\\Compressed\\Android.SDK.Release.26.1.1.Win)",
+      "default": "C:\\Users\\hadi\\Downloads\\Compressed\\Android.SDK.Release.26.1.1.Win"
+    }
+  ],
   "tasks": [
+    {
+      "label": "NetGozar: 0) استفاده از SDK دانلودشده",
+      "detail": "پوشهٔ SDK را بررسی و به پروژه وصل می‌کند",
+      "type": "shell",
+      "command": "${workspaceFolder}\\use-local-sdk.bat",
+      "args": ["\"${input:sdkPath}\""],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
     {
       "label": "NetGozar: 1) نصب Android SDK",
       "detail": "JDK و SDK لازم را با پروکسی نصب می‌کند (فقط یک بار)",

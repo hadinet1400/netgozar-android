@@ -112,6 +112,9 @@ REM ---------------------------------------------------------------
 REM 2) Android SDK  (uses an installed SDK first)
 REM ---------------------------------------------------------------
 set "SYS_SDK="
+REM explicit SDK chosen by the user (see use-local-sdk.bat)
+if defined NG_SDK_DIR if exist "%NG_SDK_DIR%\platforms\android-34\android.jar" set "SYS_SDK=%NG_SDK_DIR%"
+if defined NG_SDK_DIR if exist "%NG_SDK_DIR%\tools\platforms\android-34\android.jar" set "SYS_SDK=%NG_SDK_DIR%\tools"
 for %%S in (
   "%ANDROID_HOME%"
   "%ANDROID_SDK_ROOT%"
