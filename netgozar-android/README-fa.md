@@ -39,6 +39,18 @@ Program Files یا PATH نوشته نمی‌شود و اجرای دوباره، 
 می‌دهد؛ یا VPN را روشن کنید و دوباره اجرا کنید، یا فایل
 `cmdtools.zip` (از صفحهٔ Command-line tools اندروید) را کنار bat بگذارید.
 
+### اگر SDK را از قبل دانلود کرده‌اید
+
+اگر پوشه‌ای مثل `Android.SDK.Release.26.1.1.Win` دارید، لازم نیست دوباره دانلود کنید:
+
+- در VS Code: `Ctrl+Shift+P` → **Run Task** → **NetGozar: 0) استفاده از SDK دانلودشده**
+  و مسیر پوشه را بدهید.
+- یا در ترمینال: `use-local-sdk.bat "C:\Users\hadi\Downloads\Compressed\Android.SDK.Release.26.1.1.Win"`
+
+اسکریپت خودش `platforms\android-34\android.jar` را پیدا می‌کند. اگر پوشه فقط `tools`
+داشته باشد و آن هم `sdkmanager` داشته باشد، اجزای کم را با پروکسی VPN نصب می‌کند.
+اگر هم کامل نباشد و راهی برای نصب نداشته باشد، دقیقاً می‌گوید چه چیزی کم است.
+
 ### ویندوز — با VS Code در سه کلیک
 
 پوشهٔ `netgozar-android` را در VS Code باز کنید (`File → Open Folder`). تنظیمات
