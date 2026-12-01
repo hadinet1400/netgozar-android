@@ -42,9 +42,32 @@ if errorlevel 1 (
 if not exist "%ROOT%" mkdir "%ROOT%"
 
 REM ---------------------------------------------------------------
-REM 1) JDK 17
+REM 1) JDK 17  (uses an installed JDK 17 first, downloads only if none)
 REM ---------------------------------------------------------------
 if exist "%JDK_DIR%\bin\javac.exe" goto :jdk_done
+
+set "SYS_JAVA="
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javac.exe" set "SYS_JAVA=%JAVA_HOME%"
+if not defined SYS_JAVA (
+  for /f "delims=" %%J in ('where javac 2^>nul') do (
+    if not defined SYS_JAVA (
+      for %%P in ("%%~dpJ.") do set "SYS_JAVA=%%~fP"
+    )
+  )
+)
+if not defined SYS_JAVA goto :jdk_download
+
+REM make sure the installed java is version 17
+for /f "tokens=3" %%V in ('"%SYS_JAVA%\bin\java" -version 2^>^&1 ^| findstr /i "version"') do set "JV=%%~V"
+echo       Found JDK at: %SYS_JAVA%  (version %JV%)
+echo %JV% | findstr /b "17." >nul
+if not errorlevel 1 (
+  set "JDK_DIR=%SYS_JAVA%"
+  goto :jdk_done
+)
+echo       That JDK is not 17 - downloading a private copy instead.
+
+:jdk_download
 echo [1/5] Downloading JDK 17 - about 190 MB, please wait...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
@@ -77,8 +100,19 @@ set "PATH=%JDK_DIR%\bin;%PATH%"
 echo       JDK: "%JDK_DIR%"
 
 REM ---------------------------------------------------------------
-REM 2) Android command-line tools
+REM 2) Android SDK  (uses an installed SDK first)
 REM ---------------------------------------------------------------
+set "SYS_SDK="
+if defined ANDROID_HOME if exist "%ANDROID_HOME%\platforms\android-34\android.jar" set "SYS_SDK=%ANDROID_HOME%"
+if not defined SYS_SDK if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platforms\android-34\android.jar" set "SYS_SDK=%ANDROID_SDK_ROOT%"
+if not defined SYS_SDK if exist "%LOCALAPPDATA%\Android\Sdk\platforms\android-34\android.jar" set "SYS_SDK=%LOCALAPPDATA%\Android\Sdk"
+if defined SYS_SDK (
+  echo [2/5] Using installed Android SDK: !SYS_SDK!
+  set "SDK_DIR=!SYS_SDK!"
+  set "SDKMAN=!SYS_SDK!\cmdline-tools\latest\bin\sdkmanager.bat"
+  goto :tools_done
+)
+
 set "SDKMAN=%SDK_DIR%\cmdline-tools\latest\bin\sdkmanager.bat"
 if exist "%SDKMAN%" goto :tools_done
 echo [2/5] Downloading Android command-line tools...
