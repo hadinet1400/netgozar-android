@@ -47,7 +47,10 @@ object AppState {
         val logs: List<LogBook.Entry> = emptyList(),
         // ---- بروزرسانی ----
         val update: Updater.Info? = null,
-        val checkingUpdate: Boolean = false
+        val checkingUpdate: Boolean = false,
+        // ---- پینگ DNS ----
+        val dnsPings: List<DnsPing.Result> = emptyList(),
+        val dnsPinging: Boolean = false
     )
 
     val flow = MutableStateFlow(Ui())
@@ -410,6 +413,27 @@ object AppState {
     }
 
     /** تست واقعی از داخل هسته (نه فقط اتصال TCP) — برای سرور انتخاب‌شده */
+    /** پینگ واقعی DNS برای سرورهای انتخاب‌شده و پرکاربرد */
+    fun pingDns(servers: List<String>) {
+        if (flow.value.dnsPinging) return
+        val list = servers.filter { it.isNotBlank() }.distinct().take(12)
+        if (list.isEmpty()) return
+        upd { it.copy(dnsPinging = true, dnsPings = emptyList()) }
+        scope.launch {
+            val res = try { DnsPing.pingAll(list) } catch (_: Exception) { emptyList() }
+            upd { it.copy(dnsPings = res, dnsPinging = false) }
+            val best = res.filter { it.ok }.minByOrNull { it.ms }
+            toast(
+                when {
+                    best != null && Lang.isEn() -> "Fastest DNS: ${best.server} (${best.ms} ms)"
+                    best != null -> "سریع‌ترین DNS: ${best.server} با ${best.ms} میلی‌ثانیه"
+                    Lang.isEn() -> "No DNS answered"
+                    else -> "هیچ DNS جواب نداد"
+                }
+            )
+        }
+    }
+
     fun probeSelected() {
         val s = selected() ?: run {
             toast(if (Lang.isEn()) "Choose a server first" else "اول یک سرور انتخاب کن")

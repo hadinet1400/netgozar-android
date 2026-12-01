@@ -156,5 +156,7 @@ data class PlanState(
     val percent: Int = 0,
     val exhausted: Boolean = false,
     val offline: Boolean = false,
+    val devices: Int = 0,
+    val maxDevices: Int = 0,
     val reason: String = ""
 )

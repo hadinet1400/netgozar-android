@@ -11,8 +11,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1700
-        versionName = "1.7.0"
+        versionCode = 1800
+        versionName = "1.8.0"
     }
 
     // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.
@@ -26,13 +26,30 @@ android {
         }
     }
 
+    // اگر keystore.properties کنار پروژه باشد، نسخهٔ انتشار با کلید خودتان امضا می‌شود
+    // (همین چیزی که گوگل‌پلی، بازار و مایکت می‌خواهند). نبودنش بیلد را خراب نمی‌کند.
+    val storeFileProp = rootProject.file("keystore.properties")
+    if (storeFileProp.exists()) {
+        val props = java.util.Properties()
+        storeFileProp.inputStream().use { props.load(it) }
+        signingConfigs {
+            create("upload") {
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // برای نسخهٔ آزمایشی با کلید debug امضا می‌شود تا بدون Play Store نصب شود
-            signingConfig = signingConfigs.getByName("debug")
+            // اگر کلید انتشار هست با آن، وگرنه با کلید debug تا نصب مستقیم ممکن باشد
+            signingConfig = if (storeFileProp.exists()) signingConfigs.getByName("upload")
+                            else signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"

@@ -44,10 +44,27 @@ object Api {
     private fun errorOf(res: Net.Res, obj: JSONObject?, fallback: String): String {
         obj?.let {
             val e = it.optString("error", "")
-            if (e.isNotBlank()) return e
+            if (e.isNotBlank()) return humanize(it, e)
         }
         if (res.error.isNotEmpty()) return res.error
         return if (res.status >= 400) "$fallback (${res.status})" else fallback
+    }
+
+    /** پیام‌های سرور را برای کاربر روشن‌تر می‌کند؛ متن اصلی حفظ می‌شود */
+    private fun humanize(obj: JSONObject, raw: String): String {
+        val en = Prefs.language == "en"
+        val code = obj.optString("code", "")
+        return when (code) {
+            "DEVICE_LIMIT" -> if (en)
+                "$raw. Open the Bale bot and send /reset to free a slot, or use the same serial on this device only."
+            else
+                "$raw. در ربات بله /reset بزن تا یک جایگاه آزاد شود، یا این سریال را فقط روی همین دستگاه نگه دار."
+            "DEVICE_MISMATCH" -> if (en)
+                "This serial is bound to another device. Open the Bale bot and send /reset to move it here."
+            else
+                "این سریال به دستگاه دیگری وصل است. در ربات بله /reset بزن تا به این دستگاه منتقل شود."
+            else -> raw
+        }
     }
 
     /** یک GET/POST با تلاش روی آدرس اصلی و سپس آدرس سایت */
@@ -107,7 +124,9 @@ object Api {
             used = used, total = total,
             remain = (total - used).coerceAtLeast(0L),
             percent = if (total > 0) ((used * 100) / total).coerceIn(0L, 100L).toInt() else 0,
-            exhausted = total > 0 && used >= total
+            exhausted = total > 0 && used >= total,
+            devices = obj.optInt("devices", 0),
+            maxDevices = obj.optInt("max_devices", 0)
         )
     }
 

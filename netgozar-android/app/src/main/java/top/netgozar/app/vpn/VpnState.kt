@@ -12,6 +12,8 @@ object VpnState {
         val error: String = "",
         val up: Long = 0,
         val down: Long = 0,
+        val upSpeed: Long = 0,
+        val downSpeed: Long = 0,
         val since: Long = 0
     )
 
@@ -39,5 +41,9 @@ object VpnState {
 
     fun traffic(up: Long, down: Long) {
         update { if (it.running) it.copy(up = up, down = down) else it }
+    }
+
+    fun speeds(up: Long, down: Long) {
+        update { if (it.running) it.copy(upSpeed = up, downSpeed = down) else it }
     }
 }
