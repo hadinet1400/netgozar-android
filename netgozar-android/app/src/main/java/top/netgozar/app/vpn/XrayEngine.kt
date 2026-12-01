@@ -48,6 +48,8 @@ object XrayEngine {
     /** اجرای هسته؛ در صورت خطا پیام برمی‌گرداند (null یعنی موفق) */
     fun start(xrayJson: String, dnsServer: String = "1.1.1.1:53"): String? {
         return try {
+            // اگر نمونهٔ قبلی هنوز بسته نشده، runXray خطای «already running» می‌دهد
+            try { invoke("stopXray", JSONObject()) } catch (_: Throwable) { }
             controller?.let { c ->
                 try { LibXray.setDNS(c, dnsServer) } catch (t: Throwable) {
                     Log.w(TAG, "setDNS skipped: ${t.message}")

@@ -104,8 +104,8 @@ fun RoutingScreen(ui: AppState.Ui) {
 
         NgCard(title = tr("قوانین دلخواه", "Custom rules")) {
             Text(
-                tr("هر خط یک قاعده: دامنه (مثل example.com یا domain:example.com)، رنج IP (مثل 1.2.3.0/24) یا geosite:name.",
-                    "One rule per line: a domain (example.com or domain:example.com), an IP range (1.2.3.0/24) or geosite:name."),
+                tr("هر خط یک قاعده: دامنه (مثل example.com یا domain:example.com) یا رنج IP (مثل 1.2.3.0/24).",
+                    "One rule per line: a domain (example.com or domain:example.com) or an IP range (1.2.3.0/24)."),
                 fontSize = 10.5.sp, color = NG.Faint
             )
             Spacer(Modifier.height(10.dp))

@@ -27,7 +27,7 @@ object XrayConfig {
             .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))
             .put("sniffing", JSONObject()
                 .put("enabled", true)
-                .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
+                .put("destOverride", JSONArray().put("http").put("tls")))
         cfg.put("inbounds", JSONArray().put(inbound))
 
         // ---- خروجی‌ها ----
@@ -49,10 +49,32 @@ object XrayConfig {
         cfg.put("dns", dns)
 
         // ---- مسیریابی ----
+        // AsIs یعنی قاعده‌ها روی همان مقصد اعمال می‌شوند و هر اتصال مجبور نیست
+        // اول دامنه را resolve کند؛ سرعت اتصال بیشتر و وابستگی به DNS کمتر می‌شود.
         cfg.put("routing", JSONObject()
-            .put("domainStrategy", "IPIfNonMatch")
+            .put("domainStrategy", "AsIs")
             .put("rules", routingRules()))
 
+        return cfg.toString()
+    }
+
+    /**
+     * کانفیگ ساده و مطمئن: فقط TUN و پروکسی، بدون مسیریابی و DNS داخلی.
+     * اگر کانفیگ کامل به هر دلیلی بالا نیاید، اتصال با این یکی برقرار می‌شود
+     * تا کاربر بدون تونل نماند.
+     */
+    fun buildSimple(s: Server, tunFd: Int): String {
+        val cfg = JSONObject()
+        cfg.put("env", JSONObject().put("xray.tun.fd", tunFd.toString()))
+        cfg.put("log", JSONObject().put("loglevel", "warning"))
+        cfg.put("inbounds", JSONArray().put(JSONObject()
+            .put("tag", "tun-in")
+            .put("protocol", "tun")
+            .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))))
+        cfg.put("outbounds", JSONArray()
+            .put(proxyOutbound(s))
+            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+            .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
         return cfg.toString()
     }
 
@@ -143,12 +165,11 @@ object XrayConfig {
         }
 
         // ---- دامنه‌های ایرانی مستقیم ----
+        // بدون geosite: فایل geosite.dat همراه برنامه نیست و ارجاع به آن
+        // باعث می‌شود هستهٔ Xray اصلاً بالا نیاید.
         if (Prefs.irDirect) {
             rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray().put("regexp:\\.ir$"))
-                .put("outboundTag", "direct"))
-            rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray().put("geosite:category-ir"))
+                .put("domain", JSONArray(RoutingPresets.iran))
                 .put("outboundTag", "direct"))
         }
 

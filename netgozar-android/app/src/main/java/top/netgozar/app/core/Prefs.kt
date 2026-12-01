@@ -219,7 +219,7 @@ object Prefs {
         get() = s().getBoolean("preset_ads", false)
         set(v) = s().edit().putBoolean("preset_ads", v).apply()
 
-    /** قوانین دستی؛ هر خط یک قاعده. پشتیبانی domain: / full: / regexp: / geosite: و CIDR */
+    /** قوانین دستی؛ هر خط یک قاعده. پشتیبانی domain: / full: / regexp: و CIDR */
     var rulesDirect: String
         get() = s().getString("rules_direct", "").orEmpty()
         set(v) { s().edit().putString("rules_direct", v).apply() }
