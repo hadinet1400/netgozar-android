@@ -21,6 +21,48 @@
 (ناشر: Microsoft) را نصب کنید. ساخت APK با VS Code فقط از راه ترمینال و Gradle ممکن است
 (Android Studio برای امضا و اجرا راحت‌تر است).
 
+### ویندوز ۱۰ — نصب ابزارها بدون Android Studio
+
+۱. **JDK 17** را نصب کنید (Temurin 17 یا Microsoft OpenJDK 17). بعد متغیر محیطی بسازید:
+
+```
+JAVA_HOME = C:\Program Files\Eclipse Adoptium\jdk-17...
+```
+
+و `%JAVA_HOME%\bin` را به `Path` اضافه کنید. بررسی: `java -version` باید ۱۷ را نشان دهد.
+
+۲. **Android Command-Line Tools** را از صفحهٔ رسمی اندروید بگیرید
+(`commandlinetools-win-..._latest.zip`) و طوری باز کنید که مسیر زیر درست شود:
+
+```
+C:\Android\sdk\cmdline-tools\latest\bin\sdkmanager.bat
+```
+
+۳. در `cmd` اجزای لازم را نصب و پروانه‌ها را تأیید کنید:
+
+```
+set ANDROID_HOME=C:\Android\sdk
+%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat --licenses
+%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+```
+
+`ANDROID_HOME` را هم به‌صورت متغیر دائمی ویندوز ثبت کنید.
+
+۴. بستهٔ `NetGozar-Android-1.6.5.zip` را از حالت فشرده دربیاورید (این نسخه هستهٔ
+`libxray.aar` را هم دارد)، پوشهٔ `netgozar-android` را در VS Code باز کنید و در
+ترمینال بزنید:
+
+```
+gradlew.bat assembleDebug
+```
+
+۵. خروجی: `app\build\outputs\apk\debug\app-debug.apk`
+
+> اگر Gradle نتوانست وابستگی‌ها را از `dl.google.com` و `services.gradle.org` دانلود کند،
+> مشکل شبکه است نه کد (همان خطای «dependencies couldn't be resolved»). در آن حالت
+> از بیلد ابری GitHub Actions استفاده کنید.
+
+
 ---
 
 ## ۲) هستهٔ اتصال — از قبل داخل پروژه است
