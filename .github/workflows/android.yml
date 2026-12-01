@@ -16,36 +16,62 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # پروژه یا در پوشهٔ netgozar-android است یا محتوایش در ریشهٔ مخزن
-      - name: Locate project
-        id: find
+      - name: Start report
         run: |
-          if [ -f netgozar-android/settings.gradle.kts ]; then
-            echo "dir=netgozar-android" >> "$GITHUB_OUTPUT"
-          elif [ -f settings.gradle.kts ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          else
-            echo "no project folder; unzipping"
-            unzip -q -o NetGozar-Android*.zip 'netgozar-android/*' -d .
-            echo "dir=netgozar-android" >> "$GITHUB_OUTPUT"
-          fi
-          ls -la
+          {
+            echo "== checkout =="
+            pwd
+            ls -la
+            echo "runner: $RUNNER_OS"
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          } > ci-status.txt 2>&1
+          cat ci-status.txt
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # ابزارهای SDK و مجوزها را اکشن رسمی آماده می‌کند
-      - uses: android-actions/setup-android@v3
+      - name: Java report
+        if: always()
+        run: |
+          { echo; echo "== java =="; java -version 2>&1; echo "JAVA_HOME=$JAVA_HOME"; } >> ci-status.txt 2>&1
+          tail -5 ci-status.txt
+
+      - name: Locate project
+        id: find
+        if: always()
+        run: |
+          if [ -f netgozar-android/settings.gradle.kts ]; then
+            DIR=netgozar-android
+          elif [ -f settings.gradle.kts ]; then
+            DIR=.
+          else
+            unzip -q -o NetGozar-Android*.zip 'netgozar-android/*' -d .
+            DIR=netgozar-android
+          fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          { echo; echo "== project: $DIR =="; ls -la "$DIR"; ls -lh "$DIR/app/libs" 2>&1; } >> ci-status.txt 2>&1
+          tail -5 ci-status.txt
 
       - name: Build
+        id: build
+        if: always()
         run: |
           set -o pipefail
           bash "${{ steps.find.outputs.dir }}/ci-build.sh" 2>&1 | tee build.log
+          echo "build_exit=$?" >> "$GITHUB_ENV"
+
+      - name: Build report
+        if: always()
+        run: |
+          { echo; echo "== build log tail =="; tail -c 120000 build.log 2>&1; } >> ci-status.txt 2>&1
+          echo "appended"
 
       - name: Collect APK
         id: apk
+        if: success()
         run: |
           SRC=$(ls "${{ steps.find.outputs.dir }}"/app/build/outputs/apk/debug/*.apk | head -1)
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' "${{ steps.find.outputs.dir }}/app/build.gradle.kts" | head -1)
@@ -58,32 +84,32 @@ jobs:
           ls -lh "$OUT"
 
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: NetGozar-Android-APK
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
 
-      # APK ساخته‌شده را داخل خود مخزن هم می‌گذارد تا از گوشی هم قابل دانلود باشد
-      - name: Publish APK to the repository
+      # APK و گزارش را داخل خود مخزن می‌گذارد تا از گوشی هم قابل دانلود باشد
+      - name: Publish to repository
+        if: always()
+        continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f "${{ steps.apk.outputs.path }}"
-          if git diff --cached --quiet; then
-            echo "APK unchanged - nothing to commit"
+          mkdir -p apk
+          cp ci-status.txt apk/ci-status.txt 2>/dev/null || true
+          git add -f ci-status.txt
+          git add -f apk/ci-status.txt 2>/dev/null || true
+          if [ "${{ job.status }}" = "success" ]; then
+            git add -f "${{ steps.apk.outputs.path }}"
+            MSG="Build NetGozar ${{ steps.apk.outputs.version }} APK [skip ci]"
           else
-            git commit -m "Build NetGozar ${{ steps.apk.outputs.version }} APK [skip ci]"
+            MSG="CI report, build failed [skip ci]"
+          fi
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "$MSG"
             git push
           fi
-
-      # اگر بیلد شکست خورد، گزارش خطا در مخزن ذخیره می‌شود
-      - name: Save failure log
-        if: failure()
-        run: |
-          mkdir -p apk
-          tail -c 300000 build.log > apk/build-log.txt 2>/dev/null || echo "no log" > apk/build-log.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f apk/build-log.txt
-          git commit -m "CI failure log [skip ci]" || true
-          git push || true

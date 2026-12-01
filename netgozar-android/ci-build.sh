@@ -50,9 +50,19 @@ if [ -z "$SDK" ] || [ ! -d "$SDK" ]; then
 fi
 if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
   echo "sdk: installing command-line tools"
-  curl -L --fail --retry 3 -o /tmp/cmdline.zip \
-    https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
   rm -rf /tmp/cmdline && mkdir -p /tmp/cmdline
+  GOT=""
+  for V in 13114758 12700392 12266719 11076708 10406996 9477386; do
+    if curl -L --fail --retry 2 -o /tmp/cmdline.zip \
+      "https://dl.google.com/android/repository/commandlinetools-linux-${V}_latest.zip"; then
+      GOT="$V"
+      break
+    fi
+  done
+  if [ -z "$GOT" ]; then
+    echo "sdk: could not download command-line tools" >&2
+    exit 1
+  fi
   unzip -q -o /tmp/cmdline.zip -d /tmp/cmdline
   mkdir -p "$SDK/cmdline-tools"
   rm -rf "$SDK/cmdline-tools/latest"
