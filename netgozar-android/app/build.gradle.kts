@@ -13,8 +13,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2200
-        versionName = "2.2.0"
+        versionCode = 2300
+        versionName = "2.3.0"
     }
 
     // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.
@@ -28,10 +28,21 @@ android {
         }
     }
 
-    // اگر keystore.properties کنار پروژه باشد، نسخهٔ انتشار با کلید خودتان امضا می‌شود
-    // (همین چیزی که گوگل‌پلی، بازار و مایکت می‌خواهند). نبودنش بیلد را خراب نمی‌کند.
+    // کلید امضای ثابت پروژه (signing/netgozar.p12 با نام net.gozar.top).
+    // همهٔ نسخه‌های بعدی با همین کلید امضا می‌شوند تا نسخهٔ تازه روی نسخهٔ
+    // قبلی نصب شود و لازم نباشد برنامه را حذف کرد.
+    val fixedKey = rootProject.file("signing/netgozar.p12")
     val storeFileProp = rootProject.file("keystore.properties")
-    if (storeFileProp.exists()) {
+    if (fixedKey.exists()) {
+        signingConfigs {
+            create("upload") {
+                storeFile = fixedKey
+                storePassword = "netgozar"
+                keyAlias = "netgozar"
+                keyPassword = "netgozar"
+            }
+        }
+    } else if (storeFileProp.exists()) {
         val props = Properties()
         storeFileProp.inputStream().use { props.load(it) }
         signingConfigs {
@@ -50,7 +61,8 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // اگر کلید انتشار هست با آن، وگرنه با کلید debug تا نصب مستقیم ممکن باشد
-            signingConfig = if (storeFileProp.exists()) signingConfigs.getByName("upload")
+            signingConfig = if (fixedKey.exists() || storeFileProp.exists())
+                                signingConfigs.getByName("upload")
                             else signingConfigs.getByName("debug")
         }
         debug {

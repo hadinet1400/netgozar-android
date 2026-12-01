@@ -88,10 +88,15 @@ object Orders {
         val message: String
     )
 
+    /**
+     * سفارش‌ها با سریال به حساب بسته می‌شوند؛ ولی خرید اول لازم نیست سریال داشته باشد.
+     * در آن حالت فقط شناسهٔ دستگاه فرستاده می‌شود و سرور سفارش مهمان می‌سازد.
+     */
     private fun auth(): JSONObject {
         val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) throw ApiError("اول سریال را در بخش «اشتراک من» فعال کن.")
-        return JSONObject().put("serial", serial).put("machine_id", Prefs.machineId)
+        val body = JSONObject().put("machine_id", Prefs.machineId)
+        if (Prefs.SERIAL_RE.matches(serial)) body.put("serial", serial)
+        return body
     }
 
     private fun post(action: String, body: JSONObject): JSONObject {
