@@ -39,6 +39,27 @@ Program Files یا PATH نوشته نمی‌شود و اجرای دوباره، 
 می‌دهد؛ یا VPN را روشن کنید و دوباره اجرا کنید، یا فایل
 `cmdtools.zip` (از صفحهٔ Command-line tools اندروید) را کنار bat بگذارید.
 
+### یک دستور برای همه‌چیز (پیشنهادی)
+
+اگر نمی‌خواهی مرحله‌به‌مرحله بروی، همین یکی کافی است:
+
+```
+cd /d "C:\Users\hadi\Desktop\NetGozar-Android\netgozar-android"
+build-now.bat
+```
+
+یا اگر SDK را از قبل داری:
+
+```
+build-now.bat "C:\Users\hadi\Downloads\Compressed\Android.SDK.Release.26.1.1.Win"
+```
+
+این اسکریپت به ترتیب: JDK 17 را پیدا یا نصب می‌کند، SDK را پیدا می‌کند، فقط
+اجزای کم را نصب می‌کند، هستهٔ Xray را چک می‌کند، `local.properties` را می‌نویسد
+و در آخر APK را می‌سازد. اگر مسیر SDK پیدا نشد، یک بار از تو می‌پرسد.
+
+در VS Code هم: `Ctrl+Shift+B` (کار پیش‌فرض) → **NetGozar: همه‌چیز با هم (چک + بیلد)**.
+
 ### اگر SDK را از قبل دانلود کرده‌اید
 
 اگر پوشه‌ای مثل `Android.SDK.Release.26.1.1.Win` دارید، لازم نیست دوباره دانلود کنید:
