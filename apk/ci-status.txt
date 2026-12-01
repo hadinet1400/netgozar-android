@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  1 22:27 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  1 22:54 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -61,12 +61,12 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
 > Task :app:compileReleaseKotlin
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:99:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:131:24 Variable 'password' initializer is redundant
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:133:20 Variable 'port' initializer is redundant
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:197:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:158:25 Name shadowed: list
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:221:44 Destructured parameter 'label' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:110:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:152:24 Variable 'password' initializer is redundant
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:154:20 Variable 'port' initializer is redundant
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:231:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:260:25 Name shadowed: list
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:323:44 Destructured parameter 'label' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/More.kt:78:34 'Article: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Article
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Routing.kt:47:19 Parameter 'ui' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:70:73 Unnecessary non-null assertion (!!) on a non-null receiver of type Diagnostics.Report
@@ -85,9 +85,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 44s
+BUILD SUCCESSFUL in 3m 37s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  1 22:30 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 35M Dec  1 22:30 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  1 22:57 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  1 22:57 app/build/outputs/apk/release/app-arm64-v8a-release.apk
