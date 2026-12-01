@@ -42,9 +42,8 @@ import androidx.compose.ui.unit.sp
 import top.netgozar.app.BuildConfig
 import top.netgozar.app.R
 import top.netgozar.app.core.Prefs
-import top.netgozar.app.vpn.XrayEngine
 import top.netgozar.app.core.AppState
-import top.netgozar.app.core.Prefs
+import top.netgozar.app.vpn.XrayEngine
 
 @Composable
 fun AboutScreen(ui: AppState.Ui) {
@@ -110,7 +109,7 @@ fun AboutScreen(ui: AppState.Ui) {
                     Text(
                         Prefs.machineId,
                         fontSize = 11.sp, color = NG.Text,
-                        fontFamily = Mono, maxLines = 1
+                        fontFamily = MonoFamily, maxLines = 1
                     )
                 }
                 MiniButton(tr("کپی", "Copy"), Icons.Filled.ContentCopy) {
