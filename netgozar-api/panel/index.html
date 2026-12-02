@@ -412,6 +412,10 @@ body.paused *,body.paused *::before,body.paused *::after{animation-play-state:pa
 @media (max-width:860px){
   .tacts .chip{display:none}
 }
+/* تبلت: فرم‌های چندستونی دوستونی می‌شوند، نه فشرده */
+@media (max-width:900px) and (min-width:720px){
+  .pe.plan,.pe.link,.rep.feat,.rep.sup{grid-template-columns:1fr 1fr}
+}
 
 @media (max-width:719px){
   :root{--bn:64px;--top:52px;--r:13px}
