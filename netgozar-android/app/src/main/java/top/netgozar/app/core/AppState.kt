@@ -224,6 +224,7 @@ object AppState {
                 val sel = Prefs.selectedId.takeIf { id -> merged.any { it.id == id } } ?: merged.firstOrNull()?.id.orEmpty()
                 Prefs.selectedId = sel
                 upd { it.copy(servers = merged, selectedId = sel, loadingSub = false, groups = Prefs.groups()) }
+                LogBook.info("subscription: ${merged.size} servers, group=$subGroup")
                 if (!silent) toast(
                     if (Lang.isEn()) "${merged.size} servers loaded" else "${merged.size} سرور بارگذاری شد"
                 )
@@ -234,7 +235,12 @@ object AppState {
         }
     }
 
-    fun addLinks(text: String) {
+    /**
+     * لینک‌های سرور را اضافه می‌کند.
+     * اگر groupName داده شود (مثلاً از یک لینک اشتراک)، سرورها داخل همان گروه می‌روند
+     * و گروه هم ساخته می‌شود. برای لینک‌های خالی/دستی هیچ گروهی ساخته نمی‌شود.
+     */
+    fun addLinks(text: String, groupName: String = "") {
         val found = Links.extract(text)
         if (found.isEmpty()) {
             toast(if (Lang.isEn()) "No valid link found" else "لینک معتبری پیدا نشد")
@@ -245,17 +251,34 @@ object AppState {
         found.forEach { link ->
             val s = Links.parse(link) ?: return@forEach
             if (list.any { it.key() == s.key() }) return@forEach
+            if (groupName.isNotBlank()) { s.group = groupName; s.fromSub = true }
             list.add(s); added++
         }
         if (added == 0) {
             toast(if (Lang.isEn()) "These servers already exist" else "این سرورها قبلاً اضافه شده‌اند")
             return
         }
+        if (groupName.isNotBlank()) Prefs.addGroup(groupName)
         Prefs.saveServers(list)
         val sel = Prefs.selectedId.ifBlank { list.firstOrNull()?.id.orEmpty() }
         Prefs.selectedId = sel
-        upd { it.copy(servers = list, selectedId = sel) }
-        toast(if (Lang.isEn()) "$added server(s) added" else "$added سرور اضافه شد")
+        upd { it.copy(servers = list, selectedId = sel, groups = Prefs.groups()) }
+        toast(
+            when {
+                groupName.isNotBlank() && Lang.isEn() -> "$added server(s) added to \"$groupName\""
+                groupName.isNotBlank() -> "$added سرور در گروه «$groupName» اضافه شد"
+                Lang.isEn() -> "$added server(s) added"
+                else -> "$added سرور اضافه شد"
+            }
+        )
+    }
+
+    /** نام کوتاه و خوانا برای گروهی که از یک لینک اشتراک ساخته می‌شود */
+    private fun subGroupName(url: String): String {
+        val host = try { java.net.URL(url).host } catch (_: Exception) { "" }
+        val label = host.removePrefix("www.").ifBlank { "اشتراک" }
+        val time = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+        return "$label · $time"
     }
 
     /**
@@ -264,13 +287,24 @@ object AppState {
      */
     fun addSubscriptionUrl(url: String) {
         scope.launch {
-            val r = try { Net.call(url, "GET", null, 20000, "v2rayN/6.45 NetGozar-Android") } catch (_: Exception) { null }
+            upd { it.copy(loadingSub = true) }
+            val r = try { Net.call(url, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android") } catch (_: Exception) { null }
             val body = if (r != null && r.error.isEmpty() && r.status in 200..299) r.body else ""
             if (body.isBlank()) {
-                toast(if (Lang.isEn()) "Subscription link did not respond" else "لینک اشتراک پاسخ نداد")
+                upd { it.copy(loadingSub = false) }
+                toast(
+                    if (Lang.isEn()) "Subscription link did not respond"
+                    else "لینک اشتراک پاسخ نداد؛ اتصال اینترنت یا VPN را چک کن"
+                )
                 return@launch
             }
-            withContext(Dispatchers.Main) { addLinks(body) }
+            // هر لینک اشتراک گروه خودش را دارد تا با سرورهای دیگر قاطی نشود
+            val group = subGroupName(url)
+            LogBook.info("subscription url imported: $group")
+            withContext(Dispatchers.Main) {
+                addLinks(body, group)
+                upd { it.copy(loadingSub = false) }
+            }
         }
     }
 
@@ -324,7 +358,7 @@ object AppState {
     fun buyCustom(gb: Double) = createOrder(0, gb)
 
     private fun createOrder(planId: Int, gb: Double) {
-        if (!Prefs.hasSerial) { toast(Lang.isEn().let { if (it) "Activate your serial first" else "اول سریال را فعال کن" }); return }
+        // خرید بدون سریال هم ممکن است؛ سفارش به شناسهٔ دستگاه بسته می‌شود
         if (flow.value.loadingCatalog) return
         upd { it.copy(loadingCatalog = true) }
         scope.launch {
@@ -574,6 +608,15 @@ object AppState {
             if (now == null && !running) {
                 toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
             }
+        }
+    }
+
+    /** فقط IP خروجی تونل را تازه می‌کند (برای بروزرسانی خودکار دوره‌ای) */
+    fun refreshTunnelIp() {
+        if (!top.netgozar.app.vpn.VpnState.flow.value.running) return
+        scope.launch {
+            val tunnel = try { IpInfo.fetch(8000) } catch (_: Exception) { null }
+            if (tunnel != null) upd { it.copy(ipTunnel = tunnel) }
         }
     }
 

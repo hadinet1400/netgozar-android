@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -67,6 +68,7 @@ fun ServersScreen(ui: AppState.Ui) {
     var groupDraft by remember { mutableStateOf("") }
     var renameFrom by remember { mutableStateOf<String?>(null) }
     var showClear by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -120,6 +122,7 @@ fun ServersScreen(ui: AppState.Ui) {
             SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
             SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
             SquareBtn(Icons.Filled.Folder) { groupDraft = ""; newGroup = true }
+            SquareBtn(Icons.Filled.QrCode2) { showShare = true }
             SquareBtn(Icons.Filled.DeleteSweep) { showClear = true }
             Spacer(Modifier.weight(1f))
             SquareBtn(Icons.Filled.Add, accent = true) { showAdd = true }
@@ -184,6 +187,15 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 
     // ---- افزودن سرور ----
+    // ---- اشتراک‌گذاری با QR ----
+    if (showShare) {
+        ShareServersDialog(
+            servers = ui.servers,
+            groups = ui.groups,
+            onDismiss = { showShare = false }
+        )
+    }
+
     // ---- تأیید حذف همه ----
     if (showClear) {
         AlertDialog(

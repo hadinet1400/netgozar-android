@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Notifications
@@ -59,6 +60,10 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
             MoreRow(Icons.Filled.SportsEsports, tr("حالت بازی", "Game mode"),
                 tr("پینگ پایین‌تر برای بازی‌ها", "Lower ping for games")) {
                 onOpen(Page.GAME)
+            }
+            MoreRow(Icons.Filled.Folder, tr("گروه‌ها", "Groups"),
+                tr("ویرایش نام، جابه‌جایی سرورها و حذف گروه", "Rename, move servers and delete groups")) {
+                onOpen(Page.GROUPS)
             }
             MoreRow(Icons.Filled.Public, tr("سایت‌های تحریمی", "Blocked sites"),
                 tr("فهرست آماده، افزودن دستی و تست دسترسی", "Built-in list, add your own and test access")) {

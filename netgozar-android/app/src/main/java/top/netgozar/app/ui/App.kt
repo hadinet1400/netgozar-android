@@ -81,6 +81,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     LOGS("LOGS", "گزارش‌ها", "Logs"),
     SETTINGS("SETTINGS", "تنظیمات", "Settings"),
     ABOUT("ABOUT", "درباره", "About"),
+    GROUPS("GROUPS", "گروه‌ها", "Groups"),
     SANCTION("SANCTION", "سایت‌های تحریمی", "Blocked sites"),
     APPS("APPS", "برنامه‌ها", "Apps");
 
@@ -135,6 +136,14 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
     LaunchedEffect(Unit) { AppState.boot() }
     // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
     LaunchedEffect(vpn.running) { AppState.onTunnelChanged(vpn.running) }
+    // تا وقتی تونل وصل است، IP خروجی هر ۱۵ ثانیه خودکار بروز می‌شود
+    LaunchedEffect(vpn.running) {
+        if (!vpn.running) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            AppState.refreshTunnelIp()
+        }
+    }
     LaunchedEffect(ui.busy) {
         val msg = ui.busy
         if (msg.isNotEmpty()) {
@@ -197,6 +206,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
                     Page.LOGS -> LogsScreen(ui)
                     Page.SETTINGS -> SettingsScreen(ui)
                     Page.ABOUT -> AboutScreen(ui)
+                    Page.GROUPS -> GroupsScreen(ui)
                     Page.SANCTION -> SanctionScreen(ui)
                     Page.APPS -> AppsScreen()
                 }
