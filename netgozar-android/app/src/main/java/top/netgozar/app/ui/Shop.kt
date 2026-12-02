@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,11 +66,34 @@ fun ShopScreen(ui: AppState.Ui) {
         Spacer(Modifier.height(4.dp))
 
         if (!Prefs.hasSerial) {
-            NgCard(title = tr("خرید بدون سریال", "Buy without a serial"), icon = Icons.Filled.ShoppingCart) {
+            // ---- ساخت سریال در همین صفحه ----
+            var phone by remember { mutableStateOf("") }
+            NgCard(title = tr("سریال نداری؟ همین‌جا بساز", "No serial? Create one here"), icon = Icons.Filled.VpnKey) {
                 Text(
-                    tr("می‌توانی همین حالا پلن بخری؛ سفارش به شناسهٔ همین دستگاه ثبت می‌شود و پس از تأیید رسید، سریال برایت ساخته می‌شود.",
-                        "You can buy right now; the order is tied to this device ID and a serial is issued after your receipt is approved."),
-                    fontSize = 12.sp, color = NG.Muted
+                    tr("شمارهٔ موبایلت را وارد کن تا یک سریال رایگان برای همین دستگاه ساخته و فعال شود.",
+                        "Enter your mobile number and a free serial is created and activated for this device."),
+                    fontSize = 11.5.sp, color = NG.Muted
+                )
+                Spacer(Modifier.height(10.dp))
+                NgTextField(
+                    value = phone,
+                    onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' } },
+                    placeholder = tr("۰۹۱۲۳۴۵۶۷۸۹", "09123456789"),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    mono = true
+                )
+                Spacer(Modifier.height(8.dp))
+                PrimaryButton(
+                    text = if (ui.loadingPlan) tr("در حال ساخت…", "Creating…") else tr("ساخت و فعال‌سازی سریال", "Create and activate serial"),
+                    icon = Icons.Filled.VpnKey,
+                    enabled = !ui.loadingPlan,
+                    modifier = Modifier.fillMaxWidth()
+                ) { AppState.createSerial(phone) }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("سریال را می‌توانی بعداً هم از ربات بله بگیری؛ هر شماره فقط یک سریال رایگان می‌گیرد.",
+                        "You can also get a serial from the Bale bot; each number gets one free serial."),
+                    fontSize = 10.5.sp, color = NG.Faint
                 )
             }
         }

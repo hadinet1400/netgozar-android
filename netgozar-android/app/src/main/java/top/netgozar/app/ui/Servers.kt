@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -69,6 +70,7 @@ fun ServersScreen(ui: AppState.Ui) {
     var renameFrom by remember { mutableStateOf<String?>(null) }
     var showClear by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
+    var qrServer by remember { mutableStateOf<top.netgozar.app.core.Server?>(null) }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -118,6 +120,14 @@ fun ServersScreen(ui: AppState.Ui) {
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             SquareBtn(Icons.Filled.QrCodeScanner) { scan() }
+            val fromGallery = rememberGalleryScanner { text ->
+                if (text.startsWith("http://") || text.startsWith("https://")) {
+                    AppState.addSubscriptionUrl(text)
+                } else {
+                    AppState.addLinks(text)
+                }
+            }
+            SquareBtn(Icons.Filled.PhotoLibrary) { fromGallery() }
             SquareBtn(Icons.Filled.Refresh) { AppState.refreshSub() }
             SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
             SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
@@ -187,6 +197,22 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 
     // ---- افزودن سرور ----
+    // ---- QR یک سرور ----
+    qrServer?.let { srv ->
+        AlertDialog(
+            onDismissRequest = { qrServer = null },
+            containerColor = NG.Surface2,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("کد QR سرور", "Server QR code"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                Box(Modifier.fillMaxWidth().height(430.dp)) { ServerQrScreen(srv) }
+            },
+            confirmButton = {
+                TextButton(onClick = { qrServer = null }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
+    }
+
     // ---- اشتراک‌گذاری با QR ----
     if (showShare) {
         ShareServersDialog(
@@ -464,6 +490,11 @@ private fun ServerRow(
                             onClick = { menu = false; onMove(g) }
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(tr("کد QR این سرور", "QR code for this server"), fontSize = 12.5.sp, color = NG.Text) },
+                        leadingIcon = { Icon(Icons.Filled.QrCode2, null, tint = NG.Teal, modifier = Modifier.size(15.dp)) },
+                        onClick = { menu = false; qrServer = s }
+                    )
                     DropdownMenuItem(
                         text = { Text(tr("حذف سرور", "Delete server"), fontSize = 12.5.sp, color = NG.Danger) },
                         leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(15.dp)) },

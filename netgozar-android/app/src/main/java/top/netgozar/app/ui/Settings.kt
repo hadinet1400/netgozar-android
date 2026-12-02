@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SmartToy
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.BuildConfig
 import top.netgozar.app.R
+import top.netgozar.app.core.AppLock
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Prefs
@@ -183,6 +185,67 @@ fun SettingsScreen(ui: AppState.Ui) {
                         inactiveTrackColor = NG.Surface3
                     )
                 )
+            }
+        }
+
+        // ---- قفل برنامه ----
+        NgCard(title = if (en) "App lock" else "قفل برنامه", icon = Icons.Filled.Lock) {
+            var lockOn by remember { mutableStateOf(AppLock.enabled()) }
+            var pinDraft by remember { mutableStateOf("") }
+            var bioOn by remember { mutableStateOf(AppLock.biometricOn()) }
+            val ctx = LocalContext.current
+            SwitchRow(if (en) "Lock the app with a PIN" else "قفل برنامه با پین", lockOn) {
+                if (!it) {
+                    AppLock.setEnabled(false)
+                    lockOn = false
+                } else {
+                    // روشن شدن فقط بعد از ثبت پین معتبر
+                    if (pinDraft.length == 4) {
+                        AppLock.setPin(pinDraft)
+                        lockOn = true
+                    } else {
+                        lockOn = false
+                        AppState.toast(if (en) "Enter a 4-digit PIN first" else "اول پین چهاررقمی را وارد کن")
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            NgTextField(
+                value = pinDraft,
+                onValueChange = { pinDraft = it.filter(Char::isDigit).take(4) },
+                placeholder = if (en) "4-digit PIN" else "پین چهاررقمی",
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                ),
+                mono = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(if (en) "Save PIN" else "ذخیرهٔ پین", modifier = Modifier.weight(1f)) {
+                    if (pinDraft.length != 4) {
+                        AppState.toast(if (en) "PIN must be 4 digits" else "پین باید چهار رقم باشد")
+                    } else {
+                        AppLock.setPin(pinDraft)
+                        lockOn = true
+                        pinDraft = ""
+                        AppState.toast(if (en) "PIN saved" else "پین ذخیره شد")
+                    }
+                }
+                if (AppLock.hasPin()) {
+                    GhostButton(if (en) "Remove lock" else "حذف قفل", modifier = Modifier.weight(1f), danger = true) {
+                        AppLock.setEnabled(false)
+                        lockOn = false
+                        bioOn = false
+                        AppState.toast(if (en) "Lock removed" else "قفل برداشته شد")
+                    }
+                }
+            }
+            if (AppLock.biometricAvailable(ctx)) {
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(if (en) "Fingerprint unlock" else "باز کردن با اثر انگشت", bioOn) {
+                    bioOn = it
+                    AppLock.setBiometric(it)
+                }
             }
         }
 

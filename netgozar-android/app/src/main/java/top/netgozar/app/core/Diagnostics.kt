@@ -14,7 +14,11 @@ object Diagnostics {
     data class Step(val title: String, val ok: Boolean, val detail: String)
     data class Report(val ok: Boolean, val summary: String, val steps: List<Step>)
 
-    fun run(): Report {
+    fun run(): Report = try { runInner() } catch (t: Throwable) {
+        Report(false, "بررسی کامل نشد", listOf(Step("اجرای بررسی", false, "خطا")))
+    }
+
+    private fun runInner(): Report {
         val steps = mutableListOf<Step>()
         val base = Api.base()
         val host: String
@@ -27,15 +31,15 @@ object Diagnostics {
             return Report(false, "آدرس سرویس تنظیم نشده است", listOf(Step("آدرس سرویس", false, "نامعتبر")))
         }
 
-        // ۱) DNS
+        // ۱) DNS — با سقف زمانی تا بررسی هیچ‌وقت معطل نماند
         val addr: InetAddress? = try {
-            InetAddress.getByName(host).also {
-                steps.add(Step("پیدا کردن آدرس سایت", true, "انجام شد"))
-            }
-        } catch (e: Exception) {
-            steps.add(Step("پیدا کردن آدرس سایت", false, "پیدا نشد"))
-            null
-        }
+            val task = java.util.concurrent.FutureTask<InetAddress> { InetAddress.getByName(host) }
+            val th = Thread(task).apply { isDaemon = true; start() }
+            th.join(6000)
+            if (th.isAlive) null else task.get()
+        } catch (_: Throwable) { null }
+        if (addr != null) steps.add(Step("پیدا کردن آدرس سایت", true, "انجام شد"))
+        else steps.add(Step("پیدا کردن آدرس سایت", false, "پیدا نشد"))
 
         // ۲) اتصال
         if (addr != null) {

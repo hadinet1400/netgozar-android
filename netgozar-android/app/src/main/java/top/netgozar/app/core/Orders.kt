@@ -117,10 +117,43 @@ object Orders {
         return obj
     }
 
+    /** سفارش از مسیر عمومی سایت؛ همان که فرم خرید سایت استفاده می‌کند */
+    private fun sitePost(action: String, body: JSONObject): JSONObject {
+        val (res, obj) = Api.callRoute("site.php?action=$action", "POST", body.toString(), 30000)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null) throw ApiError("پاسخ سرور نامعتبر بود")
+        if (obj.optBoolean("ok", false) == false) {
+            throw ApiError(obj.optString("error", "درخواست ناموفق بود"))
+        }
+        return obj
+    }
+
+    /**
+     * ساخت سریال رایگان با شمارهٔ موبایل (همان مسیری که سایت استفاده می‌کند).
+     * بعد از ساخت، سریال در برنامه ذخیره می‌شود.
+     */
+    fun createSerial(phone: String, name: String = ""): String {
+        val body = JSONObject().put("phone", phone.trim())
+        if (name.isNotBlank()) body.put("name", name.trim())
+        val o = sitePost("serial", body)
+        val serial = o.optString("serial", "").trim()
+        if (!Prefs.SERIAL_RE.matches(serial)) throw ApiError("سرور سریال معتبر برنگرداند")
+        return serial
+    }
+
     fun create(planId: Int = 0, gb: Double = 0.0): Created {
         val body = auth()
         if (planId > 0) body.put("plan_id", planId) else body.put("gb", gb)
-        val o = post("create", body)
+        val o = try {
+            post("create", body)
+        } catch (e: ApiError) {
+            // اگر سرور نسخهٔ قدیمی باشد و سفارش بدون سریال نپذیرد، از مسیر سایت امتحان می‌شود
+            val serial = Prefs.serial
+            if (!Prefs.SERIAL_RE.matches(serial)) throw e
+            val fb = JSONObject().put("serial", serial)
+            if (planId > 0) fb.put("plan_id", planId) else fb.put("gb", gb)
+            sitePost("order", fb)
+        }
         return Created(
             orderId = o.optInt("order_id", 0),
             code = o.optString("code", ""),
@@ -146,8 +179,25 @@ object Orders {
             .put("order_id", orderId)
             .put("data", "data:image/jpeg;base64,$encoded")
             .put("note", note)
-        return post("receipt", body)
+        return try {
+            post("receipt", body)
+        } catch (e: ApiError) {
+            // مسیر پشتیبان: آپلود رسید با کد پیگیری از مسیر عمومی سایت
+            val serial = Prefs.serial
+            if (!Prefs.SERIAL_RE.matches(serial)) throw e
+            val code = orderCode(orderId)
+            val fb = JSONObject()
+                .put("serial", serial)
+                .put("order_id", orderId)
+                .put("data", "data:image/jpeg;base64,$encoded")
+            if (code.isNotBlank()) fb.put("code", code)
+            sitePost("receipt", fb)
+        }
     }
+
+    /** کد پیگیری یک سفارش از فهرست همین دستگاه */
+    fun orderCode(orderId: Int): String =
+        try { list().firstOrNull { it.id == orderId }?.code.orEmpty() } catch (_: Exception) { "" }
 
     fun list(): List<Order> {
         val serial = Prefs.serial
