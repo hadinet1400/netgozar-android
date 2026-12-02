@@ -536,7 +536,7 @@ NetGozar یک برنامهٔ دسترسی امن برای کاربران ایر�
 • انتخاب برنامه‌ها: فقط برنامه‌های دلخواه از تونل عبور کنند
 • تست پینگ، جیتر و پکت‌لاس سرورها و DNS
 • تست سرعت و کارت پایداری اینترنت
-• رادار شبکه، بررسی دامنه، دانلود امن و تحریم‌شکن کلادفلر
+• شبکه‌سنج، بررسی دامنه و دانلود امن
 • قفل برنامه با پین، الگو و اثر انگشت
 • خرید و تمدید از داخل برنامه، بازیابی سریال با شمارهٔ موبایل
 • پشتیبانی و تیکت از داخل برنامه
@@ -565,7 +565,7 @@ What you get
 • Per-app tunnelling: only the apps you choose use the tunnel
 • Ping, jitter and packet-loss tests for servers and DNS
 • Speed test and a connection-stability score
-• Network radar, domain check, safe download and Cloudflare worker proxy
+• Network check, domain check and safe download
 • App lock with PIN, pattern and fingerprint
 • In-app purchase and renewal, serial recovery by mobile number
 • In-app support and tickets
@@ -614,7 +614,11 @@ private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo, onOpen: (Page) -
                 Text(if (isOpen) "−" else "+", fontSize = 16.sp, color = NG.Teal)
             }
             if (isOpen) {
-                Text(body(kind), fontSize = 11.5.sp, color = NG.Muted, modifier = Modifier.padding(bottom = 8.dp))
+                HtmlText(
+                    html = body(kind),
+                    fontSize = 11.5.sp, lineHeight = 19.sp, color = NG.Muted,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
             }
         }
         if (info.contact.isNotBlank()) {

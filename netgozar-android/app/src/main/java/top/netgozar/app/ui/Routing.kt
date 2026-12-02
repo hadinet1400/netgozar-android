@@ -211,7 +211,7 @@ fun SwitchRowInline(title: String, hint: String, checked: Boolean, onChange: (Bo
                 checkedThumbColor = NG.OnAccent, checkedTrackColor = NG.Teal,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = NG.Muted,
-                uncheckedTrackColor = Color(0xFF78B4E1).copy(alpha = 0.18f),
+                uncheckedTrackColor = NG.Line2,
                 uncheckedBorderColor = NG.Line2
             )
         )

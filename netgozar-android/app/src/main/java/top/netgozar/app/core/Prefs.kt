@@ -149,6 +149,18 @@ object Prefs {
         get() = s().getString("language", "fa").orEmpty()
         set(v) { s().edit().putString("language", if (v == "en") "en" else "fa").apply() }
 
+    /** تم برنامه: system از تنظیمات گوشی پیروی می‌کند، light روشن، dark تیره */
+    var themeMode: String
+        get() = s().getString("theme_mode", "system").orEmpty()
+        set(v) {
+            s().edit().putString("theme_mode", if (v in listOf("light", "dark", "system")) v else "system").apply()
+        }
+
+    /** آخرین باری که بنر حمایت مالی نمایش داده شد (میلی‌ثانیه) */
+    var donateBannerAt: Long
+        get() = s().getLong("donate_banner_at", 0L)
+        set(v) = s().edit().putLong("donate_banner_at", v).apply()
+
     var autoConnect: Boolean
         get() = s().getBoolean("auto_connect", false)
         set(v) = s().edit().putBoolean("auto_connect", v).apply()

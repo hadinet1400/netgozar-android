@@ -51,6 +51,9 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
 
+        // ---- حمایت مالی: اول «بیشتر» ----
+        DonateCard(ui)
+
         NgCard(title = tr("تنظیمات اتصال", "Connection settings")) {
             MoreRow(Icons.Filled.Dns, tr("DNS", "DNS"),
                 tr("انتخاب سرور DNS و نوع استفاده", "Choose DNS servers and how they are used")) {

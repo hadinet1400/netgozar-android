@@ -229,7 +229,7 @@ fun DnsScreen(ui: AppState.Ui) {
                         checkedThumbColor = NG.OnAccent, checkedTrackColor = NG.Teal,
                         checkedBorderColor = Color.Transparent,
                         uncheckedThumbColor = NG.Muted,
-                        uncheckedTrackColor = Color(0xFF78B4E1).copy(alpha = 0.18f),
+                        uncheckedTrackColor = NG.Line2,
                         uncheckedBorderColor = NG.Line2
                     )
                 )
@@ -364,7 +364,7 @@ fun ModeRow(title: String, hint: String, selected: Boolean, onClick: () -> Unit)
             .clip(shape)
             .background(
                 if (selected) Brush.horizontalGradient(listOf(NG.Teal.copy(alpha = 0.18f), NG.Cyan.copy(alpha = 0.04f)))
-                else Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.02f)))
+                else Brush.horizontalGradient(listOf(NG.Glass, NG.Glass))
             )
             .border(1.dp, if (selected) NG.Teal.copy(alpha = 0.42f) else NG.Line, shape)
             .clickable { onClick() }
@@ -393,7 +393,7 @@ private fun CatChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) NG.Teal.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.03f))
+            .background(if (selected) NG.Teal.copy(alpha = 0.20f) else NG.Glass)
             .border(1.dp, if (selected) NG.Teal.copy(alpha = 0.45f) else NG.Line2, shape)
             .clickable { onClick() }
             .padding(horizontal = 11.dp, vertical = 5.dp)

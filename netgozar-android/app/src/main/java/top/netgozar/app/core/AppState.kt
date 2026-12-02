@@ -5,12 +5,30 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+
+/** نتیجهٔ سنجش کامل شبکه: پینگ، جیتر، پکت‌لاس، سرعت و DNS با یک نمره */
+data class NetCheck(
+    val ping: Long,
+    val jitter: Long,
+    val loss: Int,
+    val mbps: Double,
+    val dnsMs: Long,
+    val score: Int,
+    val advice: String,
+    val host: String
+)
+
+/** یک ردیف از تست دسترسی سایت‌ها */
+data class SitePingRow(val label: String, val host: String, val ok: Boolean, val ms: Long)
 
 /** پیش‌نویس خرید: تا پیش از تأیید مدیر هیچ چیزی فعال نمی‌شود */
 data class Checkout(
@@ -89,7 +107,18 @@ object AppState {
         val ipLoading: Boolean = false,
         val sanctionSiteList: List<SanctionSites.Site> = emptyList(),
         val sanctionStatus: Map<String, Boolean> = emptyMap(),
-        val sanctionChecking: Boolean = false
+        val sanctionChecking: Boolean = false,
+        // ---- ابزارهای شبکه ----
+        val netCheck: NetCheck? = null,
+        val netCheckRunning: Boolean = false,
+        val netCheckStep: String = "",
+        val sitePings: List<SitePingRow> = emptyList(),
+        val sitePingRunning: Boolean = false,
+        val activeDns: List<String> = emptyList(),
+        val portResult: NetTools.PortResult? = null,
+        val portRunning: Boolean = false,
+        val dnsBest: String = "",
+        val dnsBestRunning: Boolean = false
     )
 
     val flow = MutableStateFlow(Ui())
@@ -138,6 +167,7 @@ object AppState {
             upd { it.copy(siteInfo = info) }
         }
         refreshIp()
+        loadActiveDns()
         loadSanctionSites()
         // مشخصات دستگاه در پنل سایت ثبت می‌شود تا مدیر بتواند اعلان/سرور بفرستد
         scope.launch {
@@ -179,6 +209,234 @@ object AppState {
     fun dismissTrialBanner() {
         Prefs.trialBanner = false
         upd { it.copy(showTrialBanner = false) }
+    }
+
+    /* ---------------- ابزارهای شبکه ---------------- */
+
+    /** DNSهایی که گوشی همین حالا استفاده می‌کند */
+    fun loadActiveDns() {
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { NetTools.activeDns() }
+            upd { it.copy(activeDns = list) }
+        }
+    }
+
+    /**
+     * سنجش کامل شبکه با یک دکمه: پینگ/جیتر/پکت‌لاس، سرعت دانلود و پاسخ DNS.
+     * نتیجه یک نمرهٔ ۰ تا ۱۰۰ و یک پیشنهاد کاربردی دارد.
+     */
+    fun runNetCheck() {
+        if (flow.value.netCheckRunning) return
+        val en = Lang.isEn()
+        upd { it.copy(netCheckRunning = true, netCheck = null, netCheckStep = if (en) "Ping" else "پینگ") }
+        scope.launch {
+            val srv = Prefs.selected()
+            val host = srv?.address?.takeIf { it.isNotBlank() }
+                ?: try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
+            val port = srv?.port?.takeIf { it > 0 } ?: 443
+            val q = if (host.isBlank()) null else withContext(Dispatchers.IO) {
+                NetQuality.measure(host, port, 8, 2500)
+            }
+            upd { it.copy(netCheckStep = if (en) "Speed" else "سرعت") }
+            val sp = withContext(Dispatchers.IO) { SpeedTest.run(bytes = 3_000_000L) }
+            upd { it.copy(netCheckStep = "DNS") }
+            val dnsIp = NetTools.activeDns().firstOrNull() ?: "1.1.1.1"
+            val dns = withContext(Dispatchers.IO) {
+                try { DnsPing.ping(dnsIp, 2500) } catch (_: Exception) { null }
+            }
+            val dnsMs = if (dns?.ok == true) dns.ms else -1L
+
+            val ping = q?.avgMs ?: -1L
+            val jitter = q?.jitterMs ?: 0L
+            val loss = q?.lossPct ?: 100
+            val mbps = if (sp.ok) sp.mbps else 0.0
+
+            var score = 0
+            score += when {
+                ping < 0 -> 0
+                ping <= 80 -> 40
+                ping <= 150 -> 32
+                ping <= 250 -> 22
+                else -> 12
+            }
+            score += when {
+                jitter <= 15 -> 20
+                jitter <= 40 -> 13
+                jitter <= 80 -> 7
+                else -> 3
+            }
+            score += when {
+                loss == 0 -> 20
+                loss <= 2 -> 13
+                loss <= 5 -> 6
+                else -> 0
+            }
+            score += when {
+                mbps >= 20 -> 20
+                mbps >= 10 -> 15
+                mbps >= 3 -> 8
+                mbps > 0 -> 3
+                else -> 0
+            }
+            if (dnsMs in 1..120) score += 0 // DNS فقط برای نمایش است
+            score = score.coerceIn(0, 100)
+
+            val advice = when {
+                loss >= 10 -> if (en) "Heavy packet loss — try another server or network." else "افت بسته زیاد است؛ سرور یا شبکهٔ دیگری را امتحان کن."
+                ping < 0 -> if (en) "The server did not answer — pick another server." else "سرور جواب نداد؛ سرور دیگری انتخاب کن."
+                jitter > 60 -> if (en) "Connection is unstable — pick a closer server." else "اتصال نوسان دارد؛ سرور نزدیک‌تر انتخاب کن."
+                mbps in 0.1..3.0 -> if (en) "Speed is low — try a different DNS or server." else "سرعت پایین است؛ DNS یا سرور دیگری را امتحان کن."
+                dnsMs > 300 -> if (en) "DNS is slow — use Tools → Best DNS." else "پاسخ DNS کند است؛ از «بهترین DNS» استفاده کن."
+                score >= 80 -> if (en) "Connection is healthy." else "اتصال سالم و پایدار است."
+                else -> if (en) "Acceptable, but a closer server may help." else "قابل قبول است، ولی سرور نزدیک‌تر بهتر می‌شود."
+            }
+
+            upd {
+                it.copy(
+                    netCheck = NetCheck(ping, jitter, loss, mbps, dnsMs, score, advice, host),
+                    netCheckRunning = false,
+                    netCheckStep = ""
+                )
+            }
+        }
+    }
+
+    /** تست دسترسی و پینگ چند سایت هم‌زمان (۴ تا ۴ تا) */
+    fun pingSites(items: List<Pair<String, String>>) {
+        if (flow.value.sitePingRunning || items.isEmpty()) return
+        upd { it.copy(sitePingRunning = true, sitePings = emptyList()) }
+        scope.launch {
+            val out = mutableListOf<SitePingRow>()
+            items.chunked(4).forEach { chunk ->
+                val rows = coroutineScope {
+                    chunk.map { (label, host) ->
+                        async(Dispatchers.IO) {
+                            val q = NetQuality.measure(host, 443, 3, 2500)
+                            SitePingRow(label, host, q.ok, q.avgMs)
+                        }
+                    }.awaitAll()
+                }
+                out.addAll(rows)
+                upd { it.copy(sitePings = out.toList()) }
+            }
+            upd { it.copy(sitePingRunning = false) }
+        }
+    }
+
+    /** تست باز بودن یک پورت روی دامنه یا IP */
+    fun runPortTest(host: String, port: Int) {
+        if (flow.value.portRunning) return
+        upd { it.copy(portRunning = true, portResult = null) }
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { NetTools.portTest(host, port) }
+            upd { it.copy(portResult = r, portRunning = false) }
+        }
+    }
+
+    /** همهٔ DNSهای پرکاربرد را می‌سنجد و سریع‌ترین را انتخاب می‌کند */
+    fun findBestDns() {
+        if (flow.value.dnsBestRunning) return
+        val en = Lang.isEn()
+        upd { it.copy(dnsBestRunning = true, dnsBest = "") }
+        scope.launch {
+            val servers = DnsPingPresets.all().distinct()
+            val results = coroutineScope {
+                servers.map { ip ->
+                    async(Dispatchers.IO) {
+                        try { DnsPing.ping(ip, 1800) } catch (_: Exception) { null }
+                    }
+                }.awaitAll()
+            }
+            val best = results.filterNotNull().filter { it.ok && it.ms > 0 }.minByOrNull { it.ms }
+            if (best == null) {
+                upd { it.copy(dnsBestRunning = false) }
+                toast(if (en) "No DNS answered; check your connection" else "هیچ DNS جواب نداد؛ اتصال را بررسی کن")
+                return@launch
+            }
+            val provider = DnsCatalog.everything().firstOrNull {
+                it.primary == best.server || it.secondary == best.server
+            }
+            if (provider != null) {
+                Prefs.dnsProviderId = provider.id
+                Prefs.dnsPrimary = provider.primary
+                Prefs.dnsSecondary = provider.secondary
+            } else {
+                Prefs.dnsPrimary = best.server
+                Prefs.dnsSecondary = ""
+            }
+            Prefs.dnsMode = "custom"
+            upd { it.copy(dnsBestRunning = false, dnsBest = best.server) }
+            toast(
+                if (en) "Best DNS: ${provider?.name ?: best.server} (${best.ms} ms)"
+                else "بهترین DNS: ${provider?.name ?: best.server} (${best.ms} میلی‌ثانیه)"
+            )
+        }
+    }
+
+    /** بازیابی تنظیمات از متن پشتیبان */
+    fun restoreBackup(text: String) {
+        val ok = try { NetTools.restore(text) } catch (_: Exception) { false }
+        if (ok) {
+            upd {
+                it.copy(
+                    servers = Prefs.servers(),
+                    groups = Prefs.groups(),
+                    selectedId = Prefs.selectedId,
+                    collapsed = Prefs.collapsedGroups()
+                )
+            }
+            toast(if (Lang.isEn()) "Settings restored" else "تنظیمات بازیابی شد")
+        } else {
+            toast(if (Lang.isEn()) "Invalid backup text" else "متن پشتیبان معتبر نیست")
+        }
+    }
+
+    /** پاک کردن لاگ‌ها و آمار مصرف محلی */
+    fun clearLocalTraces() {
+        LogBook.clear()
+        Prefs.usageSubBytes = 0L
+        Prefs.usageOtherBytes = 0L
+        AppUsage.reset()
+        upd { it.copy(logs = emptyList()) }
+        toast(if (Lang.isEn()) "Local logs and usage cleared" else "لاگ‌ها و آمار مصرف پاک شد")
+    }
+
+    /** متن گزارش کامل شبکه برای فرستادن به پشتیبانی */
+    fun networkReportText(): String {
+        val ui = flow.value
+        val en = Lang.isEn()
+        val b = StringBuilder()
+        b.appendLine(if (en) "NetGozar network report" else "گزارش شبکهٔ NetGozar")
+        b.appendLine("serial: " + Prefs.serial.ifBlank { "—" })
+        b.appendLine("network: " + NetTools.activeNetworkName())
+        b.appendLine("dns: " + (ui.activeDns.joinToString(", ").ifBlank { "—" }))
+        b.appendLine("tunnel: " + if (top.netgozar.app.vpn.VpnState.flow.value.running) "on" else "off")
+        ui.ipNow?.let { b.appendLine("ip: ${it.ip} ${it.country} ${it.city}".trim()) }
+        ui.ipTunnel?.let { b.appendLine("exit: ${it.ip} ${it.country} ${it.city}".trim()) }
+        ui.netCheck?.let { c ->
+            b.appendLine("ping: ${c.ping} ms  jitter: ${c.jitter} ms  loss: ${c.loss}%")
+            b.appendLine("speed: ${"%.1f".format(java.util.Locale.US, c.mbps)} Mbps  dns: ${c.dnsMs} ms  score: ${c.score}")
+        }
+        if (ui.sitePings.isNotEmpty()) {
+            b.appendLine(if (en) "sites:" else "سایت‌ها:")
+            ui.sitePings.forEach { r ->
+                b.appendLine("  ${r.host}: " + if (r.ok) "${r.ms} ms" else "blocked")
+            }
+        }
+        ui.diag?.let { d ->
+            b.appendLine("diag: " + d.summary)
+        }
+        return b.toString()
+    }
+
+    /** گزارش شبکه را به‌صورت تیکت برای مدیر می‌فرستد */
+    fun sendNetworkReport() {
+        val text = networkReportText()
+        sendTicket(
+            subject = if (Lang.isEn()) "Network report" else "گزارش شبکه",
+            message = text,
+            kind = "support"
+        )
     }
 
     /* ---------------- پایداری اینترنت ---------------- */

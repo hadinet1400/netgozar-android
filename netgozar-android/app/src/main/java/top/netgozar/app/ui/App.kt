@@ -89,7 +89,6 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     APPS("APPS", "برنامه‌ها", "Apps"),
     SUPPORT("SUPPORT", "پشتیبانی", "Support"),
     HELP("HELP", "راهنما", "Guide"),
-    WORKER("WORKER", "تحریم‌شکن کلادفلر", "Cloudflare proxy"),
     DOMAIN("DOMAIN", "بررسی دامنه", "Domain check"),
     DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download");
 
@@ -230,9 +229,8 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
                     Page.APPS -> AppsScreen()
                     Page.SUPPORT -> SupportScreen(ui)
                     Page.HELP -> HelpScreen(ui)
-                    Page.WORKER -> WorkerScreen(ui)
-                    Page.DOMAIN -> DomainScreen(ui)
-                    Page.DOWNLOAD -> DownloadScreen(ui)
+                    Page.DOMAIN -> DomainScreen(ui, onToggleVpn)
+                    Page.DOWNLOAD -> DownloadScreen(ui, onToggleVpn)
                 }
             }
         }
@@ -252,6 +250,8 @@ private fun TopBar(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val sub = !page.main && page != Page.NOTICES
 
+    // هدر یک‌ردیفه و کوتاه: عنوان صفحه پایین در منوها دیده می‌شود و
+    // تکرار آن در بالا فقط فضا می‌گرفت.
     Column(
         Modifier
             .fillMaxWidth()
@@ -260,19 +260,19 @@ private fun TopBar(
                     listOf(NG.Bg.copy(alpha = 0.98f), NG.Bg.copy(alpha = 0.90f), Color.Transparent)
                 )
             )
-            .padding(top = statusTop + 8.dp, start = 14.dp, end = 14.dp, bottom = 6.dp)
+            .padding(top = statusTop + 4.dp, start = 12.dp, end = 12.dp, bottom = 2.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (sub) {
-                SquareIcon(Icons.Filled.ArrowBack) { onBack() }
-                Spacer(Modifier.width(10.dp))
+                SquareIcon(Icons.Filled.ArrowBack, size = 34.dp) { onBack() }
+                Spacer(Modifier.width(9.dp))
             } else {
                 Box(
                     Modifier
-                        .size(38.dp)
-                        .shadow(10.dp, RoundedCornerShape(12.dp), ambientColor = NG.Cyan.copy(alpha = 0.5f),
-                            spotColor = NG.Cyan.copy(alpha = 0.5f))
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(32.dp)
+                        .shadow(8.dp, RoundedCornerShape(10.dp), ambientColor = NG.Cyan.copy(alpha = 0.45f),
+                            spotColor = NG.Cyan.copy(alpha = 0.45f))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(Brush.linearGradient(listOf(NG.Teal, NG.Cyan, NG.Blue))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -283,38 +283,28 @@ private fun TopBar(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                Spacer(Modifier.width(11.dp))
+                Spacer(Modifier.width(9.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (sub) "NETGOZAR" else "NetGozar",
-                    fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = NG.Text, maxLines = 1
-                )
-            }
+            Text(
+                "NetGozar",
+                fontWeight = FontWeight.Bold, fontSize = 15.sp, color = NG.Text,
+                maxLines = 1, modifier = Modifier.weight(1f)
+            )
             if (!sub) {
-                SquareIcon(Icons.Filled.Notifications, badge = ui.unread) { onNotices() }
-                Spacer(Modifier.width(8.dp))
-            }
-            SquareIcon(null, label = if (en) "EN" else "FA", onClick = onLanguage)
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(page.title, style = MaterialTheme.typography.titleLarge, color = NG.Text, maxLines = 1)
-            }
-            if (!sub) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (ui.plan.active) StatusChip(if (en) "Active" else "فعال", NG.Ok)
-                    else StatusChip(if (en) "Guest" else "مهمان", NG.Faint)
-                    when {
-                        vpn.running -> StatusChip(if (en) "On" else "وصل", NG.Ok, icon = Icons.Filled.PowerSettingsNew)
-                        vpn.connecting -> StatusChip("…", NG.Amber)
-                        else -> StatusChip(if (en) "Off" else "قطع", NG.Faint)
-                    }
+                if (ui.plan.active) {
+                    StatusChip(if (en) "Active" else "فعال", NG.Ok, compact = true)
+                    Spacer(Modifier.width(5.dp))
                 }
+                when {
+                    vpn.running -> StatusChip(if (en) "On" else "وصل", NG.Ok, compact = true)
+                    vpn.connecting -> StatusChip("…", NG.Amber, compact = true)
+                    else -> StatusChip(if (en) "Off" else "قطع", NG.Faint, compact = true)
+                }
+                Spacer(Modifier.width(7.dp))
+                SquareIcon(Icons.Filled.Notifications, badge = ui.unread, size = 34.dp) { onNotices() }
+                Spacer(Modifier.width(6.dp))
             }
+            SquareIcon(null, label = if (en) "EN" else "FA", onClick = onLanguage, size = 34.dp)
         }
     }
 }
@@ -324,20 +314,21 @@ private fun SquareIcon(
     icon: ImageVector?,
     badge: Int = 0,
     label: String? = null,
+    size: androidx.compose.ui.unit.Dp = 38.dp,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(if (size < 36.dp) 10.dp else 11.dp)
     Box(
         Modifier
-            .size(38.dp)
+            .size(size)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.03f))
+            .background(NG.Glass)
             .border(1.dp, NG.Line2, shape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = NG.Muted, modifier = Modifier.size(18.dp))
-        if (label != null) Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
+        if (icon != null) Icon(icon, contentDescription = null, tint = NG.Muted, modifier = Modifier.size(17.dp))
+        if (label != null) Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
         if (badge > 0) {
             Box(
                 Modifier

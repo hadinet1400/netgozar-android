@@ -104,8 +104,8 @@ fun NgCard(
         modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp)
-            .shadow(if (big) 18.dp else 12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.55f),
-                spotColor = Color.Black.copy(alpha = 0.55f))
+            .shadow(if (big) 18.dp else 12.dp, shape, ambientColor = NG.Shadow,
+                spotColor = NG.Shadow)
             .clip(shape)
             .background(Brush.linearGradient(listOf(NG.Surface2, NG.Surface), start = Offset(0f, 0f), end = Offset(0f, 900f)))
             .border(1.dp, NG.Line, shape)
@@ -204,7 +204,7 @@ fun GhostButton(
     }
     val bg = when {
         danger -> NG.Danger.copy(alpha = 0.09f)
-        else -> Color.White.copy(alpha = 0.02f) // روی سطح تیره، معادل rgba(120,180,225,.06)
+        else -> NG.Glass
     }
     val border = when {
         danger -> NG.Danger.copy(alpha = 0.36f)
@@ -243,7 +243,7 @@ fun MiniButton(
         Modifier
             .height(30.dp)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.02f))
+            .background(NG.Glass)
             .border(1.dp, NG.Line2, shape)
             .clickable { onClick() }
             .padding(horizontal = 10.dp),
@@ -260,22 +260,22 @@ fun MiniButton(
 
 /** چیپ وضعیت بالای صفحه */
 @Composable
-fun StatusChip(text: String, tone: Color = NG.Muted, icon: ImageVector? = null) {
+fun StatusChip(text: String, tone: Color = NG.Muted, icon: ImageVector? = null, compact: Boolean = false) {
     val shape = CircleShape
     Row(
         Modifier
-            .height(30.dp)
+            .height(if (compact) 25.dp else 30.dp)
             .clip(shape)
             .background(tone.copy(alpha = 0.10f))
             .border(1.dp, tone.copy(alpha = 0.36f), shape)
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = if (compact) 8.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(5.dp))
+            Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(if (compact) 11.dp else 13.dp))
+            Spacer(Modifier.width(if (compact) 4.dp else 5.dp))
         }
-        Text(text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1)
+        Text(text, fontSize = if (compact) 10.sp else 11.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1)
     }
 }
 
@@ -335,7 +335,7 @@ fun NgProgress(percent: Int, height: Dp = 8.dp) {
             .fillMaxWidth()
             .height(height)
             .clip(CircleShape)
-            .background(Color(0xFF78B4E1).copy(alpha = 0.10f))
+            .background(NG.Line)
     ) {
         Box(
             Modifier

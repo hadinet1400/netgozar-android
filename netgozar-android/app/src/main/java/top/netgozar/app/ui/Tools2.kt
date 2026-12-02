@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,16 +67,14 @@ private fun openBrowser(url: String) {
 /* ==================== بررسی دامنه ==================== */
 
 @Composable
-fun DomainScreen(ui: AppState.Ui) {
-    val ctx = LocalContext.current
+fun DomainScreen(ui: AppState.Ui, onToggleVpn: () -> Unit = {}) {
     val en = Lang.isEn()
+    val vpn by top.netgozar.app.vpn.VpnState.flow.collectAsState()
     var input by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
-    var direct by remember { mutableStateOf<Boolean?>(null) }
-    var viaWorker by remember { mutableStateOf<Boolean?>(null) }
+    var open by remember { mutableStateOf<Boolean?>(null) }
     var domain by remember { mutableStateOf("") }
     var added by remember { mutableStateOf(false) }
-    val worker = remember { Prefs.workerUrl }
     val scope = rememberCoroutineScope()
 
     fun check() {
@@ -87,22 +86,12 @@ fun DomainScreen(ui: AppState.Ui) {
         domain = d
         added = false
         running = true
-        direct = null
-        viaWorker = null
+        open = null
         scope.launch {
-            val dr = withContext(Dispatchers.IO) { try { IpInfo.reachable(d, 8000) } catch (_: Exception) { false } }
-            var wr: Boolean? = null
-            if (worker.isNotBlank()) {
-                wr = withContext(Dispatchers.IO) {
-                    try {
-                        val u = worker.trimEnd('/') + "?url=" + java.net.URLEncoder.encode("https://$d/", "UTF-8")
-                        val r = top.netgozar.app.core.Net.call(u, "GET", null, 12000, "Mozilla/5.0 NetGozar")
-                        r.error.isEmpty() && r.status in 200..499
-                    } catch (_: Exception) { false }
-                }
+            val r = withContext(Dispatchers.IO) {
+                try { IpInfo.reachable(d, 8000) } catch (_: Exception) { false }
             }
-            direct = dr
-            viaWorker = wr
+            open = r
             running = false
         }
     }
@@ -111,8 +100,8 @@ fun DomainScreen(ui: AppState.Ui) {
         Spacer(Modifier.height(4.dp))
         NgCard(title = tr("بررسی دامنه", "Domain check"), icon = Icons.Filled.Public) {
             Text(
-                tr("نام سایت را بزن تا ببینیم مستقیم باز می‌شود یا تحریم است.",
-                    "Enter a site and see whether it opens directly or is blocked."),
+                tr("نام سایت را بزن تا ببینیم از مسیر فعلی باز می‌شود یا نه. برای بهترین نتیجه، اول تحریم‌شکن را روشن کن.",
+                    "Enter a site to see whether it opens on the current route. For the best result, turn the tunnel on first."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
             Spacer(Modifier.height(10.dp))
@@ -128,44 +117,62 @@ fun DomainScreen(ui: AppState.Ui) {
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !running
             ) { check() }
+            if (!vpn.running) {
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    tr("تحریم‌شکن خاموش است؛ نتیجهٔ «بسته» ممکن است به‌خاطر همین باشد.",
+                        "The tunnel is off; a blocked result may be because of that."),
+                    fontSize = 10.sp, color = NG.Amber
+                )
+            }
         }
 
         if (domain.isNotBlank() && !running) {
             NgCard(title = domain, icon = Icons.Filled.CheckCircle) {
-                ResultRow(tr("اتصال مستقیم", "Direct"), direct)
-                if (worker.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    ResultRow(tr("از مسیر Worker", "Via worker"), viaWorker)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (vpn.running) tr("از داخل تونل", "Through the tunnel")
+                        else tr("اتصال مستقیم", "Direct"),
+                        fontSize = 12.5.sp, color = NG.Text, modifier = Modifier.weight(1f)
+                    )
+                    when (open) {
+                        null -> Text("—", fontSize = 12.sp, color = NG.Faint)
+                        true -> Text(tr("باز", "open"), fontSize = 12.sp, color = NG.Ok, fontWeight = FontWeight.Bold)
+                        false -> Text(tr("بسته", "blocked"), fontSize = 12.sp, color = NG.Danger, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     when {
-                        direct == true -> tr("این سایت مستقیم باز می‌شود؛ تحریم نیست.", "This site opens directly; it is not blocked.")
-                        direct == false && viaWorker == true -> tr("مستقیم بسته است ولی از مسیر Worker باز می‌شود.", "Blocked directly, but it opens through the worker.")
-                        direct == false -> tr("این سایت از داخل ایران باز نمی‌شود؛ از تونل یا Worker استفاده کن.", "This site does not open from Iran; use the tunnel or the worker.")
-                        else -> ""
+                        open == true && vpn.running -> tr("این سایت از تونل باز می‌شود.", "This site opens through the tunnel.")
+                        open == true -> tr("این سایت مستقیم باز می‌شود؛ تحریم نیست.", "This site opens directly; it is not blocked.")
+                        open == false && !vpn.running -> tr("مستقیم بسته است. اول تحریم‌شکن را روشن کن و دوباره بررسی کن.", "Blocked directly. Turn the tunnel on and check again.")
+                        else -> tr("حتی از تونل هم باز نشد؛ سرور یا مسیر را عوض کن.", "It did not open even through the tunnel; try another server.")
                     },
                     fontSize = 11.5.sp, color = NG.Muted
                 )
-                if (direct == false) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!added) {
-                            PrimaryButton(
-                                text = tr("از تونل باز شود", "Route through tunnel"),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                AppState.addSite(domain)
-                                added = true
-                                AppState.toast(tr("اضافه شد — دوباره وصل شو", "Added — reconnect to apply"))
-                            }
-                        }
-                        GhostButton(
-                            text = tr("باز کردن", "Open"),
-                            icon = Icons.Filled.OpenInNew,
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!vpn.running) {
+                        PrimaryButton(
+                            text = tr("روشن کردن تحریم‌شکن", "Turn tunnel on"),
                             modifier = Modifier.weight(1f)
-                        ) { openBrowser("https://$domain/") }
+                        ) { onToggleVpn() }
+                    } else if (!added) {
+                        PrimaryButton(
+                            text = tr("از تونل عبور کند", "Always via tunnel"),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            AppState.addSite(domain)
+                            added = true
+                            AppState.toast(tr("اضافه شد — دوباره وصل شو", "Added — reconnect to apply"))
+                        }
                     }
+                    GhostButton(
+                        text = tr("باز کردن", "Open"),
+                        icon = Icons.Filled.OpenInNew,
+                        modifier = Modifier.weight(1f)
+                    ) { openBrowser("https://$domain/") }
                 }
             }
         }
@@ -173,38 +180,20 @@ fun DomainScreen(ui: AppState.Ui) {
     }
 }
 
-@Composable
-private fun ResultRow(label: String, ok: Boolean?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.5.sp, color = NG.Text, modifier = Modifier.weight(1f))
-        when (ok) {
-            null -> Text("—", fontSize = 12.sp, color = NG.Faint)
-            true -> Text(tr("باز", "open"), fontSize = 12.sp, color = NG.Ok, fontWeight = FontWeight.Bold)
-            false -> Text(tr("بسته", "blocked"), fontSize = 12.sp, color = NG.Danger, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
 /* ==================== دانلود از سایت تحریمی ==================== */
 
 @Composable
-fun DownloadScreen(ui: AppState.Ui) {
+fun DownloadScreen(ui: AppState.Ui, onToggleVpn: () -> Unit = {}) {
     val ctx = LocalContext.current
+    val vpn by top.netgozar.app.vpn.VpnState.flow.collectAsState()
     var link by remember { mutableStateOf("") }
-    val worker = remember { Prefs.workerUrl }
-
-    fun proxied(raw: String): String {
-        val w = worker.trimEnd('/')
-        val target = if (raw.startsWith("http")) raw else "https://$raw"
-        return "$w?url=" + java.net.URLEncoder.encode(target, "UTF-8")
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
         NgCard(title = tr("دانلود از سایت تحریمی", "Download from a blocked site"), icon = Icons.Filled.Download) {
             Text(
-                tr("لینک دانلود (یا هر آدرسی که باز نمی‌شود) را بگذار؛ از مسیر امن Worker بازش می‌کنیم تا دانلود ادامه پیدا کند.",
-                    "Paste a download link (or any address that doesn't open); we open it through the worker so the download can continue."),
+                tr("لینک دانلود (یا هر آدرسی که باز نمی‌شود) را بگذار. اول تحریم‌شکن را روشن کن تا لینک از مسیر امن باز شود و دانلود ادامه پیدا کند.",
+                    "Paste a download link (or any address that doesn't open). Turn the tunnel on first so the link opens through the safe route and the download continues."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
             Spacer(Modifier.height(10.dp))
@@ -215,189 +204,59 @@ fun DownloadScreen(ui: AppState.Ui) {
                 singleLine = false, minLines = 2, mono = true, fontSize = 11.5.sp
             )
             Spacer(Modifier.height(10.dp))
-            if (worker.isBlank()) {
-                Text(
-                    tr("اول در «تحریم‌شکن کلادفلر» آدرس Worker خودت را ثبت کن.",
-                        "First register your worker address in the Cloudflare proxy page."),
-                    fontSize = 11.sp, color = NG.Amber
-                )
+
+            // مرحله ۱: تحریم‌شکن روشن باشد
+            if (!vpn.running) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(NG.Amber.copy(alpha = 0.10f))
+                        .border(1.dp, NG.Amber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.Error, null, tint = NG.Amber, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        tr("اول تحریم‌شکن را روشن کن، بعد لینک را باز کن.",
+                            "Turn the tunnel on first, then open the link."),
+                        fontSize = 11.sp, color = NG.Amber, modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                PrimaryButton(
+                    text = tr("روشن کردن تحریم‌شکن", "Turn tunnel on"),
+                    modifier = Modifier.fillMaxWidth()
+                ) { onToggleVpn() }
             } else {
-                val url = if (link.isBlank()) "" else proxied(link.trim())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(
-                        text = tr("باز کردن", "Open"),
+                        text = tr("باز کردن لینک", "Open link"),
                         icon = Icons.Filled.OpenInNew,
                         modifier = Modifier.weight(1f),
-                        enabled = url.isNotBlank()
-                    ) { openBrowser(url) }
+                        enabled = link.isNotBlank()
+                    ) {
+                        val target = link.trim()
+                        val url = if (target.startsWith("http")) target else "https://$target"
+                        openBrowser(url)
+                    }
                     GhostButton(
                         text = tr("کپی لینک", "Copy link"),
                         icon = Icons.Filled.ContentCopy,
                         modifier = Modifier.weight(1f),
-                        enabled = url.isNotBlank()
-                    ) { if (url.isNotBlank()) AppState.copyText(ctx, url, tr("کپی شد", "Copied")) }
-                }
-                if (url.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(url, fontSize = 9.5.sp, color = NG.Faint, maxLines = 3)
+                        enabled = link.isNotBlank()
+                    ) {
+                        if (link.isNotBlank()) {
+                            AppState.copyText(ctx, link.trim(), tr("کپی شد", "Copied"))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("اگر لینک بزرگ است، آن را در برنامهٔ دانلود مدیریت‌کننده باز کن.",
-                        "For large files, open the link in your download manager."),
+                    tr("اگر لینک بزرگ است، آن را در برنامهٔ دانلود مدیریت‌کننده باز کن تا ادامه پیدا کند.",
+                        "For large files, open the link in your download manager so it can continue."),
                     fontSize = 10.sp, color = NG.Faint
                 )
             }
-        }
-        Spacer(Modifier.height(18.dp))
-    }
-}
-
-/* ==================== تحریم‌شکن کلادفلر (Worker) ==================== */
-
-private val WORKER_CODE = """
-export default {
-  async fetch(request) {
-    const u = new URL(request.url);
-    let target = u.searchParams.get("url") || "";
-    if (!target) target = decodeURIComponent(u.pathname.slice(1)) + u.search;
-    if (!target) return new Response("NetGozar Worker is running", { status: 200 });
-    if (!/^https?:\/\//i.test(target)) target = "https://" + target;
-    const init = { method: request.method, headers: request.headers, redirect: "follow" };
-    if (request.method !== "GET" && request.method !== "HEAD") init.body = request.body;
-    const res = await fetch(target, init);
-    const h = new Headers(res.headers);
-    h.set("access-control-allow-origin", "*");
-    return new Response(res.body, { status: res.status, headers: h });
-  }
-};
-""".trimIndent()
-
-@Composable
-fun WorkerScreen(ui: AppState.Ui) {
-    val ctx = LocalContext.current
-    var url by remember { mutableStateOf(Prefs.workerUrl) }
-    var testing by remember { mutableStateOf(false) }
-    var testOk by remember { mutableStateOf<Boolean?>(null) }
-    var showCode by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
-        Spacer(Modifier.height(4.dp))
-        NgCard(title = tr("تحریم‌شکن کلادفلر (Worker)", "Cloudflare worker proxy"), icon = Icons.Filled.Public) {
-            Text(
-                tr("با یک Worker رایگان کلادفلر می‌توانی سایت‌های تحریمی را باز کنی؛ بدون خرید اشتراک. کد آماده است و فقط باید در سایت کلادفلر بچسبانی.",
-                    "A free Cloudflare worker lets you open blocked sites without a subscription. The code is ready; just paste it on Cloudflare."),
-                fontSize = 11.5.sp, color = NG.Muted
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(tr("مراحل", "Steps"), fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text)
-            Spacer(Modifier.height(6.dp))
-            listOf(
-                tr("۱) وارد dash.cloudflare.com شو و رایگان ثبت‌نام کن.",
-                    "1) Sign in to dash.cloudflare.com for free."),
-                tr("۲) بخش Workers & Pages ← Create ← Worker.",
-                    "2) Workers & Pages → Create → Worker."),
-                tr("۳) کد زیر را جای کد پیش‌فرض بگذار و Deploy بزن.",
-                    "3) Replace the default code with the code below and Deploy."),
-                tr("۴) آدرس Worker (مثل your-name.workers.dev) را اینجا ثبت کن.",
-                    "4) Register the worker address (e.g. your-name.workers.dev) here.")
-            ).forEach {
-                Text(it, fontSize = 11.5.sp, color = NG.Muted, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(
-                    text = if (showCode) tr("بستن کد", "Hide code") else tr("نمایش کد", "Show code"),
-                    modifier = Modifier.weight(1f)
-                ) { showCode = !showCode }
-                PrimaryButton(
-                    text = tr("کپی کد", "Copy code"),
-                    icon = Icons.Filled.ContentCopy,
-                    modifier = Modifier.weight(1f)
-                ) { AppState.copyText(ctx, WORKER_CODE, tr("کد Worker کپی شد", "Worker code copied")) }
-            }
-            if (showCode) {
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(NG.Void.copy(alpha = 0.75f))
-                        .border(1.dp, NG.Line2, RoundedCornerShape(12.dp))
-                        .padding(10.dp)
-                ) {
-                    Text(WORKER_CODE, fontSize = 9.sp, color = NG.Muted,
-                        style = Mono.copy(fontSize = 9.sp, fontWeight = FontWeight.Normal))
-                }
-            }
-        }
-
-        NgCard(title = tr("آدرس Worker من", "My worker address"), icon = Icons.Filled.Public) {
-            NgTextField(
-                value = url,
-                onValueChange = { url = it },
-                placeholder = "https://your-name.workers.dev",
-                mono = true, fontSize = 11.5.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(
-                    text = tr("ذخیره", "Save"),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Prefs.workerUrl = url
-                    AppState.toast(tr("ذخیره شد", "Saved"))
-                }
-                GhostButton(
-                    text = if (testing) tr("در حال تست…", "Testing…") else tr("تست", "Test"),
-                    modifier = Modifier.weight(1f),
-                    enabled = !testing
-                ) {
-                    val u = url.trim()
-                    if (u.isBlank()) {
-                        AppState.toast(tr("آدرس Worker را بزن", "Enter the worker address"))
-                        return@GhostButton
-                    }
-                    testing = true
-                    testOk = null
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            try {
-                                val r = top.netgozar.app.core.Net.call(
-                                    u.trimEnd('/') + "?url=" + java.net.URLEncoder.encode("https://example.com/", "UTF-8"),
-                                    "GET", null, 15000, "Mozilla/5.0 NetGozar"
-                                )
-                                r.error.isEmpty() && r.status in 200..499
-                            } catch (_: Exception) { false }
-                        }
-                        testOk = ok
-                        testing = false
-                        if (ok) Prefs.workerUrl = u
-                    }
-                }
-            }
-            if (testOk != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (testOk == true) Icons.Filled.CheckCircle else Icons.Filled.Error,
-                        null,
-                        tint = if (testOk == true) NG.Ok else NG.Danger,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (testOk == true) tr("Worker درست کار می‌کند", "Worker works")
-                        else tr("Worker جواب نداد؛ کد و آدرس را بررسی کن", "Worker did not answer; check the code and address"),
-                        fontSize = 11.5.sp, color = if (testOk == true) NG.Ok else NG.Danger
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                tr("این روش برای باز کردن صفحه و دانلود سبک است. برای اتصال کامل و امن از اشتراک برنامه استفاده کن.",
-                    "This is for opening pages and light downloads. For a full secure tunnel use the app subscription."),
-                fontSize = 10.sp, color = NG.Faint
-            )
         }
         Spacer(Modifier.height(18.dp))
     }
@@ -565,8 +424,8 @@ fun HelpScreen(ui: AppState.Ui) {
             "Enter or recover your serial here (by phone). Buy and renew are here too: pick a plan, enter your mobile number and send the receipt photo. Nothing activates before the admin approves."
         ),
         tr("ابزارها", "Tools") to tr(
-            "رادار شبکه، بررسی دامنه، دانلود از سایت تحریمی، تحریم‌شکن کلادفلر، عیب‌یابی و پشتیبانی همه در این تب هستند.",
-            "Network radar, domain check, blocked-site download, Cloudflare worker proxy, diagnostics and support are all in this tab."
+            "سنجش کامل شبکه، تست دسترسی سایت‌ها، انتخاب بهترین DNS، بررسی دامنه، دانلود از سایت تحریمی، امنیت و پشتیبانی همه در این تب هستند.",
+            "Full network check, site reachability, best DNS, domain check, blocked-site download, security and support are all in this tab."
         ),
         tr("مسیریابی و DNS", "Routing & DNS") to tr(
             "در «بیشتر» می‌توانی DNS را عوض کنی، سایت‌های ایرانی را مستقیم بفرستی و سایت‌های خودت را اضافه کنی. «سایت‌های من» هر دامنه‌ای را که باز نمی‌شود از تونل عبور می‌دهد.",
