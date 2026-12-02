@@ -98,7 +98,9 @@ data class Notice(
     val pinned: Boolean,
     val startsAt: Long,
     val expiresAt: Long,
-    val createdAt: Long
+    val createdAt: Long,
+    /** سرورهایی که با همین اعلان فرستاده شده‌اند (payload.links) */
+    val links: List<String> = emptyList()
 ) {
     fun title(en: Boolean): String {
         val v = if (en) titleEn.ifBlank { titleFa } else titleFa.ifBlank { titleEn }

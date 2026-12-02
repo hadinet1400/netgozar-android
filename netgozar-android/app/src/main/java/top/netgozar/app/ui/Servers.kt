@@ -187,7 +187,8 @@ fun ServersScreen(ui: AppState.Ui) {
                                 active = s.id == ui.selectedId,
                                 ping = ui.pings[s.id],
                                 groups = ordered,
-                                onMove = { g -> AppState.moveToGroup(s.id, g) }
+                                onMove = { g -> AppState.moveToGroup(s.id, g) },
+                                onQr = { qrServer = it }
                             )
                         }
                     }
@@ -415,7 +416,8 @@ private fun ServerRow(
     active: Boolean,
     ping: Long?,
     groups: List<String>,
-    onMove: (String) -> Unit
+    onMove: (String) -> Unit,
+    onQr: (Server) -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(15.dp)
@@ -493,7 +495,7 @@ private fun ServerRow(
                     DropdownMenuItem(
                         text = { Text(tr("کد QR این سرور", "QR code for this server"), fontSize = 12.5.sp, color = NG.Text) },
                         leadingIcon = { Icon(Icons.Filled.QrCode2, null, tint = NG.Teal, modifier = Modifier.size(15.dp)) },
-                        onClick = { menu = false; qrServer = s }
+                        onClick = { menu = false; onQr(s) }
                     )
                     DropdownMenuItem(
                         text = { Text(tr("حذف سرور", "Delete server"), fontSize = 12.5.sp, color = NG.Danger) },
