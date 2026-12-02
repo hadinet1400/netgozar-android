@@ -299,6 +299,52 @@ object Prefs {
         get() = s().getString("rules_block", "").orEmpty()
         set(v) { s().edit().putString("rules_block", v).apply() }
 
+    /** لینک‌های اشتراک خارجی که کاربر خودش اضافه کرده (هر خط یکی) */
+    var subUrls: String
+        get() = s().getString("sub_urls", "").orEmpty()
+        set(v) { s().edit().putString("sub_urls", v).apply() }
+
+    fun addSubUrl(url: String) {
+        val clean = url.trim()
+        if (clean.isEmpty()) return
+        val list = subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        if (!list.contains(clean)) list.add(clean)
+        subUrls = list.joinToString("\n")
+    }
+
+    fun removeSubUrl(url: String) {
+        val list = subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() && it != url.trim() }
+        subUrls = list.joinToString("\n")
+    }
+
+    /** سایت‌هایی که کاربر خودش اضافه کرده (هر خط یک دامنه) */
+    var customSites: String
+        get() = s().getString("custom_sites", "").orEmpty()
+        set(v) { s().edit().putString("custom_sites", v).apply() }
+
+    /** دامنه‌های وابسته‌ای که خودکار پیدا شده‌اند (هر خط یکی) */
+    var siteExtra: String
+        get() = s().getString("site_extra", "").orEmpty()
+        set(v) { s().edit().putString("site_extra", v).apply() }
+
+    /** زیردامنه‌های واقعی که از گواهی‌های عمومی خوانده شده‌اند */
+    var siteSubs: String
+        get() = s().getString("site_subs", "").orEmpty()
+        set(v) { s().edit().putString("site_subs", v).apply() }
+
+    /** زیردامنه‌ها خودکار دریافت شوند */
+    var autoSubdomains: Boolean
+        get() = s().getBoolean("auto_subdomains", true)
+        set(v) = s().edit().putBoolean("auto_subdomains", v).apply()
+
+    /** فهرست کامل دامنه‌هایی که باید از تونل بروند */
+    fun proxySiteDomains(): List<String> {
+        val out = LinkedHashSet<String>()
+        SiteRules.parse(customSites).forEach { d -> SiteRules.expand(d).forEach { out.add(it) } }
+        SiteRules.parse(siteSubs).forEach { out.add(it) }
+        return out.map { "domain:$it" }
+    }
+
     /* ---------------- حالت بازی ---------------- */
     var gameMode: Boolean
         get() = s().getBoolean("game_mode", false)

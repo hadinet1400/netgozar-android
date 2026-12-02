@@ -192,6 +192,26 @@ object Api {
         return SubResult(links, info, blocked, note)
     }
 
+    /**
+     * سرورهای پیش‌فرض سایت — آخرین راه‌حل وقتی اشتراک کاربر خالی است.
+     * سایت آن‌ها را از تنظیمات پنل یا سرورهای فعال عمومی می‌دهد.
+     */
+    fun defaultServers(): List<String> {
+        val (res, obj) = callRoute("app-config.php", "GET", null, 12000)
+        if (res.error.isNotEmpty() || obj == null) return emptyList()
+        val arr = obj.optJSONArray("servers") ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until arr.length()) {
+            val v = arr.optString(i, "")
+            if (v.isNotBlank()) out.add(v)
+        }
+        return out.distinct()
+    }
+
+    /** آدرس لینک اشتراک این سریال — برای کپی و استفاده در کلاینت‌های دیگر */
+    fun subscriptionLink(serial: String, machineId: String): String =
+        route("subscription.php?serial=" + enc(serial) + "&machine_id=" + enc(machineId))
+
     /* ---------------- مصرف ---------------- */
 
     fun reportUsage(serial: String, machineId: String, up: Long, down: Long): JSONObject? {
@@ -279,7 +299,24 @@ object Api {
         }
     }
 
-    data class SiteInfo(val botLink: String = "", val supportLink: String = "", val site: String = DEFAULT_SITE, val brand: String = "NetGozar")
+    data class SiteInfo(
+        val botLink: String = "",
+        val supportLink: String = "",
+        val site: String = DEFAULT_SITE,
+        val brand: String = "NetGozar",
+        /** متن‌های حقوقی از سایت؛ خالی یعنی متن پیش‌فرض برنامه */
+        val privacyFa: String = "",
+        val privacyEn: String = "",
+        val termsFa: String = "",
+        val termsEn: String = "",
+        val securityFa: String = "",
+        val securityEn: String = "",
+        val aboutFa: String = "",
+        val aboutEn: String = "",
+        val contact: String = "",
+        val privacyUrl: String = "",
+        val termsUrl: String = ""
+    )
 
     fun siteInfo(): SiteInfo {
         val (res, obj) = callRoute("app-config.php", "GET", null, 12000)
@@ -287,11 +324,31 @@ object Api {
         val brand = obj.optJSONObject("brand")
         val chat = obj.optString("supportChatLink", "")
         val bot = brand?.optString("botLink", "").orEmpty()
+        // متن‌های حقوقی: هم از بلوک legal و هم از about (کلیدهای fa/en)
+        val legal = obj.optJSONObject("legal")
+        val about = obj.optJSONObject("about")
+        fun pick(key: String, sub: String): String {
+            val v = legal?.optString(key, "").orEmpty().ifBlank { about?.optString(key, "").orEmpty() }
+            if (v.isNotBlank()) return v
+            val o = about?.optJSONObject(key)
+            return o?.optString(sub, "").orEmpty()
+        }
         return SiteInfo(
             botLink = bot.ifBlank { "https://ble.ir/" },
             supportLink = chat,
             site = brand?.optString("website", DEFAULT_SITE).orEmpty().ifBlank { DEFAULT_SITE },
-            brand = brand?.optString("name", "NetGozar").orEmpty().ifBlank { "NetGozar" }
+            brand = brand?.optString("name", "NetGozar").orEmpty().ifBlank { "NetGozar" },
+            privacyFa = pick("privacy", "fa"),
+            privacyEn = pick("privacy", "en"),
+            termsFa = pick("terms", "fa"),
+            termsEn = pick("terms", "en"),
+            securityFa = pick("security", "fa"),
+            securityEn = pick("security", "en"),
+            aboutFa = pick("about", "fa"),
+            aboutEn = pick("about", "en"),
+            contact = legal?.optString("contact", "").orEmpty().ifBlank { obj.optString("supportChatLink", "") },
+            privacyUrl = legal?.optString("privacyUrl", "").orEmpty(),
+            termsUrl = legal?.optString("termsUrl", "").orEmpty()
         )
     }
 

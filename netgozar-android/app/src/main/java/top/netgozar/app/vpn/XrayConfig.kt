@@ -143,25 +143,14 @@ object XrayConfig {
             return rules
         }
 
-        // ---- پریست‌ها ----
-        if (Prefs.presetAds) {
+        // ---- سایت‌های من: کاربر خودش لینک می‌دهد، برنامه زیردامنه‌ها و
+        //      دامنه‌های وابسته را خودکار پیدا می‌کند. این قاعده باید قبل از
+        //      «دامنه‌های ایرانی مستقیم» بیاید تا اگر کاربر سایت .ir را هم
+        //      اضافه کرد، از تونل برود. ----
+        val mySites = Prefs.proxySiteDomains()
+        if (mySites.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray(RoutingPresets.ads))
-                .put("outboundTag", "block"))
-        }
-        if (Prefs.presetTelegram) {
-            rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray(RoutingPresets.telegram))
-                .put("outboundTag", "proxy"))
-        }
-        if (Prefs.presetYoutube) {
-            rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray(RoutingPresets.youtube))
-                .put("outboundTag", "proxy"))
-        }
-        if (Prefs.presetInstagram) {
-            rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray(RoutingPresets.instagram))
+                .put("domain", JSONArray(mySites))
                 .put("outboundTag", "proxy"))
         }
 

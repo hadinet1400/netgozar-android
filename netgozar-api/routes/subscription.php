@@ -11,6 +11,7 @@ ini_set('display_errors', '0');
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/ratelimit.php';
 require_once __DIR__ . '/../services/TrialService.php';
+require_once __DIR__ . '/../middleware/serial-check.php';
 ngEnsureSchema();
 
 ngRateLimit('sub:' . ngClientIp(), 30, 60);
@@ -35,8 +36,9 @@ if ($u['expire_at'] && strtotime($u['expire_at']) < time()) {
     $db->prepare("UPDATE ng_users SET status='expired' WHERE id=?")->execute([$u['id']]);
     failSub('اشتراک منقضی شده است');
 }
-if (empty($u['machine_id'])) $db->prepare('UPDATE ng_users SET machine_id=? WHERE id=?')->execute([$machine, $u['id']]);
-elseif (!hash_equals((string)$u['machine_id'], $machine)) failSub('سریال روی دستگاه دیگری فعال است');
+// چند دستگاهی: همان منطق ثبت دستگاه که در سریال استفاده می‌شود
+$chk = validateSerial($serial, $machine);
+if (empty($chk['valid'])) { failSub((string)($chk['error'] ?? 'سریال معتبر نیست')); }
 
 $enforce = getSetting('enforce_quota', '1') === '1';
 $userId = (int)$u['id'];
@@ -76,11 +78,27 @@ if ($assigned) {
         }
     }
 } else {
-    // کاربر بدون سهمیه: رفتار قبلی فقط اگر مدیر صریحاً اجازه داده باشد
-    if (getSetting('allow_public_fallback', '0') === '1') {
-        foreach ($db->query('SELECT link FROM ng_servers WHERE enabled = 1 ORDER BY sort_order ASC, id ASC')->fetchAll() as $r) {
-            $links[] = (string)$r['link'];
-        }
+    // کاربر بدون سهمیهٔ اختصاصی: سرورهای فعال عمومی داده می‌شوند تا
+    // کاربری که تازه سریال/اشتراک خریده بدون هیچ لینکی نماند.
+    // (قبلاً این مسیر فقط با تنظیم دستی allow_public_fallback کار می‌کرد)
+    $allowPublic = getSetting('allow_public_fallback', '1') === '1';
+    // اول سرورهای پیش‌فرض پنل (اگر مدیر تعیین کرده باشد)
+    $defaults = getSetting('app_default_servers', '');
+    if ($defaults !== '') {
+        $dec = json_decode($defaults, true);
+        if (is_array($dec)) { foreach ($dec as $l) if (is_string($l) && $l !== '') $links[] = $l; }
+    }
+    if (!$links && $allowPublic) {
+        try {
+            $rows = $db->query("SELECT link FROM ng_servers WHERE enabled = 1 AND COALESCE(link,'') <> '' ORDER BY sort_order ASC, id ASC")->fetchAll();
+            foreach ($rows as $r) {
+                $raw = trim((string)$r['link']);
+                if ($raw === '') continue;
+                $dec = json_decode($raw, true);
+                if (is_array($dec)) { foreach ($dec as $l) if (is_string($l) && $l !== '') $links[] = $l; }
+                else $links[] = $raw;
+            }
+        } catch (Throwable $e) {}
     }
 }
 

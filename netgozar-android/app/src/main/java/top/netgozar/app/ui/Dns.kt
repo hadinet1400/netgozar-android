@@ -329,6 +329,8 @@ fun DnsScreen(ui: AppState.Ui) {
                         selected = providerId == p.id,
                         ping = pings[p.id] ?: ui.dnsPings.firstOrNull { it.server == p.primary }
                             ?.let { if (it.ok) it.ms else -1L },
+                        quality = ui.dnsPings.firstOrNull { it.server == p.primary }
+                            ?.takeIf { it.ok }?.let { r -> "±${r.jitterMs}ms · ${r.lossPct}%" },
                         onPing = {
                             pingScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                 val r = top.netgozar.app.core.DnsPing.ping(p.primary, 2500)
@@ -409,6 +411,7 @@ private fun DnsRow(
     tag: String,
     selected: Boolean,
     ping: Long?,
+    quality: String? = null,
     onPing: () -> Unit,
     onSelect: () -> Unit
 ) {
@@ -439,6 +442,11 @@ private fun DnsRow(
                 style = Mono.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal),
                 color = NG.Muted, maxLines = 1
             )
+        }
+        // جیتر و پکت‌لاس همین DNS
+        if (quality != null) {
+            Text(quality, fontSize = 9.5.sp, color = NG.Muted, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
         }
         // پینگ همین DNS: بزن تا اندازه‌گیری شود، نتیجه همان‌جا می‌ماند
         Box(

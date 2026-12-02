@@ -30,6 +30,10 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import top.netgozar.app.BuildConfig
 import top.netgozar.app.R
 import top.netgozar.app.core.Prefs
+import top.netgozar.app.core.Lang
 import top.netgozar.app.core.AppState
 import top.netgozar.app.vpn.XrayEngine
 
@@ -102,6 +107,9 @@ fun AboutScreen(ui: AppState.Ui) {
         }
 
         // ---- شناسهٔ دستگاه و اطلاعات فنی ----
+        // ---- متن‌های حقوقی و امنیتی (قابل تنظیم از سایت) ----
+        LegalCard(ui.siteInfo)
+
         NgCard(title = tr("دستگاه و هسته", "Device and core")) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -197,4 +205,111 @@ private fun openUrl(ctx: android.content.Context, url: String) {
     try {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) { }
+}
+
+/** متن‌های حقوقی: از سایت می‌آیند و اگر نبودند، متن پیش‌فرض آماده برای استورها */
+private object LegalTexts {
+    const val PRIVACY_FA = """حریم خصوصی
+
+NetGozar برای ارائهٔ سرویس فقط این اطلاعات را جمع می‌کند:
+• شناسهٔ ناشناس دستگاه (HWID) برای قفل اشتراک روی دستگاه‌های شما
+• حجم مصرفی آپلود و دانلود برای محاسبهٔ سهمیه
+• نسخهٔ برنامه، مدل دستگاه و نسخهٔ اندروید برای پشتیبانی
+
+ترافیک شما رمزنگاری می‌شود و محتوای آن ثبت یا بررسی نمی‌شود.
+هیچ داده‌ای به شرکت ثالث فروخته یا به اشتراک گذاشته نمی‌شود.
+برای حذف اطلاعات، در ربات پشتیبانی پیام بدهید."""
+
+    const val PRIVACY_EN = """Privacy policy
+
+NetGozar collects only what the service needs:
+• An anonymous device ID (HWID) to bind your subscription to your devices
+• Upload and download totals to calculate your quota
+• App version, device model and Android version for support
+
+Your traffic is encrypted and its content is never logged or inspected.
+No data is sold or shared with third parties.
+To delete your data, message us in the support bot."""
+
+    const val TERMS_FA = """شرایط استفاده
+
+• استفاده از سرویس فقط برای دسترسی شخصی و قانونی مجاز است.
+• هر سریال برای تعداد محدودی دستگاه است؛ اشتراک‌گذاری عمومی مجاز نیست.
+• بازفروش یا توزیع سرویس بدون اجازهٔ کتبی ممنوع است.
+• در صورت استفادهٔ غیرمجاز، دسترسی بدون بازگشت وجه قطع می‌شود.
+• سرویس «همان‌گونه که هست» ارائه می‌شود؛ برای قطعی‌های شبکهٔ اپراتور یا کشور تضمینی نیست."""
+
+    const val TERMS_EN = """Terms of use
+
+• The service is for personal, lawful access only.
+• Each serial is limited to a set number of devices; public sharing is not allowed.
+• Resale or redistribution without written permission is prohibited.
+• Abuse leads to immediate termination without refund.
+• The service is provided "as is"; outages caused by your carrier or country are not guaranteed against."""
+
+    const val SECURITY_FA = """امنیت
+
+• اتصال با پروتکل‌های VLESS، VMess، Trojan و Shadowsocks با TLS/Reality رمزنگاری می‌شود.
+• کلیدهای هر دستگاه جدا ساخته می‌شود؛ رمز عبور شما روی سرور نگهداری نمی‌شود.
+• سوکت‌های هسته از خود تونل محافظت می‌شوند تا نشتی (leak) رخ ندهد.
+• قفل برنامه (پین، الگو و اثر انگشت) محلی است و هیچ‌جا ارسال نمی‌شود.
+• گزارش‌های داخلی فقط روی همین گوشی ذخیره می‌شوند و با هیچ سروری به اشتراک گذاشته نمی‌شوند."""
+
+    const val SECURITY_EN = """Security
+
+• Traffic is encrypted with VLESS, VMess, Trojan or Shadowsocks over TLS/Reality.
+• Keys are unique per device; your password is never stored on the server.
+• Core sockets are protected against the tunnel to prevent leaks.
+• The app lock (PIN, pattern, fingerprint) stays on your device and is never sent anywhere.
+• In-app logs are stored only on this phone and are never shared."""
+
+    const val ABOUT_FA = """دربارهٔ NetGozar
+
+NetGozar یک برنامهٔ دسترسی امن برای کاربران ایرانی است. با سریال، لینک اشتراک یا QR سرور وصل می‌شوید و همهٔ ترافیک دستگاه از تونل رمزنگاری‌شده عبور می‌کند.
+امکانات: مسیریابی هوشمند، مستقیم‌سازی سایت‌های ایرانی، سایت‌های تحریمی، DNS اختصاصی، حالت بازی، انتخاب برنامه‌ها، تست پینگ و سرعت."""
+
+    const val ABOUT_EN = """About NetGozar
+
+NetGozar is a secure access app built for users in Iran. Connect with a serial, a subscription link or a server QR and all device traffic goes through an encrypted tunnel.
+Features: smart routing, direct routing for Iranian sites, blocked-site list, custom DNS, game mode, per-app tunneling, ping and speed tests."""
+}
+
+@Composable
+private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo) {
+    val en = Lang.isEn()
+    var open by remember { mutableStateOf("") }
+
+    fun body(kind: String): String = when (kind) {
+        "privacy" -> (if (en) info.privacyEn.ifBlank { LegalTexts.PRIVACY_EN } else info.privacyFa.ifBlank { LegalTexts.PRIVACY_FA })
+        "terms" -> (if (en) info.termsEn.ifBlank { LegalTexts.TERMS_EN } else info.termsFa.ifBlank { LegalTexts.TERMS_FA })
+        "security" -> (if (en) info.securityEn.ifBlank { LegalTexts.SECURITY_EN } else info.securityFa.ifBlank { LegalTexts.SECURITY_FA })
+        else -> (if (en) info.aboutEn.ifBlank { LegalTexts.ABOUT_EN } else info.aboutFa.ifBlank { LegalTexts.ABOUT_FA })
+    }
+
+    NgCard(title = tr("اطلاعات حقوقی", "Legal information")) {
+        listOf(
+            "about" to tr("دربارهٔ ما", "About us"),
+            "privacy" to tr("حریم خصوصی", "Privacy policy"),
+            "terms" to tr("شرایط استفاده", "Terms of use"),
+            "security" to tr("امنیت", "Security")
+        ).forEach { (kind, label) ->
+            val isOpen = open == kind
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { open = if (isOpen) "" else kind },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, fontSize = 12.5.sp, color = NG.Text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (isOpen) "−" else "+", fontSize = 16.sp, color = NG.Teal)
+            }
+            if (isOpen) {
+                Text(body(kind), fontSize = 11.5.sp, color = NG.Muted, modifier = Modifier.padding(bottom = 8.dp))
+            }
+        }
+        if (info.contact.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            HLine()
+            Spacer(Modifier.height(6.dp))
+            LabelValue(tr("پشتیبانی", "Support"), info.contact)
+        }
+    }
 }

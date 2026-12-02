@@ -45,6 +45,7 @@ fun SanctionScreen(ui: AppState.Ui) {
     var cat by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(Prefs.sanctionMode) }
     var manual by remember { mutableStateOf("") }
+    var page by remember { mutableStateOf(1) }
 
     // فهرست پایه + فهرستی که از سایت آمده + دستی‌های کاربر (بدون تکرار)
     val list = (SanctionSites.all(Prefs.sanctionCustomList()) + ui.sanctionSiteList)
@@ -84,6 +85,14 @@ fun SanctionScreen(ui: AppState.Ui) {
                     modifier = Modifier.weight(1f),
                     enabled = !ui.sanctionChecking
                 ) { AppState.checkSanction(shown.map { it.domain }) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(
+                    tr("بررسی همهٔ ${list.size} سایت", "Check all ${list.size} sites"),
+                    modifier = Modifier.weight(1f),
+                    enabled = !ui.sanctionChecking
+                ) { AppState.checkSanction(list.map { it.domain }) }
                 GhostButton(tr("بروزرسانی از سایت", "Refresh from site"), modifier = Modifier.weight(1f)) {
                     AppState.loadSanctionSites()
                 }
@@ -153,8 +162,15 @@ fun SanctionScreen(ui: AppState.Ui) {
             }
         }
 
-        NgCard(title = tr("${shown.size} سایت", "${shown.size} sites")) {
-            shown.forEach { s ->
+        // صفحه‌بندی: هر صفحه ۲۰ سایت، چون فهرست بلند است
+        val pageSize = 20
+        val pageCount = if (shown.isEmpty()) 1 else (shown.size + pageSize - 1) / pageSize
+        if (page > pageCount) page = pageCount
+        val pageItems = shown.drop((page - 1) * pageSize).take(pageSize)
+
+        NgCard(title = tr("${shown.size} سایت · صفحهٔ $page از $pageCount",
+            "${shown.size} sites · page $page of $pageCount")) {
+            pageItems.forEach { s ->
                 val status = ui.sanctionStatus[s.domain]
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp),
@@ -176,6 +192,18 @@ fun SanctionScreen(ui: AppState.Ui) {
                         true -> Text(tr("باز", "open"), fontSize = 10.5.sp, color = NG.Ok, fontWeight = FontWeight.Bold)
                         false -> Text(tr("بسته", "blocked"), fontSize = 10.5.sp, color = NG.Danger, fontWeight = FontWeight.Bold)
                         null -> Text("—", fontSize = 10.5.sp, color = NG.Faint)
+                    }
+                }
+            }
+            if (pageCount > 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MiniButton(tr("قبلی", "Previous"), null, if (page > 1) NG.Teal else NG.Faint) {
+                        if (page > 1) page--
+                    }
+                    Spacer(Modifier.weight(1f))
+                    MiniButton(tr("بعدی", "Next"), null, if (page < pageCount) NG.Teal else NG.Faint) {
+                        if (page < pageCount) page++
                     }
                 }
             }

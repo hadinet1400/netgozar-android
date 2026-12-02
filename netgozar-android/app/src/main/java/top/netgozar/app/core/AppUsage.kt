@@ -52,3 +52,44 @@ object AppUsage {
         base.clear()
     }
 }
+
+/**
+ * اندازه‌گیری کیفیت خط: جیتر و پکت‌لاس.
+ * برای هر هدف چند نمونهٔ TCP گرفته می‌شود؛ جیتر انحراف زمان‌ها و
+ * پکت‌لاس نسبت اتصال‌های ناموفق است.
+ */
+object NetQuality {
+    data class Result(
+        val host: String,
+        val sent: Int,
+        val lost: Int,
+        val avgMs: Long,
+        val jitterMs: Long,
+        val lossPct: Int
+    ) {
+        val ok: Boolean get() = lost < sent && sent > 0
+    }
+
+    fun measure(host: String, port: Int, samples: Int = 8, timeoutMs: Int = 2500): Result {
+        val times = mutableListOf<Long>()
+        var lost = 0
+        repeat(samples) {
+            val t0 = System.nanoTime()
+            val ok = try {
+                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(host, port), timeoutMs) }
+                true
+            } catch (_: Exception) { false }
+            if (ok) times.add((System.nanoTime() - t0) / 1_000_000) else lost++
+        }
+        val avg = if (times.isEmpty()) -1L else times.sum() / times.size
+        // جیتر: میانگین اختلاف نمونه‌های پشت‌سرهم
+        var jitter = 0L
+        if (times.size >= 2) {
+            var sum = 0L
+            for (i in 1 until times.size) sum += kotlin.math.abs(times[i] - times[i - 1])
+            jitter = sum / (times.size - 1)
+        }
+        val lossPct = if (samples > 0) (lost * 100 / samples) else 0
+        return Result(host, samples, lost, avg, jitter, lossPct)
+    }
+}

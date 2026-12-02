@@ -77,7 +77,31 @@ object RoutingPresets {
         "domain:iranintl.com", "domain:radiofarda.com", "domain:manoto.news",
         "domain:digiato.com", "domain:gadgetnews.net", "domain:honarnews.com",
         "domain:salalam.com", "domain:ding.ir", "domain:okala.com", "domain:modiseh.com",
-        "domain:bamilo.com", "domain:cafebazaar.ir", "domain:myket.ir", "domain:sibapp.com"
+        "domain:bamilo.com", "domain:cafebazaar.ir", "domain:myket.ir", "domain:sibapp.com",
+        // ---- CDN و سرویس‌های وابستهٔ ایرانی (بدون پسوند .ir) ----
+        "domain:dkstatics.com", "domain:digikalastatic.com", "domain:divarcdn.com",
+        "domain:aparatcdn.com", "domain:cdnaparat.com", "domain:aparat.ir",
+        "domain:filimocdn.com", "domain:filmnetcdn.com", "domain:v3hcdn.com",
+        "domain:varzesh3cdn.com", "domain:zoomitcdn.com", "domain:yjc.ir",
+        "domain:basalamstatic.com", "domain:okala.ir", "domain:snapp.cab",
+        "domain:tapsi.co", "domain:alopeyk.ir", "domain:hamrah-mechanic.com",
+        "domain:azki.com", "domain:digify.ir", "domain:shad.ir", "domain:bale.ai",
+        "domain:eitaa.com", "domain:neshan.org", "domain:sibapp.ir", "domain:myket.com",
+        "domain:cafebazaar.com", "domain:balad.ir", "domain:torob.ir",
+        // ---- بانک‌ها و درگاه‌های پرداخت ----
+        "domain:shaparak.com", "domain:zarinpal.ir", "domain:pay.ir", "domain:idpay.com",
+        "domain:behpardakht.ir", "domain:asanpardakht.com", "domain:sep.ir",
+        "domain:banksepah.ir", "domain:bankmelli.ir", "domain:banktejarat.ir",
+        "domain:bankmaskan.ir", "domain:bankkeshavarzi.ir", "domain:blubank.com",
+        "domain:bank-saderat.ir", "domain:enbank.ir", "domain:shahr-bank.ir",
+        // ---- اپراتورها و خدمات دولتی ----
+        "domain:mci.ir", "domain:irancell.ir", "domain:rightel.ir", "domain:samandehi.ir",
+        "domain:irnic.ir", "domain:nic.ir", "domain:gov.ir", "domain:sanjesh.org",
+        "domain:azmoon.org", "domain:medu.ir", "domain:time.ir", "domain:blogfa.com",
+        "domain:persianblog.ir", "domain:digiato.com", "domain:gadgetnews.net",
+        "domain:salalam.com", "domain:ding.ir", "domain:modiseh.com",
+        // ---- تبلیغات و ردیاب‌های داخلی (برای سرعت بیشتر مستقیم) ----
+        "domain:yektanet.com", "domain:mediaad.org", "domain:najva.com", "domain:tavoos.net"
     )
 }
 

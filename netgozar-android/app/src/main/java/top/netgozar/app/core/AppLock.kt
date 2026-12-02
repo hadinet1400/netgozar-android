@@ -13,6 +13,8 @@ import androidx.annotation.RequiresApi
 object AppLock {
 
     private const val KEY_PIN_HASH = "lock_pin_hash"
+    private const val KEY_PATTERN_HASH = "lock_pattern_hash"
+    private const val KEY_METHOD = "lock_method"
     private const val KEY_ENABLED = "lock_enabled"
     private const val KEY_BIO = "lock_biometric"
 
@@ -32,6 +34,30 @@ object AppLock {
 
     fun hasPin(): Boolean = s().getString(KEY_PIN_HASH, "").orEmpty().isNotEmpty()
 
+    fun hasPattern(): Boolean = s().getString(KEY_PATTERN_HASH, "").orEmpty().isNotEmpty()
+
+    /** pin | pattern */
+    fun method(): String = s().getString(KEY_METHOD, if (hasPin()) "pin" else "pattern").orEmpty()
+
+    fun setMethod(m: String) {
+        s().edit().putString(KEY_METHOD, if (m == "pattern") "pattern" else "pin").apply()
+    }
+
+    fun setPattern(sequence: String) {
+        s().edit()
+            .putString(KEY_PATTERN_HASH, hash("pattern|$sequence"))
+            .putString(KEY_METHOD, "pattern")
+            .putBoolean(KEY_ENABLED, true)
+            .apply()
+    }
+
+    fun checkPattern(sequence: String): Boolean {
+        val saved = s().getString(KEY_PATTERN_HASH, "").orEmpty()
+        return saved.isNotEmpty() && saved == hash("pattern|$sequence")
+    }
+
+    fun hasAnyLock(): Boolean = hasPin() || hasPattern()
+
     private fun hash(pin: String): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
         return md.digest(("ng-lock|$pin|netgozar").toByteArray()).joinToString("") { "%02x".format(it) }
@@ -42,7 +68,7 @@ object AppLock {
     }
 
     fun clearPin() {
-        s().edit().remove(KEY_PIN_HASH).putBoolean(KEY_BIO, false).apply()
+        s().edit().remove(KEY_PIN_HASH).remove(KEY_PATTERN_HASH).putBoolean(KEY_BIO, false).apply()
     }
 
     fun checkPin(pin: String): Boolean {

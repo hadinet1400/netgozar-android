@@ -16,7 +16,15 @@ import java.net.Socket
  */
 object DnsPing {
 
-    data class Result(val server: String, val ms: Long, val ok: Boolean, val via: String = "")
+    data class Result(
+        val server: String,
+        val ms: Long,
+        val ok: Boolean,
+        val via: String = "",
+        val jitterMs: Long = 0,
+        val lossPct: Int = 0,
+        val samples: Int = 1
+    )
 
 
     /** نام‌هایی که به‌ترتیب پرسیده می‌شوند؛ اگر اولی فیلتر بود دومی امتحان می‌شود */
@@ -128,18 +136,38 @@ object DnsPing {
         }
     }
 
-    /** پینگ چند سرور هم‌زمان؛ خروجی به همان ترتیب ورودی برمی‌گردد */
-    fun pingAll(servers: List<String>, timeoutMs: Int = 2500): List<Result> {
+    /**
+     * پینگ چند سرور هم‌زمان؛ خروجی به همان ترتیب ورودی برمی‌گردد.
+     * از هر سرور چند نمونه گرفته می‌شود تا جیتر و پکت‌لاس هم حساب شود.
+     */
+    fun pingAll(servers: List<String>, timeoutMs: Int = 2500, samples: Int = 3): List<Result> {
         val list = servers.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (list.isEmpty()) return emptyList()
+        val n = samples.coerceIn(1, 5)
         val results = java.util.concurrent.ConcurrentHashMap<String, Result>()
         val threads = list.map { s ->
             Thread {
-                val r = try { ping(s, timeoutMs) } catch (_: Throwable) { Result(s, -1, false) }
-                results[s] = r
+                val okMs = ArrayList<Long>(n)
+                var lost = 0
+                repeat(n) {
+                    val r = try { ping(s, timeoutMs) } catch (_: Throwable) { Result(s, -1, false) }
+                    if (r.ok && r.ms >= 0) okMs.add(r.ms) else lost++
+                }
+                val avg = if (okMs.isEmpty()) -1L else okMs.sum() / okMs.size
+                var jitter = 0L
+                if (okMs.size >= 2) {
+                    var sum = 0L
+                    for (i in 1 until okMs.size) sum += kotlin.math.abs(okMs[i] - okMs[i - 1])
+                    jitter = sum / (okMs.size - 1)
+                }
+                results[s] = Result(
+                    server = s, ms = avg, ok = okMs.isNotEmpty(),
+                    via = if (okMs.isNotEmpty()) "multi" else "tcp+udp",
+                    jitterMs = jitter, lossPct = (lost * 100) / n, samples = n
+                )
             }.apply { isDaemon = true; start() }
         }
-        threads.forEach { try { it.join((timeoutMs * 2L) + 1500L) } catch (_: Exception) { } }
+        threads.forEach { try { it.join((timeoutMs * 2L * n) + 2000L) } catch (_: Exception) { } }
         return list.map { results[it] ?: Result(it, -1, false) }
     }
 }

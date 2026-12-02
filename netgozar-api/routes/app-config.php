@@ -205,6 +205,21 @@ function acConfig(){
     // اعلان‌ها همیشه در سه جا برگردانده می‌شوند تا هیچ نسخه‌ای بی‌اعلان نماند
     $__notices=acNotices();
     if(is_array($landing)){ $landing['notices']=$__notices; }
+    // ---- سرورهای پیش‌فرض: اگر کاربر سهمیهٔ اختصاصی ندارد، برنامه همین‌ها را
+    //      به‌عنوان آخرین راه‌حل اضافه می‌کند تا هرگز بدون لینک نماند. ----
+    $__servers=acJson('app_default_servers',array());
+    if(!is_array($__servers))$__servers=array();
+    if(!count($__servers)){
+        try{
+            foreach(acDb()->query("SELECT link FROM ng_servers WHERE enabled=1 AND COALESCE(link,'')<>'' ORDER BY sort_order ASC, id ASC LIMIT 50")->fetchAll() as $r){
+                $raw=trim((string)$r['link']);
+                if($raw==='')continue;
+                $dec=json_decode($raw,true);
+                if(is_array($dec)){ foreach($dec as $l) if(is_string($l)&&$l!=='')$__servers[]=$l; }
+                else $__servers[]=$raw;
+            }
+        }catch(Throwable $e){}
+    }
     $__about=acJson('app_about',array());
     if(!is_array($__about))$__about=array();
     $__about['notices']=$__notices;
@@ -214,10 +229,14 @@ function acConfig(){
         'brand'=>array('name'=>(string)(isset($brand['name'])?$brand['name']:'NetGozar'),'tagline'=>(string)(isset($brand['tagline'])?$brand['tagline']:'تحریم‌شکن امن و بهینه‌ساز بازی'),'website'=>$site,'bot'=>$bot,'botLink'=>(string)(isset($brand['botLink'])?$brand['botLink']:('https://ble.ir/'.ltrim($bot,'@'))),'telegram'=>(string)(isset($brand['telegram'])?$brand['telegram']:acGet('support_telegram','')),'email'=>(string)(isset($brand['email'])?$brand['email']:acGet('support_email','')),'cloudId'=>(string)(isset($brand['cloudId'])?$brand['cloudId']:'cloud-netgozar')),
         'support'=>array('sub'=>$sup['sub'],'items'=>$sup['items']),
         'about'=>$__about,
+        // متن‌های حقوقی قابل ویرایش از پنل (حریم خصوصی، شرایط، امنیت)
+        'legal'=>acJson('app_legal',array()),
         'plans'=>$plans,
         'payment'=>array('card'=>acGet('card_number',''),'holder'=>acGet('card_holder',''),'note'=>(string)(acJson('app_payment',array())['note'] ?? 'پس از کارت‌به‌کارت، رسید را در ربات بفرستید.'),'pricePerGb'=>(int)acGet('price_per_gb','0'),'minCustomGb'=>(float)acGet('min_custom_gb','1')),
         'buySteps'=>$steps,
         'sanctionSites'=>acJson('app_sanction_sites',array()),
+        'servers'=>array_values(array_unique(array_filter($__servers,function($v){return is_string($v)&&$v!=='';}))),
+        'subscriptionUrl'=>acGet('app_subscription_url',''),
         'landing'=>$landing,
         'core'=>$coreBlock,
         'latest'=>array('version'=>acGet('app_version','1.4.0'),'url'=>acGet('app_download_url',''),'sha256'=>strtolower(acGet('app_download_sha256','')),'notes'=>acGet('app_release_notes','')),
@@ -260,7 +279,7 @@ if($action==='save'){
         $oldAbout=acJson('app_about',array());
         if(is_array($oldAbout) && array_key_exists('notices',$oldAbout))$in['about']['notices']=$oldAbout['notices'];
     }
-    $map=array('brand'=>'app_brand','about'=>'app_about','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites');
+    $map=array('brand'=>'app_brand','about'=>'app_about','legal'=>'app_legal','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites','servers'=>'app_default_servers');
     foreach($map as $k=>$key) if(array_key_exists($k,$in))acSave($key,$in[$k]);
     acCacheFlush();
     acOut(array('success'=>true,'config'=>acConfig()));

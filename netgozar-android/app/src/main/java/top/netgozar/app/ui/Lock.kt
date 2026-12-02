@@ -1,8 +1,10 @@
 package top.netgozar.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,6 +53,9 @@ fun LockScreen(onUnlocked: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val bioOk = remember { AppLock.biometricOn() && AppLock.biometricAvailable(ctx) }
+
+    // روش قفل: pin یا pattern
+    val method = remember { if (AppLock.hasPattern() && !AppLock.hasPin()) "pattern" else AppLock.method() }
 
     fun submit() {
         if (pin.length < 4) return
@@ -88,7 +96,8 @@ fun LockScreen(onUnlocked: () -> Unit) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            if (en) "Enter your PIN" else "پین چهاررقمی را بزن",
+            if (method == "pattern") (if (en) "Draw your pattern" else "الگو را بکش")
+            else if (en) "Enter your PIN" else "پین چهاررقمی را بزن",
             fontSize = 12.sp, color = NG.Muted
         )
         Spacer(Modifier.height(18.dp))
@@ -108,6 +117,33 @@ fun LockScreen(onUnlocked: () -> Unit) {
             Text(error, fontSize = 11.5.sp, color = NG.Danger)
         }
 
+        if (method == "pattern") {
+            Spacer(Modifier.height(18.dp))
+            PatternLock(
+                error = error.isNotEmpty(),
+                onDone = { seq ->
+                    if (AppLock.checkPattern(seq)) onUnlocked()
+                    else error = if (en) "Wrong pattern" else "الگو اشتباه است"
+                }
+            )
+            Spacer(Modifier.height(6.dp))
+            if (bioOk) {
+                Icon(
+                    Icons.Filled.Fingerprint, null, tint = NG.Teal,
+                    modifier = Modifier.size(34.dp).clickable {
+                        if (android.os.Build.VERSION.SDK_INT >= 28) {
+                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن") { onUnlocked() }
+                        }
+                    }
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (en) "Draw your pattern" else "الگو را بکش",
+                fontSize = 11.sp, color = NG.Faint
+            )
+            Spacer(Modifier.width(1.dp))
+        } else {
         Spacer(Modifier.height(28.dp))
         // صفحه‌کلید عددی
         val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "bio", "0", "del")
@@ -156,5 +192,97 @@ fun LockScreen(onUnlocked: () -> Unit) {
             fontSize = 10.sp, color = NG.Faint
         )
         Spacer(Modifier.width(1.dp))
+        }
+    }
+}
+
+/**
+ * قفل الگو: با کشیدن انگشت روی ۹ نقطه، الگو ساخته می‌شود.
+ * onDone با رشتهٔ نقطه‌ها (مثل "0-1-2-5") صدا زده می‌شود.
+ */
+@Composable
+fun PatternLock(
+    onDone: (String) -> Unit,
+    error: Boolean
+) {
+    var selected by remember { mutableStateOf(listOf<Int>()) }
+    var drag by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val cell = 78.dp
+    val gap = 22.dp
+
+    Box(
+        Modifier
+            .size(cell * 3 + gap * 2 + 20.dp)
+            .pointerInput(Unit) {
+                fun indexAt(pos: androidx.compose.ui.geometry.Offset): Int? {
+                    val stepX = (cell + gap).toPx()
+                    val stepY = (cell + gap).toPx()
+                    val half = cell.toPx() / 2f
+                    for (i in 0..8) {
+                        val cx = 10.dp.toPx() + (i % 3) * stepX + half
+                        val cy = 10.dp.toPx() + (i / 3) * stepY + half
+                        val dx = pos.x - cx
+                        val dy = pos.y - cy
+                        if (dx * dx + dy * dy <= (half * 1.15f) * (half * 1.15f)) return i
+                    }
+                    return null
+                }
+                detectDragGestures(
+                    onDragStart = { off ->
+                        selected = emptyList()
+                        indexAt(off)?.let { selected = listOf(it) }
+                    },
+                    onDrag = { change, _ ->
+                        drag = change.position
+                        indexAt(change.position)?.let { i ->
+                            if (!selected.contains(i)) selected = selected + i
+                        }
+                    },
+                    onDragEnd = {
+                        drag = null
+                        if (selected.size >= 4) onDone(selected.joinToString("-")) else selected = emptyList()
+                    },
+                    onDragCancel = { drag = null; selected = emptyList() }
+                )
+            }
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val stepX = (cell + gap).toPx()
+            val stepY = (cell + gap).toPx()
+            val half = cell.toPx() / 2f
+            fun center(i: Int) = androidx.compose.ui.geometry.Offset(
+                10.dp.toPx() + (i % 3) * stepX + half,
+                10.dp.toPx() + (i / 3) * stepY + half
+            )
+            // خطوط بین نقطه‌های انتخاب‌شده
+            for (k in 0 until selected.size - 1) {
+                drawLine(
+                    color = if (error) NG.Danger else NG.Teal,
+                    start = center(selected[k]),
+                    end = center(selected[k + 1]),
+                    strokeWidth = 4.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+            // نقطه‌ها
+            for (i in 0..8) {
+                val c = center(i)
+                val on = selected.contains(i)
+                drawCircle(
+                    color = if (on) (if (error) NG.Danger else NG.Teal) else NG.Surface3,
+                    radius = half * 0.36f,
+                    center = c
+                )
+                drawCircle(
+                    color = if (on) (if (error) NG.Danger else NG.Teal) else NG.Line2,
+                    radius = half * 0.36f,
+                    center = c,
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                if (on) {
+                    drawCircle(color = NG.Void, radius = half * 0.14f, center = c)
+                }
+            }
+        }
     }
 }
