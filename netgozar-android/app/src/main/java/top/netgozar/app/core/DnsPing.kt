@@ -31,16 +31,16 @@ object DnsPing {
         val clean = server.trim().removePrefix("[").removeSuffix("]")
         if (clean.isEmpty()) return Result(server, -1, false)
 
-        var best: Result? = null
+        // DNSهای ایرانی معمولاً UDP پورت ۵۳ را از شبکهٔ موبایل/خانگی می‌بندند؛
+        // برای همین اول TCP امتحان می‌شود (که در ایران آزادتر است) و بعد UDP.
+        val tcpFirst = pingTcp(clean, timeoutMs)
+        if (tcpFirst.ok) return tcpFirst
+
         for (name in QUERY_NAMES) {
             val r = pingUdp(clean, name, timeoutMs)
             if (r.ok) return r
-            if (best == null || (r.via.isNotEmpty() && best.via.isEmpty())) best = r
         }
-        // بعضی شبکه‌ها UDP را کامل می‌بندند؛ روی TCP دوباره امتحان می‌شود
-        val tcp = pingTcp(clean, timeoutMs)
-        if (tcp.ok) return tcp
-        return Result(clean, -1, false, best?.via ?: "udp")
+        return Result(clean, -1, false, "tcp+udp")
     }
 
     private fun pingUdp(server: String, queryName: String, timeoutMs: Int): Result {

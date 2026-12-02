@@ -76,7 +76,7 @@ fun ShopScreen(ui: AppState.Ui) {
 
         // ---- کارت اشتراک فعلی ----
         val plan = ui.plan
-        NgCard(title = tr("وضعیت فعلی", "Current plan"), icon = Icons.Filled.ShoppingCart) {
+        if (Prefs.hasSerial) NgCard(title = tr("وضعیت فعلی", "Current plan"), icon = Icons.Filled.ShoppingCart) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (plan.active) tr("فعال", "Active") else tr("غیرفعال", "Inactive"),

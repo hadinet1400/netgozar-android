@@ -28,6 +28,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -159,6 +167,9 @@ fun LogsScreen(ui: AppState.Ui) {
             ) { AppState.clearLogs() }
         }
 
+        // ---- مصرف اینترنت هر برنامه ----
+        AppUsageCard()
+
         if (ui.logs.isEmpty()) {
             EmptyBox(tr("هنوز رویدادی ثبت نشده است.", "No events recorded yet."))
         } else {
@@ -201,4 +212,58 @@ fun LogsScreen(ui: AppState.Ui) {
         }
         Spacer(Modifier.height(12.dp))
     }
+}
+
+
+/** مصرف اینترنت هر برنامه از زمان باز شدن برنامه */
+@Composable
+private fun AppUsageCard() {
+    var rows by remember { mutableStateOf(emptyList<top.netgozar.app.core.AppUsage.Row>()) }
+    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
+    fun load() {
+        loading = true
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val r = top.netgozar.app.core.AppUsage.snapshot(20)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                rows = r
+                loading = false
+            }
+        }
+    }
+    LaunchedEffect(Unit) { load() }
+
+    NgCard(title = tr("مصرف اینترنت برنامه‌ها", "App data usage")) {
+        Text(
+            tr("مصرف هر برنامه از زمان باز شدن این صفحه اندازه‌گیری می‌شود.",
+                "Usage of each app is measured from when this screen opened."),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+        Spacer(Modifier.height(8.dp))
+        if (loading) {
+            Text(tr("در حال خواندن…", "Reading…"), fontSize = 11.sp, color = NG.Muted)
+        } else if (rows.isEmpty()) {
+            Text(tr("هنوز مصرفی ثبت نشده است.", "No usage recorded yet."), fontSize = 11.sp, color = NG.Faint)
+        } else {
+            rows.take(12).forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.label, fontSize = 11.5.sp, color = NG.Text, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(
+                        "↓ ${bytesText(r.rx)}  ↑ ${bytesText(r.tx)}",
+                        fontSize = 10.sp, color = NG.Muted
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MiniButton(tr("بروزرسانی", "Refresh"), null, NG.Teal) { load() }
+            MiniButton(tr("شروع از صفر", "Reset"), null, NG.Muted) {
+                top.netgozar.app.core.AppUsage.reset()
+                load()
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
 }
