@@ -133,23 +133,35 @@ try {
         $phoneRaw = preg_replace('/\D+/', '', (string)($input['phone'] ?? ''));
         if (strlen($phoneRaw) === 10 && $phoneRaw[0] === '9') $phoneRaw = '0' . $phoneRaw;
         if (strlen($phoneRaw) === 12 && substr($phoneRaw, 0, 2) === '98') $phoneRaw = '0' . substr($phoneRaw, 2);
+        $emailRaw = strtolower(trim((string)($input['email'] ?? '')));
         $machineId = trim((string)($input['machine_id'] ?? ''));
-        if (!preg_match('/^09\d{9}$/', $phoneRaw)) {
-            srOut(array('ok' => false, 'error' => 'شمارهٔ موبایل معتبر بزن (۰۹…)', 'code' => 'BAD_INPUT'), 400);
+        if (!preg_match('/^09\d{9}$/', $phoneRaw) && $emailRaw === '') {
+            srOut(array('ok' => false, 'error' => 'شمارهٔ موبایل (۰۹…) یا ایمیل خرید را بزن', 'code' => 'BAD_INPUT'), 400);
+        }
+        if ($emailRaw !== '' && !filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) {
+            srOut(array('ok' => false, 'error' => 'ایمیل معتبر نیست', 'code' => 'BAD_INPUT'), 400);
         }
         if (!preg_match(MID_RE, $machineId)) {
             srOut(array('ok' => false, 'error' => 'درخواست نامعتبر است', 'code' => 'BAD_INPUT'), 400);
         }
-        ngRateLimit('rec-ph:' . $phoneRaw, 8, 3600);
+        if ($phoneRaw !== '') ngRateLimit('rec-ph:' . $phoneRaw, 8, 3600);
+        if ($emailRaw !== '') ngRateLimit('rec-em:' . $emailRaw, 8, 3600);
         try {
-            $st = getDb()->prepare('SELECT serial_key FROM ng_users WHERE phone = ? ORDER BY id ASC LIMIT 1');
-            $st->execute(array($phoneRaw));
+            // ستون ایمیل در نصب‌های قدیمی وجود ندارد؛ یک بار اضافه می‌شود
+            try { getDb()->exec('ALTER TABLE ng_users ADD COLUMN `email` VARCHAR(190) NULL'); } catch (Throwable $e) {}
+            if ($emailRaw !== '') {
+                $st = getDb()->prepare('SELECT serial_key FROM ng_users WHERE LOWER(email) = ? ORDER BY id ASC LIMIT 1');
+                $st->execute(array($emailRaw));
+            } else {
+                $st = getDb()->prepare('SELECT serial_key FROM ng_users WHERE phone = ? ORDER BY id ASC LIMIT 1');
+                $st->execute(array($phoneRaw));
+            }
             $key = strtoupper(trim((string)$st->fetchColumn()));
         } catch (Throwable $e) {
             $key = '';
         }
         if ($key === '' || !preg_match(SERIAL_RE, $key)) {
-            srOut(array('ok' => false, 'error' => 'با این شماره سریالی پیدا نشد. اگر خریدی، از پشتیبانی پیام بده.', 'code' => 'NOT_FOUND'), 404);
+            srOut(array('ok' => false, 'error' => 'با این مشخصات سریالی پیدا نشد. اگر خریدی، از پشتیبانی پیام بده.', 'code' => 'NOT_FOUND'), 404);
         }
         $result = validateSerial($key, $machineId);
         if (empty($result['valid'])) {

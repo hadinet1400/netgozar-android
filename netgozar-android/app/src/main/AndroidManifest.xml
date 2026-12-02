@@ -93,6 +93,20 @@
                 android:resource="@xml/widget_ng_info" />
         </receiver>
 
+        <!-- نمونهٔ کوچک ویجت: فقط دکمهٔ وصل/قطع -->
+        <receiver
+            android:name=".widget.NgWidgetCompact"
+            android:exported="true"
+            android:label="NetGozar (small)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="top.netgozar.app.widget.TOGGLE_COMPACT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ng_compact_info" />
+        </receiver>
+
         <!-- کاشی تنظیمات سریع -->
         <service
             android:name=".widget.NgTileService"

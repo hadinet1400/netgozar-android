@@ -143,9 +143,10 @@ object Orders {
         return serial
     }
 
-    fun create(planId: Int = 0, gb: Double = 0.0, phone: String = ""): Created {
+    fun create(planId: Int = 0, gb: Double = 0.0, phone: String = "", email: String = ""): Created {
         val body = auth()
         if (phone.isNotBlank()) body.put("phone", phone.trim())
+        if (email.isNotBlank()) body.put("email", email.trim().lowercase())
         if (planId > 0) body.put("plan_id", planId) else body.put("gb", gb)
         val o = try {
             post("create", body)

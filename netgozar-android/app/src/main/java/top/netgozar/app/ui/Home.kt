@@ -98,38 +98,6 @@ fun HomeScreen(
         // ---- بنر حمایت مالی: هر سه روز یک بار ----
         DonateBanner(ui)
 
-        // ---- پایداری اینترنت ----
-        StabilityCard(ui)
-
-        // ---- IP فعلی و IP تونل ----
-        NgCard(title = tr("آدرس IP", "IP address")) {
-            IpRow(tr("IP فعلی", "Current IP"), ui.ipNow, NG.Text)
-            Spacer(Modifier.height(8.dp))
-            HLine()
-            Spacer(Modifier.height(8.dp))
-            IpRow(
-                tr("IP تونل", "Tunnel IP"),
-                ui.ipTunnel,
-                NG.Ok,
-                empty = if (vpn.running) tr("در حال خواندن…", "reading…") else tr("اتصال برقرار نیست", "not connected")
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (ui.ipNow != null && ui.ipTunnel != null && ui.ipNow.ip != ui.ipTunnel.ip) {
-                    Text(
-                        tr("آدرس خروجی عوض شد؛ تونل فعال است.", "Exit address changed; the tunnel is working."),
-                        fontSize = 10.5.sp, color = NG.Ok, modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshIp() }
-            }
-        }
-
-        // ---- حالت بدون سرور: فقط DNS ----
-        DnsOnlyCard(vpn, onToggleDnsOnly)
-
         // ---- صحنهٔ اتصال ----
         NgCard(big = true) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -198,6 +166,38 @@ fun HomeScreen(
             }
         }
 
+        // ---- پایداری اینترنت ----
+        StabilityCard(ui)
+
+        // ---- IP فعلی و IP تونل ----
+        NgCard(title = tr("آدرس IP", "IP address")) {
+            IpRow(tr("IP فعلی", "Current IP"), ui.ipNow, NG.Text)
+            Spacer(Modifier.height(8.dp))
+            HLine()
+            Spacer(Modifier.height(8.dp))
+            IpRow(
+                tr("IP تونل", "Tunnel IP"),
+                ui.ipTunnel,
+                NG.Ok,
+                empty = if (vpn.running) tr("در حال خواندن…", "reading…") else tr("اتصال برقرار نیست", "not connected")
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (ui.ipNow != null && ui.ipTunnel != null && ui.ipNow.ip != ui.ipTunnel.ip) {
+                    Text(
+                        tr("آدرس خروجی عوض شد؛ تونل فعال است.", "Exit address changed; the tunnel is working."),
+                        fontSize = 10.5.sp, color = NG.Ok, modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshIp() }
+            }
+        }
+
+        // ---- حالت بدون سرور: فقط DNS ----
+        DnsOnlyCard(vpn, onToggleDnsOnly)
+
         // ---- متریک‌ها ----
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard(stringResource(R.string.download), bytesText(vpn.down), icon = Icons.Filled.ArrowDownward,
@@ -221,74 +221,6 @@ fun HomeScreen(
             )
         }
         Spacer(Modifier.height(12.dp))
-
-        // ---- کارت اشتراک ----
-        val plan = ui.plan
-        NgCard(
-            title = if (en) "My plan" else "اشتراک من",
-            icon = Icons.Filled.DataUsage,
-            action = {
-                MiniButton(if (en) "Refresh" else "بروزرسانی", Icons.Filled.Refresh) {
-                    AppState.refreshPlan()
-                }
-            }
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    when {
-                        plan.active && !plan.exhausted -> if (en) "Active" else "فعال"
-                        plan.active && plan.exhausted -> if (en) "Traffic finished" else "حجم تمام شده"
-                        ui.loadingPlan -> if (en) "Checking…" else "در حال بررسی…"
-                        else -> if (en) "Guest" else "مهمان"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    color = if (plan.active) NG.Ok else NG.Muted
-                )
-                Spacer(Modifier.weight(1f))
-                Text(plan.serial.ifBlank { "—" },
-                    style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal), color = NG.Cyan)
-            }
-            if (plan.active) {
-                Spacer(Modifier.height(10.dp))
-                NgProgress(plan.percent)
-                Spacer(Modifier.height(9.dp))
-                LabelValue(
-                    if (en) "Used" else "مصرف",
-                    if (plan.total > 0) "${bytesText(plan.used)} / ${bytesText(plan.total)}"
-                    else (if (en) "Unlimited" else "نامحدود")
-                )
-                LabelValue(if (en) "Remaining" else "باقی‌مانده", bytesText(plan.remain), NG.Cyan)
-                if (plan.expiresAt.isNotBlank()) {
-                    LabelValue(stringResource(R.string.expires), plan.expiresAt.take(10), NG.Text)
-                }
-                if (plan.offline) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (en) "Offline — showing the last known figures"
-                        else "آفلاین — آخرین عدد ثبت‌شده",
-                        fontSize = 10.5.sp, color = NG.Amber
-                    )
-                }
-            } else {
-                if (!ui.loadingPlan) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        plan.reason.ifBlank {
-                            if (en) "Enter your serial to activate the plan." else "برای فعال‌سازی اشتراک، سریال را وارد کن."
-                        },
-                        fontSize = 12.sp, color = NG.Muted
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = stringResource(R.string.buy),
-                        icon = Icons.Filled.ShoppingCart,
-                        modifier = Modifier.weight(1f)
-                    ) { onGoAccount() }
-                }
-            }
-        }
 
         // ---- سرور فعال ----
         NgCard(

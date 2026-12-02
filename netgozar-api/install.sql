@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   `max_devices`   INT          NOT NULL DEFAULT 0,
   `devices`       TEXT         NULL,
   `phone`         VARCHAR(20)  NULL,
+  `email`         VARCHAR(190) NULL,
   `expire_at`     DATETIME     NULL,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -53,7 +54,8 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   KEY `idx_created` (`created_at`),
   KEY `idx_bale`    (`bale_user_id`),
   KEY `idx_device_hint` (`device_hint`),
-  KEY `idx_phone`   (`phone`)
+  KEY `idx_phone`   (`phone`),
+  KEY `idx_email`   (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

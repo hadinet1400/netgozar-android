@@ -343,22 +343,36 @@ object Api {
         val about = obj.optJSONObject("about")
         val donate = obj.optJSONObject("donate")
         val trial = obj.optJSONObject("trial")
+        fun clean(raw: String): String {
+            if (raw.isBlank()) return ""
+            var t = raw
+            // متن‌هایی که از textarea پنل می‌آیند گاهی با \n و \r\n ذخیره شده‌اند
+            if (t.contains("\\n") || t.contains("\\r")) {
+                t = t.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "\n")
+            }
+            t = t.replace("\r\n", "\n").replace('\r', '\n')
+            // BOM و کاراکترهای کنترلی نامرئی
+            t = t.replace("\uFEFF", "").replace("\u200B", "")
+            return t.trim()
+        }
+
         fun pick(key: String, sub: String): String {
             // ۱) بلوک legal با کلید رشته‌ای
-            val v = legal?.optString(key, "").orEmpty()
+            val v = clean(legal?.optString(key, "").orEmpty())
             if (v.isNotBlank()) return v
             // ۲) بلوک legal با شیء fa/en
-            legal?.optJSONObject(key)?.optString(sub, "")?.takeIf { it.isNotBlank() }?.let { return it }
+            clean(legal?.optJSONObject(key)?.optString(sub, "").orEmpty())
+                .takeIf { it.isNotBlank() }?.let { return it }
             // ۳) بلوک about: کلید fa/en یا body (پنل همین‌ها را ذخیره می‌کند)
             if (key == "about") {
-                about?.optString(sub, "")?.takeIf { it.isNotBlank() }?.let { return it }
-                about?.optString("about", "")?.takeIf { it.isNotBlank() }?.let { return it }
-                if (sub == "fa") about?.optString("body", "")?.takeIf { it.isNotBlank() }?.let { return it }
+                clean(about?.optString(sub, "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
+                clean(about?.optString("about", "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
+                if (sub == "fa") clean(about?.optString("body", "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
             } else {
-                about?.optString(key, "")?.takeIf { it.isNotBlank() }?.let { return it }
+                clean(about?.optString(key, "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
             }
             // ۴) بلوک about با شیء fa/en
-            return about?.optJSONObject(key)?.optString(sub, "").orEmpty()
+            return clean(about?.optJSONObject(key)?.optString(sub, "").orEmpty())
         }
         return SiteInfo(
             botLink = bot.ifBlank { "https://ble.ir/" },
@@ -411,9 +425,11 @@ object Api {
     }
 
     /** بازیابی سریال با شمارهٔ موبایل */
-    fun recoverSerial(phone: String): String {
+    /** بازیابی سریال با شمارهٔ موبایل یا ایمیل خرید */
+    fun recoverSerial(phone: String, email: String = ""): String {
         val body = JSONObject()
             .put("phone", phone)
+            .put("email", email)
             .put("machine_id", Prefs.machineId)
             .toString()
         val (res, obj) = callRoute("serial.php?action=recover", "POST", body, 25000)

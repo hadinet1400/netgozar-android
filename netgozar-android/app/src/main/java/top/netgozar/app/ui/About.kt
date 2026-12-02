@@ -92,7 +92,7 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             if (u != null && u.available) {
                 Spacer(Modifier.height(10.dp))
                 if (u.notes.isNotBlank()) {
-                    Text(u.notes, fontSize = 11.5.sp, color = NG.Muted)
+                    HtmlText(u.notes, fontSize = 11.5.sp, lineHeight = 19.sp, color = NG.Muted)
                     Spacer(Modifier.height(8.dp))
                 }
                 PrimaryButton(
@@ -183,17 +183,24 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
         }
 
-        NgCard(title = tr("درباره", "About")) {
-            Text(
-                tr("NetGozar — اینترنت آزاد، ساده و بهینه با ظاهری یکسان در ویندوز و اندروید.",
-                    "NetGozar — free, simple and fast internet with the same look on Windows and Android."),
-                fontSize = 12.sp, color = NG.Muted
-            )
+        // ---- دربارهٔ ما: متن از پنل سایت، با پشتیبانی از تگ‌های ساده ----
+        val en = Lang.isEn()
+        val aboutText = (if (en) ui.siteInfo.aboutEn.ifBlank { ui.siteInfo.aboutFa }
+                         else ui.siteInfo.aboutFa.ifBlank { ui.siteInfo.aboutEn })
+            .ifBlank { LegalTexts.ABOUT_FA }
+        NgCard(title = tr("دربارهٔ ما", "About us")) {
+            HtmlText(aboutText, fontSize = 12.sp, lineHeight = 20.sp, color = NG.Muted)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NgTag("Android", NG.Blue)
                 NgTag("v" + BuildConfig.VERSION_NAME, NG.Teal)
                 NgTag("Xray", NG.Violet)
+            }
+            if (ui.siteInfo.contact.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                HLine()
+                Spacer(Modifier.height(8.dp))
+                LabelValue(tr("ارتباط با ما", "Contact"), ui.siteInfo.contact)
             }
         }
 
