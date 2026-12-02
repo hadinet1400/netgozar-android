@@ -159,6 +159,30 @@ CREATE TABLE IF NOT EXISTS `ng_orders` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
+-- ۷.۵) تیکت‌های پشتیبانی و گزارش خطا
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ng_tickets` (
+  `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`     INT UNSIGNED NULL,
+  `phone`       VARCHAR(20)  NULL,
+  `serial_key`  VARCHAR(64)  NULL,
+  `machine_id`  VARCHAR(64)  NULL,
+  `kind`        VARCHAR(16)  NOT NULL DEFAULT 'support',
+  `subject`     VARCHAR(190) NOT NULL DEFAULT '',
+  `message`     TEXT         NULL,
+  `meta`        TEXT         NULL,
+  `replies`     TEXT         NULL,
+  `status`      VARCHAR(16)  NOT NULL DEFAULT 'open',
+  `unread_user` TINYINT      NOT NULL DEFAULT 0,
+  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`  DATETIME     NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_phone` (`phone`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
 -- ۸) لاگ‌ها
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `ng_logs` (

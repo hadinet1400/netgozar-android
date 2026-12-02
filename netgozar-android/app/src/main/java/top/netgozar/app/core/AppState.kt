@@ -56,6 +56,20 @@ object AppState {
         val checkout: Checkout? = null,
         val checkoutBusy: Boolean = false,
         val checkoutError: String = "",
+        // ---- هدیهٔ نصب ----
+        val showTrialBanner: Boolean = false,
+        val trialGb: Double = 1.0,
+        // ---- پایداری اینترنت ----
+        val stability: NetQuality.Result? = null,
+        val stabilityDns: Long = -1L,
+        val stabilityRunning: Boolean = false,
+        val stabilityScore: Int = -1,
+        // ---- پشتیبانی ----
+        val tickets: List<Api.Ticket> = emptyList(),
+        val ticketsLoading: Boolean = false,
+        val ticketBusy: Boolean = false,
+        val ticketUnread: Int = 0,
+        val recoverBusy: Boolean = false,
         // ---- عیب‌یابی / تست / لاگ ----
         val diag: Diagnostics.Report? = null,
         val diagnosing: Boolean = false,
@@ -111,7 +125,9 @@ object AppState {
                 logs = LogBook.list(),
                 notices = visibleNotices(Prefs.noticeCache(), Prefs.hasSerial),
                 noticesAt = Prefs.notesAt,
-                coreReady = top.netgozar.app.vpn.XrayEngine.available()
+                coreReady = top.netgozar.app.vpn.XrayEngine.available(),
+                showTrialBanner = Prefs.trialBanner,
+                trialGb = 1.0
             )
         }
         recountUnread()
@@ -127,6 +143,170 @@ object AppState {
         scope.launch {
             Prefs.launchCount = Prefs.launchCount + 1
             try { Api.registerDevice() } catch (_: Throwable) { }
+        }
+        // هدیهٔ نصب: هر دستگاه یک بار
+        ensureTrial()
+        // تیکت‌های پشتیبانی و پاسخ‌های خوانده‌نشده
+        loadTickets()
+    }
+
+    /**
+     * هدیهٔ ۱ گیگ برای نصب تازه.
+     * فقط وقتی سریال نداریم اجرا می‌شود؛ سرور هم برای هر دستگاه فقط یک بار می‌دهد.
+     */
+    fun ensureTrial() {
+        if (Prefs.hasSerial || Prefs.trialDone) return
+        scope.launch {
+            try {
+                val t = Api.appTrial()
+                if (!Prefs.SERIAL_RE.matches(t.serial)) return@launch
+                Prefs.serial = t.serial
+                Prefs.trialDone = true
+                // اگر خودمان تازه گرفتیم، بنر خوش‌آمد نمایش داده می‌شود
+                if (!t.existing) {
+                    Prefs.trialBanner = true
+                    LogBook.info("trial issued: ${t.serial.take(7)}… ${t.gb}GB")
+                }
+                upd { it.copy(showTrialBanner = Prefs.trialBanner, trialGb = t.gb.coerceAtLeast(1.0)) }
+                refreshPlan(quiet = true)
+                refreshSub(silent = true)
+            } catch (e: Exception) {
+                LogBook.warn("trial failed: ${e.message}")
+            }
+        }
+    }
+
+    fun dismissTrialBanner() {
+        Prefs.trialBanner = false
+        upd { it.copy(showTrialBanner = false) }
+    }
+
+    /* ---------------- پایداری اینترنت ---------------- */
+
+    /**
+     * سنجش ساده و کاربری پایداری: چند نمونه به سایت و یک پرس‌وجوی DNS.
+     * نتیجه به یک امتیاز ۰ تا ۱۰۰ تبدیل می‌شود تا کاربر سریع بفهمد وضعیت چطور است.
+     */
+    fun checkStability() {
+        if (flow.value.stabilityRunning) return
+        upd { it.copy(stabilityRunning = true, stability = null, stabilityDns = -1L, stabilityScore = -1) }
+        scope.launch {
+            val host = try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
+            val q = if (host.isBlank()) null else NetQuality.measure(host, 443, 6, 2500)
+            val dns = withContext(Dispatchers.IO) {
+                try { DnsPing.ping("1.1.1.1", 2000) } catch (_: Exception) { null }
+            }
+            val dnsMs = if (dns?.ok == true) dns.ms else -1L
+            // امتیاز: تأخیر، جیتر و پکت‌لاس
+            var score = 100
+            if (q == null || !q.ok) score = 0 else {
+                score -= (q.avgMs / 12).toInt().coerceIn(0, 45)
+                score -= (q.jitterMs / 8).toInt().coerceIn(0, 25)
+                score -= q.lossPct.coerceIn(0, 100) * 2 / 3
+                if (dnsMs < 0) score -= 10
+            }
+            val finalScore = score.coerceIn(0, 100)
+            upd {
+                it.copy(
+                    stability = q, stabilityDns = dnsMs,
+                    stabilityRunning = false, stabilityScore = finalScore
+                )
+            }
+            LogBook.info("stability: $finalScore")
+        }
+    }
+
+    /* ---------------- پشتیبانی ---------------- */
+
+    fun loadTickets() {
+        if (flow.value.ticketsLoading) return
+        upd { it.copy(ticketsLoading = true) }
+        scope.launch {
+            val list = try { Api.tickets() } catch (_: Exception) { emptyList() }
+            upd {
+                it.copy(
+                    tickets = list, ticketsLoading = false,
+                    ticketUnread = list.count { t -> t.replies.any { r -> r.admin } && t.status == "open" }
+                )
+            }
+        }
+    }
+
+    fun sendTicket(subject: String, message: String, kind: String = "support", meta: String = "") {
+        if (flow.value.ticketBusy) return
+        if (message.trim().length < 3) {
+            toast(if (Lang.isEn()) "Write a few more words" else "کمی بیشتر توضیح بده")
+            return
+        }
+        upd { it.copy(ticketBusy = true) }
+        scope.launch {
+            try {
+                Api.sendTicket(subject.trim(), message.trim(), kind, meta)
+                upd { it.copy(ticketBusy = false) }
+                toast(if (Lang.isEn()) "Sent — reply appears here" else "ارسال شد — پاسخ همین‌جا می‌آید")
+                loadTickets()
+            } catch (e: Exception) {
+                upd { it.copy(ticketBusy = false) }
+                toast(e.message ?: (if (Lang.isEn()) "Could not send" else "ارسال نشد"))
+            }
+        }
+    }
+
+    fun replyTicket(id: Int, message: String) {
+        if (flow.value.ticketBusy) return
+        upd { it.copy(ticketBusy = true) }
+        scope.launch {
+            val ok = try { Api.replyTicket(id, message) } catch (_: Exception) { false }
+            upd { it.copy(ticketBusy = false) }
+            if (ok) loadTickets()
+            else toast(if (Lang.isEn()) "Reply failed" else "پاسخ ارسال نشد")
+        }
+    }
+
+    /** گزارش خطا با مشخصات فنی و آخرین لاگ‌ها — از تنظیمات فرستاده می‌شود */
+    fun sendErrorReport() {
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+        val logs = LogBook.list().takeLast(40).joinToString("\n") {
+            fmt.format(java.util.Date(it.at)) + " " + it.level + ": " + it.text
+        }
+        val meta = org.json.JSONObject()
+            .put("version", top.netgozar.app.BuildConfig.VERSION_NAME)
+            .put("android", android.os.Build.VERSION.RELEASE ?: "")
+            .put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
+            .put("serial", Prefs.serial)
+            .put("logs", logs)
+            .toString()
+        sendTicket(
+            if (Lang.isEn()) "App error report" else "گزارش خطای برنامه",
+            if (Lang.isEn()) "Automatic report from the app settings." else "گزارش خودکار از تنظیمات برنامه.",
+            kind = "error",
+            meta = meta
+        )
+    }
+
+    /* ---------------- بازیابی سریال ---------------- */
+
+    fun recoverSerial(phone: String) {
+        if (flow.value.recoverBusy) return
+        val p = normalizePhone(phone)
+        if (p.isEmpty()) {
+            toast(if (Lang.isEn()) "Enter a valid mobile number" else "شمارهٔ موبایل معتبر بزن")
+            return
+        }
+        upd { it.copy(recoverBusy = true) }
+        scope.launch {
+            try {
+                val serial = Api.recoverSerial(p)
+                Prefs.serial = serial
+                Prefs.phone = p
+                upd { it.copy(recoverBusy = false) }
+                toast(if (Lang.isEn()) "Serial recovered" else "سریال بازیابی شد")
+                refreshPlan(quiet = true)
+                refreshSub()
+            } catch (e: Exception) {
+                upd { it.copy(recoverBusy = false) }
+                toast(e.message ?: (if (Lang.isEn()) "Not found" else "پیدا نشد"))
+            }
         }
     }
 

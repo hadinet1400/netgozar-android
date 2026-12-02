@@ -393,6 +393,13 @@ class TunnelService : VpnService() {
         File("/sys/class/net/$name/statistics/$file").readText().trim().toLong()
     } catch (_: Exception) { 0L }
 
+    /**
+     * ثبت مصرف.
+     *
+     * قاعدهٔ اصلی: فقط وقتی از سروری که جزو اشتراک است استفاده می‌کنیم،
+     * از حجم اشتراک کم می‌شود. اگر کاربر سرور خودش را اضافه کرده و از آن
+     * استفاده می‌کند، فقط آمار محلی ثبت می‌شود و چیزی از اشتراک کم نمی‌شود.
+     */
     private fun reportUsage(up: Long, down: Long) {
         lastReportAt = System.currentTimeMillis()
         val serial = Prefs.serial
@@ -401,10 +408,24 @@ class TunnelService : VpnService() {
         val dUp = (up - lastSentUp).coerceAtLeast(0)
         val dDown = (down - lastSentDown).coerceAtLeast(0)
         if (dUp + dDown < 65_536) return
+
+        val srv = Prefs.servers().firstOrNull { it.id == serverId }
+        val fromSub = srv?.fromSub == true
+        if (!fromSub) {
+            // سرور خارج از اشتراک: فقط آمار، بدون کسر حجم
+            Prefs.usageOtherBytes = Prefs.usageOtherBytes + dUp + dDown
+            lastSentUp = up
+            lastSentDown = down
+            return
+        }
         try {
             runBlocking {
                 val r = Api.reportUsage(serial, Prefs.machineId, dUp, dDown)
-                if (r != null) { lastSentUp = up; lastSentDown = down }
+                if (r != null) {
+                    Prefs.usageSubBytes = Prefs.usageSubBytes + dUp + dDown
+                    lastSentUp = up
+                    lastSentDown = down
+                }
             }
         } catch (_: Exception) { }
     }

@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Public
@@ -103,6 +105,14 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
             MoreRow(Icons.Filled.PrivacyTip, tr("اطلاعات حقوقی", "Legal"),
                 tr("حریم خصوصی، شرایط استفاده و امنیت", "Privacy, terms and security")) {
                 onOpen(Page.LEGAL)
+            }
+            MoreRow(Icons.Filled.SmartToy, tr("پشتیبانی و تیکت", "Support & tickets"),
+                tr("پیام بفرست و پاسخ را ببین", "Send a message and see the reply")) {
+                onOpen(Page.SUPPORT)
+            }
+            MoreRow(Icons.Filled.MenuBook, tr("راهنمای برنامه", "App guide"),
+                tr("توضیح همهٔ دکمه‌ها و قابلیت‌ها", "Every button and feature explained")) {
+                onOpen(Page.HELP)
             }
         }
 

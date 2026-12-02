@@ -68,7 +68,7 @@ private fun Context.activity(): Activity? {
 }
 
 @Composable
-fun SettingsScreen(ui: AppState.Ui) {
+fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     val ctx = LocalContext.current
     val en = Lang.isEn()
 
@@ -338,6 +338,33 @@ fun SettingsScreen(ui: AppState.Ui) {
             }
         }
 
+        // ---- راهنما و گزارش خطا ----
+        NgCard(title = if (en) "Help & support" else "راهنما و پشتیبانی", icon = Icons.Filled.SmartToy) {
+            Text(
+                if (en) "See every button of the app, or send an error report to the admin."
+                else "همهٔ دکمه‌های برنامه را ببین، یا گزارش خطا برای مدیر بفرست.",
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            GhostButton(
+                text = if (en) "Full app guide" else "راهنمای کامل برنامه",
+                icon = Icons.Filled.SmartToy,
+                modifier = Modifier.fillMaxWidth()
+            ) { onOpen(Page.HELP) }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = if (en) "Send error report" else "ارسال گزارش خطا",
+                icon = Icons.Filled.Warning,
+                modifier = Modifier.fillMaxWidth()
+            ) { AppState.sendErrorReport() }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = if (en) "Support tickets" else "تیکت‌های پشتیبانی",
+                icon = Icons.Filled.SmartToy,
+                modifier = Modifier.fillMaxWidth()
+            ) { onOpen(Page.SUPPORT) }
+        }
+
         // ---- عیب‌یابی ----
         NgCard(title = if (en) "Diagnostics" else "عیب‌یابی", icon = Icons.Filled.Cloud) {
             Text(
@@ -353,6 +380,23 @@ fun SettingsScreen(ui: AppState.Ui) {
             ) { AppState.checkSite() }
         }
 
+        // ---- حمایت مالی ----
+        DonateCard(ui)
+
+        // ---- نسخهٔ برنامه ----
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "NetGozar v" + BuildConfig.VERSION_NAME,
+                style = Mono.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal),
+                color = NG.Faint
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (en) "Anti-sanction client for Android" else "کلاینت تحریم‌شکن اندروید",
+                fontSize = 9.5.sp, color = NG.Faint
+            )
+        }
         Spacer(Modifier.height(18.dp))
     }
 }

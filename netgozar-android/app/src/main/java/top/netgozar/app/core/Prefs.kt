@@ -33,6 +33,31 @@ object Prefs {
 
     val hasSerial: Boolean get() = SERIAL_RE.matches(serial)
 
+    /** هدیهٔ نصب: یک بار درخواست شود */
+    var trialDone: Boolean
+        get() = s().getBoolean("trial_done", false)
+        set(v) = s().edit().putBoolean("trial_done", v).apply()
+
+    /** بنر «هدیه فعال شد» هنوز بسته نشده */
+    var trialBanner: Boolean
+        get() = s().getBoolean("trial_banner", false)
+        set(v) = s().edit().putBoolean("trial_banner", v).apply()
+
+    /** آدرس Worker کلادفلر که کاربر ساخته است (تحریم‌شکن سبک) */
+    var workerUrl: String
+        get() = s().getString("worker_url", "").orEmpty()
+        set(v) { s().edit().putString("worker_url", v.trim()).apply() }
+
+    /** مصرف ثبت‌شده روی اشتراک (فقط وقتی از سرور اشتراک استفاده شده) */
+    var usageSubBytes: Long
+        get() = s().getLong("usage_sub_bytes", 0L)
+        set(v) = s().edit().putLong("usage_sub_bytes", v).apply()
+
+    /** مصرف روی سرورهای خارج از اشتراک (کم نمی‌شود، فقط آمار) */
+    var usageOtherBytes: Long
+        get() = s().getLong("usage_other_bytes", 0L)
+        set(v) = s().edit().putLong("usage_other_bytes", v).apply()
+
     /** شمارهٔ موبایل کاربر؛ برای خرید بدون سریال و پیگیری سفارش */
     var phone: String
         get() = s().getString("user_phone", "").orEmpty()

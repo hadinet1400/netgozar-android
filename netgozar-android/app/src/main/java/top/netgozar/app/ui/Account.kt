@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,10 +48,11 @@ import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Prefs
 
 @Composable
-fun AccountScreen(ui: AppState.Ui, onBuy: () -> Unit = {}) {
+fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     val ctx = LocalContext.current
     val en = Lang.isEn()
     var serial by remember { mutableStateOf(Prefs.serial) }
+    var phone by remember { mutableStateOf(Prefs.phone) }
     val plan = ui.plan
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
@@ -147,12 +149,69 @@ fun AccountScreen(ui: AppState.Ui, onBuy: () -> Unit = {}) {
             }
         }
 
-        // ---- خرید / تمدید ----
-        PrimaryButton(
-            text = stringResource(R.string.buy),
-            icon = Icons.Filled.ShoppingCart,
-            modifier = Modifier.fillMaxWidth()
-        ) { onBuy() }
+        // ---- بازیابی سریال با شمارهٔ موبایل ----
+        NgCard(title = tr("سریال را فراموش کردی؟", "Forgot your serial?"), icon = Icons.Filled.VpnKey) {
+            Text(
+                tr("شمارهٔ موبایلی که با آن خرید کرده‌ای را بزن؛ سریال دوباره روی همین دستگاه فعال می‌شود.",
+                    "Enter the mobile number you bought with; the serial is reactivated on this device."),
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(10.dp))
+            NgTextField(
+                value = phone,
+                onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' } },
+                placeholder = "09123456789",
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                mono = true
+            )
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(
+                text = if (ui.recoverBusy) tr("در حال بازیابی…", "Recovering…") else tr("بازیابی سریال", "Recover serial"),
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !ui.recoverBusy
+            ) {
+                AppState.recoverSerial(phone)
+                serial = Prefs.serial
+            }
+        }
+
+        // ---- مصرف ----
+        NgCard(title = tr("مصرف من", "My usage")) {
+            LabelValue(
+                tr("کسر شده از اشتراک", "Deducted from subscription"),
+                bytesText(Prefs.usageSubBytes), NG.Cyan
+            )
+            LabelValue(
+                tr("سرورهای خودم (کسر نمی‌شود)", "My own servers (not deducted)"),
+                bytesText(Prefs.usageOtherBytes), NG.Muted
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr("فقط وقتی از سرورهای اشتراک استفاده می‌کنی از حجم کم می‌شود؛ سرورهایی که خودت اضافه کرده‌ای حجم اشتراک را مصرف نمی‌کنند.",
+                    "Only subscription servers use your quota; servers you added yourself do not."),
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+        }
+
+        // ---- خرید و تمدید ----
+        PlansSection(ui)
+        OrdersSection(ui)
+
+        // ---- حمایت مالی ----
+        DonateCard(ui)
+
+        // ---- پشتیبانی ----
+        NgCard(title = tr("پشتیبانی", "Support"), icon = Icons.Filled.SupportAgent) {
+            Text(
+                tr("تیکت بفرست و پاسخ را ببین.", "Open a ticket and see the reply."),
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = tr("صفحهٔ پشتیبانی", "Support page"),
+                modifier = Modifier.fillMaxWidth()
+            ) { onOpen(Page.SUPPORT) }
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -199,4 +258,6 @@ fun AccountScreen(ui: AppState.Ui, onBuy: () -> Unit = {}) {
 
         Spacer(Modifier.height(18.dp))
     }
+
+    CheckoutDialog(ui)
 }

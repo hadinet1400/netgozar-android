@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
@@ -71,7 +72,7 @@ import top.netgozar.app.vpn.VpnState
 enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     HOME("DASHBOARD", "خانه", "Home"),
     SERVERS("SERVERS", "سرورها", "Servers"),
-    SHOP("STORE", "خرید و تمدید", "Buy & renew"),
+    SHOP("TOOLS", "ابزارها", "Tools"),
     ACCOUNT("ACCOUNT", "اشتراک من", "My plan"),
     NOTICES("NOTICES", "اعلان‌ها", "Notices"),
     MORE("MORE", "بیشتر", "More"),
@@ -85,7 +86,12 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     LEGAL("LEGAL", "اطلاعات حقوقی", "Legal"),
     GROUPS("GROUPS", "گروه‌ها", "Groups"),
     SANCTION("SANCTION", "سایت‌های تحریمی", "Blocked sites"),
-    APPS("APPS", "برنامه‌ها", "Apps");
+    APPS("APPS", "برنامه‌ها", "Apps"),
+    SUPPORT("SUPPORT", "پشتیبانی", "Support"),
+    HELP("HELP", "راهنما", "Guide"),
+    WORKER("WORKER", "تحریم‌شکن کلادفلر", "Cloudflare proxy"),
+    DOMAIN("DOMAIN", "بررسی دامنه", "Domain check"),
+    DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download");
 
     val title: String get() = if (Lang.isEn()) titleEn else titleFa
     val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == ACCOUNT || this == MORE
@@ -157,7 +163,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
     val tabs = listOf(
         Tab(Page.HOME, Icons.Filled.Home, R.string.nav_home),
         Tab(Page.SERVERS, Icons.Filled.Dns, R.string.nav_servers),
-        Tab(Page.SHOP, Icons.Filled.ShoppingCart, R.string.buy),
+        Tab(Page.SHOP, Icons.Filled.Build, R.string.nav_tools),
         Tab(Page.ACCOUNT, Icons.Filled.VpnKey, R.string.nav_account),
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
@@ -205,10 +211,10 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (page) {
-                    Page.HOME -> HomeScreen(ui, vpn, onToggleVpn, onGoServers = { go(Page.SERVERS) })
+                    Page.HOME -> HomeScreen(ui, vpn, onToggleVpn, onGoServers = { go(Page.SERVERS) }, onGoAccount = { go(Page.ACCOUNT) })
                     Page.SERVERS -> ServersScreen(ui)
-                    Page.SHOP -> ShopScreen(ui)
-                    Page.ACCOUNT -> AccountScreen(ui, onBuy = { go(Page.SHOP) })
+                    Page.SHOP -> ShopScreen(ui, onOpen = { go(it) })
+                    Page.ACCOUNT -> AccountScreen(ui, onOpen = { go(it) })
                     Page.NOTICES -> NoticesScreen(ui)
                     Page.MORE -> MoreScreen(ui) { go(it) }
                     Page.DNS -> DnsScreen(ui)
@@ -216,12 +222,17 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
                     Page.GAME -> GameScreen(ui)
                     Page.TOOLS -> ToolsScreen(ui)
                     Page.LOGS -> LogsScreen(ui)
-                    Page.SETTINGS -> SettingsScreen(ui)
+                    Page.SETTINGS -> SettingsScreen(ui, onOpen = { go(it) })
                     Page.ABOUT -> AboutScreen(ui, onOpen = { go(it) })
                     Page.LEGAL -> LegalScreen(ui)
                     Page.GROUPS -> GroupsScreen(ui)
                     Page.SANCTION -> SanctionScreen(ui)
                     Page.APPS -> AppsScreen()
+                    Page.SUPPORT -> SupportScreen(ui)
+                    Page.HELP -> HelpScreen(ui)
+                    Page.WORKER -> WorkerScreen(ui)
+                    Page.DOMAIN -> DomainScreen(ui)
+                    Page.DOWNLOAD -> DownloadScreen(ui)
                 }
             }
         }
@@ -279,11 +290,6 @@ private fun TopBar(
                     if (sub) "NETGOZAR" else "NetGozar",
                     fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = NG.Text, maxLines = 1
                 )
-                Text(
-                    "v" + BuildConfig.VERSION_NAME,
-                    style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal),
-                    color = NG.Faint
-                )
             }
             if (!sub) {
                 SquareIcon(Icons.Filled.Notifications, badge = ui.unread) { onNotices() }
@@ -296,7 +302,6 @@ private fun TopBar(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(page.crumb, style = Mono.copy(fontSize = 9.5.sp, letterSpacing = 1.4.sp), color = NG.Teal)
                 Text(page.title, style = MaterialTheme.typography.titleLarge, color = NG.Text, maxLines = 1)
             }
             if (!sub) {
