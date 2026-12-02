@@ -274,6 +274,7 @@ function acConfig(){
             'url'=>acGet('android_url', acGet('app_download_url','')),
             'arm64'=>acGet('android_url_arm64', ''),
             'arm32'=>acGet('android_url_arm32', ''),
+            'sha256'=>strtolower(acGet('android_sha256', '')),
             'notes'=>acGet('android_notes', acGet('app_release_notes','')),
             'minSdk'=>(int)acGet('android_min_sdk','24')
         ),
@@ -319,7 +320,7 @@ if($action==='save'){
     // نسخهٔ اندروید: هر فیلد در تنظیمات جدا ذخیره می‌شود
     if(isset($in['android']) && is_array($in['android'])){
         $an=$in['android'];
-        $pairs=array('version'=>'android_version','url'=>'android_url','arm64'=>'android_url_arm64','arm32'=>'android_url_arm32','notes'=>'android_notes','minSdk'=>'android_min_sdk');
+        $pairs=array('version'=>'android_version','url'=>'android_url','arm64'=>'android_url_arm64','arm32'=>'android_url_arm32','notes'=>'android_notes','minSdk'=>'android_min_sdk','sha256'=>'android_sha256');
         foreach($pairs as $from=>$key) if(array_key_exists($from,$an)) acSave($key,(string)$an[$from]);
     }
     acCacheFlush();

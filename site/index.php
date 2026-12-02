@@ -55,24 +55,33 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"Courier New",monospace}
 ::-webkit-scrollbar-corner{background:transparent}
 /* ============ 4. AMBIENT ============ */
 .fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.fx i{position:absolute;display:block;border-radius:50%;filter:blur(60px);will-change:auto}
-.fx .a{width:620px;height:620px;top:-260px;right:-180px;background:radial-gradient(circle at 35% 35%,var(--a2),var(--a3) 62%,transparent 72%);opacity:.22;animation:dr1 28s var(--ez) infinite alternate}
-.fx .b{width:540px;height:540px;bottom:-240px;left:-120px;background:radial-gradient(circle at 60% 40%,var(--a1),var(--bl) 58%,transparent 72%);opacity:.18;animation:dr2 34s var(--ez) infinite alternate}
-.fx .c{width:420px;height:420px;top:42%;left:46%;background:radial-gradient(circle,var(--mg),transparent 68%);opacity:.09;animation:dr3 40s var(--ez) infinite alternate}
+.fx i{position:absolute;display:block;border-radius:50%;filter:none;opacity:.14;will-change:auto}
+.fx .a{width:620px;height:620px;top:-260px;right:-180px;background:radial-gradient(circle at 35% 35%,var(--a2),var(--a3) 62%,transparent 72%);opacity:.18;animation:dr1 28s var(--ez) infinite alternate}
+.fx .b{width:540px;height:540px;bottom:-240px;left:-120px;background:radial-gradient(circle at 60% 40%,var(--a1),var(--bl) 58%,transparent 72%);opacity:.15;animation:dr2 34s var(--ez) infinite alternate}
+.fx .c{width:420px;height:420px;top:42%;left:46%;background:radial-gradient(circle,var(--mg),transparent 68%);opacity:.07;animation:dr3 40s var(--ez) infinite alternate}
 @keyframes dr1{to{transform:translate3d(-80px,60px,0) scale(1.14)}}
 @keyframes dr2{to{transform:translate3d(70px,-50px,0) scale(1.1)}}
 @keyframes dr3{to{transform:translate3d(-60px,-70px,0) scale(1.2)}}
-.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.grain{display:none;position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.045;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 body.lite .fx,body.lite .grain{display:none}
 body.lite *{animation:none!important;transition:none!important;backdrop-filter:none!important}
-@media(max-width:900px),(prefers-reduced-motion:reduce){
+@media(max-width:1023px),(hover:none),(prefers-reduced-motion:reduce){
   .fx i{animation:none!important}
   .fx .c{display:none}
   body:not(.lite) .hdr{backdrop-filter:blur(10px)}
   body:not(.lite) .dw .sc{backdrop-filter:none}
 }
-@media(max-width:720px){.fx i{filter:blur(44px);opacity:.14}}
+@media(max-width:720px){.fx i{opacity:.10}}
+@media(max-width:420px){.fx .c{display:none}}
 body.lite .card,body.lite .plan,body.lite .dlc{box-shadow:none}
+body.paused *,body.paused *::before,body.paused *::after{animation-play-state:paused!important}
+/* لایه‌های تزئینی اورب و نوار متحرک: بدون کار اضافه در پس‌زمینه */
+main>section:not(#home),footer{content-visibility:auto;contain-intrinsic-size:auto 720px}
+@media(hover:none){
+  .plan:hover,.dlc:hover,.card.feat:hover{transform:none}
+  .fx i{animation:none!important}
+}
+@media(min-width:1600px){.grain{display:block}}
 @media(prefers-reduced-motion:reduce){.fx i{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 /* ============ 5. LAYOUT ============ */
 .wrap{width:min(var(--max),100% - 32px);margin-inline:auto}
@@ -104,7 +113,7 @@ body:not(.lite) .hdr{backdrop-filter:blur(16px) saturate(1.3)}
 .logo b{display:block;font-size:16.5px;font-weight:900;letter-spacing:-.3px;line-height:1.25}
 .logo span{display:block;font-size:9px;color:var(--fa);font-family:Consolas,monospace;letter-spacing:1.2px}
 .nav{display:flex;align-items:center;gap:2px;flex:1;justify-content:center;min-width:0}
-.nav a{position:relative;padding:9px 13px;border-radius:10px;font-size:13.5px;font-weight:700;color:var(--mu);white-space:nowrap;transition:color var(--fast),background var(--fast)}
+.nav a{position:relative;padding:9px 11px;border-radius:10px;font-size:13px;font-weight:700;color:var(--mu);white-space:nowrap;transition:color var(--fast),background var(--fast)}
 .nav a:hover{color:var(--tx);background:rgba(120,180,225,.07)}
 .nav a.on{color:var(--warm)}
 .nav a.on::after{content:"";position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:16px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--a1),var(--a2))}
@@ -194,6 +203,12 @@ body:not(.lite) .mnav .sc{backdrop-filter:blur(6px)}
 .feat p{position:relative;font-size:13px;color:var(--mu);line-height:1.85}
 /* ============ 12. DOWNLOAD ============ */
 .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap)}
+.dlc.android{border-color:rgba(163,230,53,.42);background:linear-gradient(160deg,rgba(163,230,53,.10),rgba(4,8,15,.7))}
+.dlc.android .di{background:linear-gradient(140deg,var(--ac),var(--te));color:#0d1a02;box-shadow:0 10px 26px rgba(163,230,53,.28)}
+.dlc .alt{display:flex;gap:7px;flex-wrap:wrap}
+.dlc .alt a{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:10px;font-size:11.5px;font-weight:800;border:1px solid var(--ln2);background:rgba(120,180,225,.05);color:var(--mu);min-height:40px}
+.dlc .alt a:hover{color:var(--tx);border-color:var(--ln3)}
+.dlc .hintline{margin-top:9px;font-size:10.5px;color:var(--fa);line-height:1.8}
 .dlc{position:relative;overflow:hidden;padding:26px;border-radius:var(--rl);border:1px solid var(--ln2);background:linear-gradient(160deg,var(--sf2),rgba(4,8,15,.66));box-shadow:var(--s2);display:flex;flex-direction:column}
 .dlc.main{border-color:var(--a1b);background:linear-gradient(160deg,var(--a1s),rgba(4,8,15,.7))}
 .dlc::after{content:"";position:absolute;top:-80px;left:-60px;width:230px;height:230px;border-radius:50%;background:var(--dc,#22d3ee);opacity:.14;filter:blur(56px);pointer-events:none}
@@ -292,6 +307,13 @@ body:not(.lite) .mnav .sc{backdrop-filter:blur(6px)}
 /* ============ 18. FOOTER ============ */
 footer{position:relative;z-index:2;margin-top:20px;padding:clamp(38px,5vw,60px) 0 0;border-top:1px solid var(--ln);background:linear-gradient(180deg,rgba(6,14,25,.6),rgba(3,7,13,.95))}
 .fgrid{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:clamp(20px,3vw,40px);align-items:start}
+.navdl{display:inline-flex!important;align-items:center;gap:6px;color:var(--a1)!important;font-weight:800!important}
+.navdl .ic{width:15px;height:15px}
+.navdl.dash{color:var(--mu)!important}
+.flinks{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.flinks a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;font-size:11.5px;font-weight:800;color:var(--mu);border:1px solid var(--ln);background:rgba(120,180,225,.04);transition:color var(--fast),border-color var(--fast),background var(--fast)}
+.flinks a:hover{color:var(--tx);border-color:var(--ln3);background:rgba(120,180,225,.09)}
+.flinks a .ic{color:var(--a1)}
 .fabout p{margin-top:14px;font-size:13px;color:var(--mu);max-width:42ch}
 .fsocial{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
 .fsocial a{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--mu);border:1px solid var(--ln2);background:rgba(120,180,225,.05);transition:all var(--fast)}
@@ -482,7 +504,7 @@ body:not(.lite) .dw .sc{backdrop-filter:blur(7px)}
 }
 /* رندر تنبل بخش‌ها در پایین صفحه (روانی اسکرول) */
 main>section:not(#home){content-visibility:auto;contain-intrinsic-size:1px 760px}
-@media(max-width:1080px){
+@media(max-width:1180px){
 .nav{display:none}
 .burger{display:grid}
 .hero .wrap{grid-template-columns:1fr}
@@ -515,6 +537,14 @@ section{padding:44px 0}
 .hstats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hero .cta .btn{flex:1 1 100%}
 .g2,.g3,.dl,.plans,.steps,.sup{grid-template-columns:1fr}
+  .dlc{padding:20px 17px;border-radius:20px}
+  .dlc .di{width:46px;height:46px;border-radius:14px}
+  .dlc h3{font-size:16px}
+  .dlc .meta div{padding:8px 10px;font-size:11.5px}
+  #dlTabs{width:100%}
+  #dlTabs button{flex:1;padding:10px 8px;font-size:12.5px}
+  .flinks a{flex:1 1 auto;justify-content:center;min-height:40px}
+  .navdl{display:none!important}
 .fgrid{grid-template-columns:1fr}
 .fbot{justify-content:center;text-align:center}
 
@@ -566,6 +596,11 @@ section{padding:44px 0}
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.66 0l2.5-2.5a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.66 0l-2.5 2.5a4 4 0 0 0 5.66 5.66l1-1"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2-2.5 3.6"/><path d="M12 17.2h.01"/></symbol>
+<symbol id="i-privacy" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.6 3.2 7.7 7.5 9 4.3-1.3 7.5-4.4 7.5-9V6z"/><path d="M9.2 12h5.6"/></symbol>
+<symbol id="i-terms" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h4.5M9 12h6M9 15.5h6"/></symbol>
 <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3l1.7 4.4L17 9l-4.3 1.6L11 15l-1.7-4.4L5 9l4.3-1.6z"/><path d="M18 15l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></symbol>
 </svg>
 
@@ -592,6 +627,7 @@ section{padding:44px 0}
     <div class="mf">
       <a class="btn p full" href="#download" data-close="1"><svg class="ic ic16"><use href="#i-down"/></svg> دانلود رایگان</a>
       <a class="btn full" href="#pricing" data-close="1"><svg class="ic ic16"><use href="#i-cart"/></svg> خرید اشتراک</a>
+      <a class="btn full" href="#download" data-close="1" id="mnavAndroid"><svg class="ic ic16"><use href="#i-phone"/></svg> دانلود اندروید</a>
     </div>
   </div>
 </div>
@@ -637,6 +673,10 @@ section{padding:44px 0}
   <section id="download" class="reveal">
     <div class="wrap">
       <div class="sh"><span class="kb">01 · DOWNLOAD</span><h2 id="dlTitle">دانلود <em>NetGozar</em> برای ویندوز</h2><p id="dlSub">نصب‌کنندهٔ رسمی یا نسخهٔ پرتابل — بدون نیاز به دانش فنی، هستهٔ Xray خودکار دریافت می‌شود.</p></div>
+      <div class="seg" id="dlTabs" role="tablist" aria-label="انتخاب سیستم">
+        <button type="button" data-dl="win" class="on" role="tab" aria-selected="true">ویندوز</button>
+        <button type="button" data-dl="android" role="tab" aria-selected="false">اندروید</button>
+      </div>
       <div class="dl" id="dlCards"></div>
       <div class="grid g2" style="margin-top:16px">
         <div class="card"><div class="card-h"><svg class="ic"><use href="#i-check"/></svg><h3>پیش‌نیازها</h3></div><ul class="req" id="dlReq"></ul></div>
@@ -768,6 +808,14 @@ section{padding:44px 0}
         <p id="fAbout">تحریم‌شکن هوشمند ویندوز با هستهٔ Xray؛ ساخته‌شده برای دسترسی آزاد، امن و پایدار به اینترنت.</p>
         <div class="fsocial" id="fSocial"></div>
         <div class="fbadges" id="fBadges"></div>
+        <div class="flinks" id="fLinks">
+          <a href="#download"><svg class="ic ic16"><use href="#i-down"/></svg> دانلود برنامه</a>
+          <a href="/panel/"><svg class="ic ic16"><use href="#i-dash"/></svg> پنل کاربری</a>
+          <a href="/legal.php"><svg class="ic ic16"><use href="#i-privacy"/></svg> حریم خصوصی</a>
+          <a href="/legal.php#terms"><svg class="ic ic16"><use href="#i-terms"/></svg> شرایط استفاده</a>
+          <a href="/legal.php#security"><svg class="ic ic16"><use href="#i-shield"/></svg> امنیت</a>
+          <a href="#support"><svg class="ic ic16"><use href="#i-help"/></svg> پشتیبانی</a>
+        </div>
       </div>
     </div>
     <div class="fbot">
@@ -804,7 +852,7 @@ var ORDER=["home","download","features","how","pricing","sanction","faq","suppor
 var DEFAULT={
  seo:{title:"NetGozar — تحریم‌شکن هوشمند ویندوز | دانلود رایگان",desc:"NetGozar تحریم‌شکن ویندوز با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی. دانلود رایگان + خرید اشتراک پرسرعت.",keywords:"تحریم شکن,دانلود vpn,xray,دی ان اس امن,تحریم شکن ویندوز,نت گذر",ogImage:"/assets/icon.png"},
  theme:{accent:"teal",radius:16,density:16,glow:26,fontScale:1},
- sections:{features:true,download:true,how:true,pricing:true,sanction:true,faq:true,support:true,stats:true,strip:true},
+ sections:{features:true,download:true,how:true,pricing:true,sanction:true,faq:true,support:true,legal:true,stats:true,strip:true},
  nav:[{label:"خانه",href:"#home"},{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"مراحل",href:"#how"},{label:"خرید",href:"#pricing"},{label:"مسیریابی",href:"#sanction"},{label:"پرسش‌ها",href:"#faq"},{label:"پشتیبانی",href:"#support"}],
  hero:{badge:"نسخهٔ جدید منتشر شد",title:"اینترنت آزاد،",accent:"بدون مرز",sub:"تحریم‌شکن هوشمند ویندوز با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی — فقط یک کلیک تا اتصال.",cta1:{label:"دانلود رایگان ویندوز",href:"#download"},cta2:{label:"خرید اشتراک",href:"#pricing"},
   trust:["بدون لاگ ترافیک","پرداخت امن","پشتیبانی فارسی","به‌روزرسانی خودکار"],
@@ -813,6 +861,8 @@ var DEFAULT={
  download:{title:"دانلود NetGozar برای ویندوز",sub:"نصب‌کنندهٔ رسمی یا نسخهٔ پرتابل — بدون نیاز به دانش فنی، هستهٔ Xray خودکار دریافت می‌شود.",
   windows:{label:"نسخهٔ نصبی",desc:"پیشنهاد ما برای بیشتر کاربران",version:"1.4.0",url:"",size:"۷۸ مگابایت",sha256:"",badge:"پیشنهادی"},
   portable:{label:"نسخهٔ پرتابل",desc:"بدون نصب، قابل اجرا از فلش",version:"1.4.0",url:"",size:"۸۲ مگابایت",sha256:""},
+  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"2.8.0",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
+    req:["اندروید ۷ به بالا (API 24)","حدود ۳۶ مگابایت فضای خالی","اجازهٔ ساخت VPN هنگام اولین اتصال","اجازهٔ اعلان برای نمایش وضعیت اتصال"]},
   req:["ویندوز ۱۰ یا ۱۱ (۶۴ بیتی)","۲ گیگابایت رم و ۳۰۰ مگابایت فضای خالی","اجرا با دسترسی Administrator برای تنظیم DNS","اتصال اینترنت برای دریافت هستهٔ Xray"],
   changelog:["افزودن بخش سایت‌های تحریمی با ورود TXT/JSON","بهینه‌سازی حالت بازی و پینگ زنده","دریافت خودکار هستهٔ Xray با تأیید SHA256","رفع مشکل اتصال در نسخهٔ پرتابل"]},
  features:[
@@ -884,7 +934,9 @@ function buildNav(){
   var vis=visibleSections(),map={};(S.cfg.nav||[]).forEach(function(n){var id=String(n.href||"").replace("#","");if(id)map[id]=n.label});
   var fallback={home:"خانه",download:"دانلود",features:"قابلیت‌ها",how:"مراحل",pricing:"خرید",sanction:"مسیریابی",faq:"پرسش‌ها",support:"پشتیبانی"};
   var items=vis.map(function(id){return {id:id,label:map[id]||fallback[id]||id}});
-  $("nav").innerHTML=items.map(function(n){return '<a href="#'+n.id+'" data-nav="'+n.id+'">'+E(n.label)+"</a>"}).join("");
+  $("nav").innerHTML=items.map(function(n){return '<a href="#'+n.id+'" data-nav="'+n.id+'">'+E(n.label)+"</a>"}).join("")+
+    '<a class="navdl" href="#download" data-dlsys="android" title="دانلود اندروید"><svg class="ic ic16"><use href="#i-phone"/></svg> اندروید</a>'+
+    '<a class="navdl dash" href="/panel/" title="پنل کاربری"><svg class="ic ic16"><use href="#i-dash"/></svg> پنل</a>';
   $("mnavLinks").innerHTML=items.map(function(n){return '<a class="mi" href="#'+n.id+'" data-nav="'+n.id+'" data-close="1">'+I("bolt","ic16")+E(n.label)+"</a>"}).join("");
 }
 function render(){
@@ -896,40 +948,37 @@ function render(){
   $("ogTitle").setAttribute("content",c.seo.title||"");
   $("ogDesc").setAttribute("content",c.seo.desc||"");
   $("ogImg").setAttribute("content",c.seo.ogImage||"/assets/icon.png");
+  // اتصال بخش‌ها: پر کردن داده‌های ساختاریافته برای موتور جست‌وجو
+  try{
+    var ld={"@context":"https://schema.org","@type":"SoftwareApplication",
+      "name":bn||"NetGozar","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows, Android",
+      "offers":{"@type":"Offer","price":"0","priceCurrency":"IRR"},
+      "description":c.seo.desc||""};
+    var el=$("ldjson");
+    if(!el){el=document.createElement("script");el.type="application/ld+json";el.id="ldjson";document.head.appendChild(el)}
+    el.textContent=JSON.stringify(ld);
+  }catch(e){}
   var bn=(S.brand&&S.brand.name)||"NetGozar",tg=(S.brand&&S.brand.tagline)?String(S.brand.tagline).slice(0,26).toUpperCase():"SECURE TUNNEL";
   $("brandName").textContent=bn;$("fBrand").textContent=bn;$("brandTag").textContent=tg;$("fTag").textContent=tg;
   ORDER.forEach(function(id){if(id==="home")return;var e=$(id);if(e)e.hidden=sec[id]===false});
+  var lgl=$("legal");if(lgl)lgl.hidden=sec.legal===false;
   $("strip").hidden=sec.strip===false;
   $("hstats").hidden=sec.stats===false;
   buildNav();
   $("heroBadge").innerHTML='<span class="dt"></span><span>'+E(c.hero.badge||"")+"</span>";
   $("heroTitle").innerHTML=E(c.hero.title||"")+"<em>"+E(c.hero.accent||"")+"</em>";
   $("heroSub").textContent=c.hero.sub||"";
-  $("cta1").innerHTML=I("down")+E((c.hero.cta1||{}).label||"دانلود");$("cta1").setAttribute("href",(c.hero.cta1||{}).href||"#download");
+  $("cta1").innerHTML=I("down")+E((c.hero.cta1||{}).label||"دانلود");$("cta1").setAttribute("href",(c.hero.cta1||{}).href||"#download");$("cta1").setAttribute("data-dlsys","android");
   $("cta2").innerHTML=I("cart")+E((c.hero.cta2||{}).label||"خرید");$("cta2").setAttribute("href",(c.hero.cta2||{}).href||"#pricing");
   $("hdrCta").innerHTML=I("down","ic16")+" "+E((c.hero.cta1||{}).label||"دانلود رایگان");
-  $("hdrCta").setAttribute("href",(c.hero.cta1||{}).href||"#download");
+  $("hdrCta").setAttribute("href",(c.hero.cta1||{}).href||"#download");$("hdrCta").setAttribute("data-dlsys","android");
   $("trust").innerHTML=(c.hero.trust||[]).map(function(t){return "<span>"+I("check")+E(t)+"</span>"}).join("");
   $("hstats").innerHTML=(c.hero.stats||[]).map(function(s){return "<div><b>"+E(s.v)+"</b><span>"+E(s.l)+"</span></div>"}).join("");
   var mq=(c.strip||[]).map(function(t){return "<span>"+I("bolt")+E(t)+"</span>"}).join("");
   $("mq").innerHTML=mq+mq;
   $("dlTitle").innerHTML=E(c.download.title||"").replace("NetGozar","<em>NetGozar</em>");
   $("dlSub").textContent=c.download.sub||"";
-  var ver=(S.latest&&S.latest.version)||c.download.windows.version||"1.4.0";
-  function dlCard(o,main,url,dc){
-    var col=main?getComputedStyle(document.documentElement).getPropertyValue("--a1").trim()||"#2dd4bf":getComputedStyle(document.documentElement).getPropertyValue("--a3").trim()||"#a879ff";
-    return '<div class="dlc'+(main?" main":"")+'" style="--dc:'+col+";--dcs:"+rgba(col,.3)+'">'+(o.badge?'<span class="badge">'+E(o.badge)+"</span>":"")+
-    '<div class="top"><span class="di">'+I(main?"win":"box","ic24")+'</span><div><h3>'+E(o.label)+'</h3><div class="sub">'+E(o.desc||"")+"</div></div></div>"+
-    '<div class="meta"><div><span>نسخه</span><b>'+E(o.version||ver)+'</b></div><div><span>حجم</span><b>'+E(o.size||"—")+'</b></div><div><span>سیستم</span><b>Windows 10/11 · x64</b></div>'+(o.sha256?'<div><span>SHA256</span><code>'+E(String(o.sha256).slice(0,32))+"…</code></div>":"")+"</div>"+
-    '<div class="acts">'+(url?'<a class="btn '+(main?"p":"")+' full lg" href="'+E(url)+'" download>'+I("down")+" دانلود "+E(o.label)+"</a>":'<button class="btn '+(main?"p":"")+' full lg" type="button" data-soon="1">'+I("down")+" به‌زودی</button>")+
-    (o.sha256?'<button class="btn sm full" type="button" data-copy="'+E(o.sha256)+'">'+I("copy","ic16")+" کپی SHA256</button>":"")+"</div></div>";
-  }
-  $("dlCards").innerHTML=dlCard(Object.assign({},c.download.windows,{version:c.download.windows.version||ver}),true,c.download.windows.url||(S.latest&&S.latest.url)||"")+
-   dlCard(Object.assign({},c.download.portable,{version:c.download.portable.version||ver}),false,c.download.portable.url||"");
-  $("dlReq").innerHTML=(c.download.req||[]).map(function(r){return "<li>"+I("check")+"<span>"+E(r)+"</span></li>"}).join("");
-  var cl=(c.download.changelog&&c.download.changelog.length)?c.download.changelog:((S.latest&&S.latest.notes)?[S.latest.notes]:[]);
-  $("clList").innerHTML=cl.length?cl.map(function(x){return "<li>"+E(x)+"</li>"}).join(""):"<li>—</li>";
-  if(S.core&&S.core.sha256)$("coreNote").innerHTML="نسخهٔ فعال هسته: <code>"+E(S.core.version||"—")+"</code> · "+Math.round((S.core.size||0)/1048576)+"MB · تأیید خودکار SHA256 · <code>"+E(String(S.core.sha256).slice(0,20))+"…</code>";
+  renderDownload();
   $("featGrid").innerHTML=(c.features||[]).map(function(f){var col=ACC[f.accent]||"#22d3ee";return '<article class="card feat" style="--fc:'+col+";--fcs:"+rgba(col,.14)+";--fcb:"+rgba(col,.3)+'"><span class="fi">'+I(f.icon,"ic24")+"</span><h3>"+E(f.title)+"</h3><p>"+E(f.text)+"</p></article>"}).join("");
   $("stepGrid").innerHTML=(c.steps||[]).map(function(s,i){return '<div class="step" data-n="'+(i+1)+'"><span class="sn">'+(i+1)+"</span><h3>"+E(s.title)+"</h3><p>"+E(s.text)+"</p></div>"}).join("");
   $("prTitle").innerHTML=E(c.pricing.title||"").replace("اشتراک تحریم‌شکن","<em>اشتراک تحریم‌شکن</em>");
@@ -970,6 +1019,67 @@ function plansList(){
   else if(S.sort==="per")l.sort(function(a,b){return per(a)-per(b)});
   else l.sort(function(a,b){return (a.sort_order||0)-(b.sort_order||0)});
   return l;
+}
+var DL_SYS="win";
+function dlVer(){
+  var c=S.cfg.download||{};
+  return (S.latest&&S.latest.version)||(c.windows&&c.windows.version)||"1.4.0";
+}
+function dlCard(o,main,url,dc,extra){
+  var col=main?getComputedStyle(document.documentElement).getPropertyValue("--a1").trim()||"#2dd4bf":getComputedStyle(document.documentElement).getPropertyValue("--a3").trim()||"#a879ff";
+  if(dc)col=dc;
+  var icon=o.icon||(main?"win":"box");
+  return '<div class="dlc'+(main?" main":"")+(o.android?" android":"")+'" style="--dc:'+col+";--dcs:"+rgba(col,.3)+'">'+(o.badge?'<span class="badge">'+E(o.badge)+"</span>":"")+
+  '<div class="top"><span class="di">'+I(icon,"ic24")+'</span><div><h3>'+E(o.label)+'</h3><div class="sub">'+E(o.desc||"")+"</div></div></div>"+
+  '<div class="meta"><div><span>نسخه</span><b>'+E(o.version||"—")+'</b></div><div><span>حجم</span><b>'+E(o.size||"—")+'</b></div><div><span>سیستم</span><b>'+E(o.system||"Windows 10/11 · x64")+'</b></div>'+(o.sha256?'<div><span>SHA256</span><code>'+E(String(o.sha256).slice(0,32))+"…</code></div>":"")+"</div>"+
+  '<div class="acts">'+(url?'<a class="btn '+(main?"p":"")+' full lg" href="'+E(url)+'" download rel="noopener">'+I("down")+" دانلود "+E(o.label)+"</a>":'<button class="btn '+(main?"p":"")+' full lg" type="button" data-soon="1">'+I("down")+" به‌زودی</button>")+
+  (extra||"")+
+  (o.sha256?'<button class="btn sm full" type="button" data-copy="'+E(o.sha256)+'">'+I("copy","ic16")+" کپی SHA256</button>":"")+"</div>"+
+  (o.hint?'<div class="hintline">'+E(o.hint)+"</div>":"")+"</div>";
+}
+function renderDownload(){
+  var c=S.cfg.download||{},ver=dlVer(),box=$("dlCards");
+  if(!box)return;
+  if(DL_SYS==="android"){
+    var a=c.android||{};
+    var url=a.url||"";
+    var alt="";
+    if(a.arm64||a.arm32){
+      alt='<div class="alt">'+(a.arm64?'<a href="'+E(a.arm64)+'" download rel="noopener">'+I("down","ic16")+" arm64 (بیشتر گوشی‌ها)</a>":"")+
+          (a.arm32?'<a href="'+E(a.arm32)+'" download rel="noopener">'+I("down","ic16")+" arm32 (گوشی‌های قدیمی‌تر)</a>":"")+"</div>";
+    }
+    box.innerHTML=dlCard({
+      label:a.label||"NetGozar برای اندروید",desc:a.desc||"",version:a.version||ver,size:a.size||"۳۶ مگابایت",
+      system:"Android 7+ · arm64 / arm32",sha256:a.sha256||"",icon:"phone",android:true,badge:"هدیهٔ ۱ گیگ",
+      hint:"فایل APK را نصب کن؛ در اولین اجرا ۱ گیگ هدیه خودکار فعال می‌شود. برای اتصال، اجازهٔ VPN را تأیید کن."
+    },true,url,"#a3e635",alt);
+    $("dlReq").innerHTML=(a.req||[]).map(function(r){return "<li>"+I("check")+"<span>"+E(r)+"</span></li>"}).join("");
+    var cl=[];
+    if(a.notes)cl=[a.notes];
+    $("clList").innerHTML=cl.length?cl.map(function(x){return "<li>"+E(x)+"</li>"}).join(""):"<li>—</li>";
+    return;
+  }
+  box.innerHTML=dlCard(Object.assign({},c.windows,{version:(c.windows&&c.windows.version)||ver}),true,(c.windows&&c.windows.url)||(S.latest&&S.latest.url)||"")+
+   dlCard(Object.assign({},c.portable,{version:(c.portable&&c.portable.version)||ver}),false,(c.portable&&c.portable.url)||"");
+  $("dlReq").innerHTML=(c.req||[]).map(function(r){return "<li>"+I("check")+"<span>"+E(r)+"</span></li>"}).join("");
+  var cl=(c.changelog&&c.changelog.length)?c.changelog:((S.latest&&S.latest.notes)?[S.latest.notes]:[]);
+  $("clList").innerHTML=cl.length?cl.map(function(x){return "<li>"+E(x)+"</li>"}).join(""):"<li>—</li>";
+  if(S.core&&S.core.sha256)$("coreNote").innerHTML="نسخهٔ فعال هسته: <code>"+E(S.core.version||"—")+"</code> · "+Math.round((S.core.size||0)/1048576)+"MB · تأیید خودکار SHA256 · <code>"+E(String(S.core.sha256).slice(0,20))+"…</code>";
+}
+function setDlSys(sys){
+  DL_SYS=sys==="android"?"android":"win";
+  var t=$("dlTabs");
+  if(t)qa("[data-dl]",t).forEach(function(x){var on=x.getAttribute("data-dl")===DL_SYS;x.classList.toggle("on",on);x.setAttribute("aria-selected",on?"true":"false")});
+  renderDownload();
+}
+function bindDlTabs(){
+  var t=$("dlTabs");if(!t||t._b)return;t._b=1;
+  t.addEventListener("click",function(e){
+    var b=e.target.closest("[data-dl]");if(!b)return;
+    DL_SYS=b.getAttribute("data-dl");
+    qa("[data-dl]",t).forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-selected",on?"true":"false")});
+    renderDownload();
+  });
 }
 function paintPlans(){
   var l=plansList();
@@ -1480,6 +1590,11 @@ $("liteBtn").addEventListener("click",function(){
   toast(on?"جلوه‌ها کاهش یافت":"جلوه‌های کامل فعال شد","in");
 });
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll()});
+document.addEventListener("visibilitychange",function(){document.body.classList.toggle("paused",document.hidden)});
+document.addEventListener("click",function(e){
+  var a=e.target.closest&&e.target.closest("[data-dlsys]");
+  if(a){setDlSys(a.getAttribute("data-dlsys"));}
+});
 var ticking=false;
 window.addEventListener("scroll",function(){
   if(ticking)return;ticking=true;
@@ -1491,7 +1606,7 @@ window.addEventListener("scroll",function(){
     ticking=false;
   });
 },{passive:true});
-window.addEventListener("resize",function(){if(window.innerWidth>1080)closeAll()});
+window.addEventListener("resize",function(){if(window.innerWidth>1080)closeAll();S.heroH=0});
 (function(){
   var on=false,ms=0,t=null;
   $("orbBtn").addEventListener("click",function(){
@@ -1512,20 +1627,25 @@ window.addEventListener("message",function(e){
 function updateSticky(){
   var el=$("stickyBuy");if(!el)return;
   if(window.innerWidth>720){el.hidden=true;el.classList.remove("show");return}
-  var hero=$("home"),pricing=$("pricing");
   var y=window.pageYOffset;
-  var pastHero=hero?(y>hero.offsetHeight*0.85):(y>500);
-  var atPricing=pricing?Math.abs(pricing.getBoundingClientRect().top)<window.innerHeight*0.75:false;
+  // محاسبهٔ سبک: ارتفاع هیرو یک بار کش می‌شود، نه در هر اسکرول
+  var heroH=S.heroH||(S.heroH=(($("home")&&$("home").offsetHeight)||600));
+  var pastHero=y>heroH*0.85;
+  var pr=$("pricing");
+  var atPricing=pr?Math.abs(pr.getBoundingClientRect().top)<window.innerHeight*0.75:false;
   var show=pastHero&&!atPricing;
   el.hidden=!show;
   if(show)requestAnimationFrame(function(){el.classList.add("show")});
   else el.classList.remove("show");
-  var bp=$("sbPrice");
-  if(bp){
-    var l=S.plans.slice().sort(function(a,b){return (Number(a.price_toman)||0)-(Number(b.price_toman)||0)});
-    if(l.length)bp.textContent="از "+money(l[0].price_toman)+" تومان";
-    else if(CALC.ppg>0)bp.textContent="هر گیگ "+money(CALC.ppg)+" تومان";
-    else bp.textContent="حجم دلخواه";
+  if(!S.sbSet){
+    var bp=$("sbPrice");
+    if(bp){
+      var l=S.plans.slice().sort(function(a,b){return (Number(a.price_toman)||0)-(Number(b.price_toman)||0)});
+      if(l.length)bp.textContent="از "+money(l[0].price_toman)+" تومان";
+      else if(CALC.ppg>0)bp.textContent="هر گیگ "+money(CALC.ppg)+" تومان";
+      else bp.textContent="حجم دلخواه";
+      S.sbSet=true;
+    }
   }
 }
 
@@ -1569,14 +1689,29 @@ function applyCatalog(cat){
   updateSticky();
 }
 (function boot(){
-  try{if(localStorage.getItem("ng_site_lite")==="1"){document.body.classList.add("lite");$("liteBtn").querySelector("span").textContent="جلوه‌های کامل"}}catch(e){}
+  (function(){
+    var v=null;try{v=localStorage.getItem("ng_site_lite")}catch(e){}
+    var lite;
+    if(v!=null)lite=v==="1";
+    else{try{
+      var cn=navigator.connection||{};
+      lite=(navigator.deviceMemory&&navigator.deviceMemory<=4)||
+           (navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||
+           cn.saveData===true||/2g|slow-2g/i.test(cn.effectiveType||"")||
+           window.innerWidth<720||
+           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }catch(e){lite=false}}
+    if(lite){document.body.classList.add("lite");var lb=$("liteBtn");if(lb&&lb.querySelector("span"))lb.querySelector("span").textContent="جلوه‌های کامل"}
+  })();
+  bindDlTabs();
   seedPlans();
   apply(null,null);
   calcInit();
   probeApi().then(function(hit){
     if(!hit||!hit.cat)return;
     applyCatalog(hit.cat);   // پلن‌ها و نرخ‌ها همان لحظه نمایش داده می‌شوند
-    return fetch(API+"?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){apply(d.landing,d)}).catch(function(){});
+    var conf=function(){fetch(API+"?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){apply(d.landing,d)}).catch(function(){})};
+    if(window.requestIdleCallback)requestIdleCallback(conf,{timeout:2500});else setTimeout(conf,600);
   }).catch(function(){});
 })();
 </script>
