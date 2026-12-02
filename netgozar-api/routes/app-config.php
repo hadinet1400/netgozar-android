@@ -265,6 +265,8 @@ if($action==='build'){
 
 if($action==='save'){
     if(!acAuth())acOut(array('error'=>'نیاز به ورود','code'=>'AUTH'),401);
+    // سقف ذخیرهٔ تنظیمات تا پنل در برابر ارسال انبوه مقاوم باشد
+    try{ require_once __DIR__.'/ratelimit.php'; ngRateLimit('acfg-save:'.ngClientIp(),60,60); }catch(Throwable $e){}
     $in=acBody(); unset($in['token']);
     if(isset($in['landing'])){
         // آینهٔ اعلان‌ها نباید با ذخیرهٔ صفحهٔ سایت پاک شود

@@ -7,8 +7,10 @@ register_shutdown_function(function () {
     $e = error_get_last();
     if ($e && in_array($e['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR), true)) {
         while (ob_get_level() > 0) ob_end_clean();
-        if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); header('Access-Control-Allow-Origin: *'); }
-        echo json_encode(array('error' => 'PHP FATAL: ' . $e['message'] . ' @ ' . basename($e['file']) . ':' . $e['line']), JSON_UNESCAPED_UNICODE);
+        if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); header('Access-Control-Allow-Origin: *'); header('X-Content-Type-Options: nosniff'); }
+        // جزئیات خطا هرگز به کلاینت نشان داده نمی‌شود
+        @error_log('devices fatal: ' . $e['message'] . ' @ ' . basename($e['file']) . ':' . $e['line']);
+        echo json_encode(array('error' => 'خطای موقت سرور'), JSON_UNESCAPED_UNICODE);
     }
 });
 
@@ -192,6 +194,8 @@ $in = dvBody();
 
 /* ---- public: app telemetry ---- */
 if (in_array($action, array('register', 'heartbeat', 'session'), true)) {
+    // سقف درخواست تلمتری از هر IP تا ثبت دستگاه‌ها قابل سوءاستفاده نباشد
+    try { require_once __DIR__ . '/ratelimit.php'; ngRateLimit('dv-ip:' . ngClientIp(), 60, 60); } catch (Throwable $e) {}
     $installId = dvStr($in, 'install_id');
     if ($installId === '' || strlen($installId) > 64) dvJson(array('error' => 'install_id نامعتبر'), 400);
     $db = dvDb();

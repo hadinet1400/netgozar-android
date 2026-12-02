@@ -545,6 +545,8 @@ object AppState {
             if (approved) {
                 toast(if (Lang.isEn()) "Order approved — traffic added" else "سفارش تأیید شد — حجم اضافه شد")
                 refreshPlan(quiet = true)
+                // سرورهای اشتراک هم تازه شوند تا کاربر بلافاصله وصل شود
+                refreshSub(silent = true)
             }
         }
     }
