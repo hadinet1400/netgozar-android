@@ -334,7 +334,9 @@ function ngAllowed(): array {
         // سرورهای پیش‌فرض و لینک اشتراک عمومی — تا کاربر تازه‌وارد بدون لینک نماند
         'app_default_servers','app_subscription_url',
         // حمایت مالی و متن‌های آن — از تب موبایل پنل
-        'app_donate');
+        'app_donate',
+        // متن‌های حقوقی برنامه (حریم خصوصی، شرایط، امنیت، درباره)
+        'app_legal');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';

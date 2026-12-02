@@ -209,6 +209,16 @@ function acConfig(){
     //      به‌عنوان آخرین راه‌حل اضافه می‌کند تا هرگز بدون لینک نماند. ----
     $__servers=acJson('app_default_servers',array());
     if(!is_array($__servers))$__servers=array();
+    // اگر مدیر لینک‌ها را خط‌به‌خط (نه JSON) وارد کرده باشد هم پذیرفته شود
+    if(!count($__servers)){
+        $__raw=trim((string)acGet('app_default_servers',''));
+        if($__raw!==''){
+            foreach(preg_split('/[\r\n]+/',$__raw) as $__l){
+                $__l=trim($__l);
+                if($__l!=='')$__servers[]=$__l;
+            }
+        }
+    }
     if(!count($__servers)){
         try{
             foreach(acDb()->query("SELECT link FROM ng_servers WHERE enabled=1 AND COALESCE(link,'')<>'' ORDER BY sort_order ASC, id ASC LIMIT 50")->fetchAll() as $r){
