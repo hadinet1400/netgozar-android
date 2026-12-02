@@ -26,6 +26,10 @@ object AppState {
         val noticesAt: Long = 0,
         val lang: String = "fa",
         val pings: Map<String, Long> = emptyMap(),
+        /** جیتر هر سرور بر حسب میلی‌ثانیه (از تست سرور) */
+        val pingJitter: Map<String, Long> = emptyMap(),
+        /** پکت‌لاس هر سرور بر حسب درصد */
+        val pingLoss: Map<String, Int> = emptyMap(),
         val pinging: Boolean = false,
         val busy: String = "",
         val loadingPlan: Boolean = false,
@@ -205,18 +209,25 @@ object AppState {
         upd { it.copy(loadingSub = true) }
         scope.launch {
             try {
-                val sub = Api.subscription(serial, Prefs.machineId)
+                var sub = Api.subscription(serial, Prefs.machineId)
+                // اگر اشتراک کاربر خالی بود، سرورهای پیش‌فرض سایت را بردار
+                // تا کاربری که سریال/اشتراک خریده بدون هیچ لینکی نماند.
                 if (sub.links.isEmpty()) {
-                    upd { it.copy(loadingSub = false) }
-                    toast(sub.note.ifBlank { Lang.isEn().let { en -> if (en) "No servers in subscription" else "سروری در اشتراک نیست" } })
-                    return@launch
+                    val fallback = try { Api.defaultServers() } catch (_: Exception) { emptyList() }
+                    if (fallback.isNotEmpty()) {
+                        sub = Api.SubResult(fallback, sub.info, false, "")
+                    } else {
+                        upd { it.copy(loadingSub = false) }
+                        toast(sub.note.ifBlank { if (Lang.isEn()) "No servers in subscription" else "سروری در اشتراک نیست" })
+                        return@launch
+                    }
                 }
                 val old = Prefs.servers()
                 val favKeys = old.filter { it.favorite }.map { it.key() }.toSet()
                 val groupByKey = old.associate { it.key() to it.group }
                 // هر اشتراک گروه خودش را دارد تا با سرورهای دیگر قاطی نشود
-                val subGroup = "اشتراک " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
-                    .format(java.util.Date())
+                // نام پایدار تا هر بروزرسانی گروه تکراری نسازد
+                val subGroup = "اشتراک"
                 Prefs.addGroup(subGroup)
                 val merged = mutableListOf<Server>()
                 var unparsed = 0
@@ -303,9 +314,8 @@ object AppState {
     /** نام کوتاه و خوانا برای گروهی که از یک لینک اشتراک ساخته می‌شود */
     private fun subGroupName(url: String): String {
         val host = try { java.net.URL(url).host } catch (_: Exception) { "" }
-        val label = host.removePrefix("www.").ifBlank { "اشتراک" }
-        val time = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
-        return "$label · $time"
+        // نام گروه پایدار است تا هر بار بروزرسانی، گروه تکراری ساخته نشود
+        return host.removePrefix("www.").ifBlank { "اشتراک" }
     }
 
     /**
@@ -313,6 +323,7 @@ object AppState {
      * اگر لینک خودش اشتراک نبود، همان متن به‌عنوان چند لینک خوانده می‌شود.
      */
     fun addSubscriptionUrl(url: String) {
+        if (url.startsWith("http://") || url.startsWith("https://")) Prefs.addSubUrl(url)
         scope.launch {
             upd { it.copy(loadingSub = true) }
             val r = try { Net.call(url, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android") } catch (_: Exception) { null }
@@ -333,6 +344,28 @@ object AppState {
                 upd { it.copy(loadingSub = false) }
             }
         }
+    }
+
+    /** بروزرسانی همهٔ اشتراک‌ها: اشتراک سریال + لینک‌های خارجی ذخیره‌شده */
+    fun refreshAllSubs() {
+        refreshSub()
+        val urls = Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        urls.forEach { u ->
+            scope.launch {
+                try {
+                    val r = Net.call(u, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android")
+                    if (r.error.isEmpty() && r.status in 200..299 && r.body.isNotBlank()) {
+                        withContext(Dispatchers.Main) { addLinks(r.body, subGroupName(u)) }
+                    }
+                } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /** لینک اشتراک همین سریال برای کپی/کیو‌آر */
+    fun mySubscriptionLink(): String {
+        val serial = Prefs.serial
+        return if (Prefs.SERIAL_RE.matches(serial)) Api.subscriptionLink(serial, Prefs.machineId) else ""
     }
 
     /**
@@ -545,9 +578,19 @@ object AppState {
             val list = flow.value.servers
             val results = HashMap<String, Long>()
             list.forEach { s ->
-                val ms = ping(s)
-                if (ms != null) results[s.id] = ms
-                upd { it.copy(pings = it.pings + (s.id to (ms ?: -1L))) }
+                // چند نمونه برای پینگ + جیتر + پکت‌لاس
+                val q = try {
+                    NetQuality.measure(s.address, s.port.coerceAtLeast(1), 4, 1500)
+                } catch (_: Exception) { null }
+                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                if (ms > 0) results[s.id] = ms
+                upd {
+                    it.copy(
+                        pings = it.pings + (s.id to ms),
+                        pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
+                        pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
+                    )
+                }
             }
             val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
             val bestServer = best?.let { e -> list.firstOrNull { it.id == e.key } }
@@ -577,14 +620,70 @@ object AppState {
             val res = try { DnsPing.pingAll(list) } catch (_: Exception) { emptyList() }
             upd { it.copy(dnsPings = res, dnsPinging = false) }
             val best = res.filter { it.ok }.minByOrNull { it.ms }
+            if (best != null) {
+                // بهترین DNS خودکار انتخاب و ذخیره می‌شود تا با اتصال بعدی اعمال شود
+                val prov = DnsCatalog.everything().firstOrNull { it.primary == best.server || it.secondary == best.server }
+                if (prov != null) {
+                    Prefs.dnsProviderId = prov.id
+                    Prefs.dnsPrimary = prov.primary
+                    Prefs.dnsSecondary = prov.secondary
+                } else {
+                    Prefs.dnsPrimary = best.server
+                    Prefs.dnsSecondary = ""
+                }
+                Prefs.dnsMode = "custom"
+                LogBook.info("best dns: ${best.server} ${best.ms}ms")
+            }
             toast(
                 when {
-                    best != null && Lang.isEn() -> "Fastest DNS: ${best.server} (${best.ms} ms)"
-                    best != null -> "سریع‌ترین DNS: ${best.server} با ${best.ms} میلی‌ثانیه"
+                    best != null && Lang.isEn() -> "Best DNS picked: ${best.server} (${best.ms} ms)"
+                    best != null -> "بهترین DNS انتخاب شد: ${best.server} با ${best.ms} میلی‌ثانیه"
                     Lang.isEn() -> "No DNS answered"
                     else -> "هیچ DNS جواب نداد"
                 }
             )
+        }
+    }
+
+    /* ---------------- سایت‌های من ---------------- */
+
+    /** یک دامنه اضافه می‌کند و دامنه‌های وابسته/زیردامنه‌ها را خودکار می‌آورد */
+    fun addSite(raw: String): Boolean {
+        val d = SiteRules.normalize(raw) ?: return false
+        val list = SiteRules.parse(Prefs.customSites).toMutableList()
+        if (list.any { it == d || SiteRules.registrable(it) == SiteRules.registrable(d) }) return false
+        list.add(d)
+        Prefs.customSites = SiteRules.join(list)
+        if (Prefs.autoSubdomains) refreshSiteSubdomains()
+        return true
+    }
+
+    fun removeSite(domain: String) {
+        val base = SiteRules.registrable(domain)
+        val list = SiteRules.parse(Prefs.customSites).filter { it != domain }
+        Prefs.customSites = SiteRules.join(list)
+        // زیردامنه‌های همان سایت هم پاک شوند
+        val subs = SiteRules.parse(Prefs.siteSubs).filter { !it.endsWith(".$base") && it != base }
+        Prefs.siteSubs = SiteRules.join(subs)
+    }
+
+    /**
+     * زیردامنه‌های واقعی هر سایت را از گواهی‌های عمومی می‌خواند و ذخیره می‌کند.
+     * در شبکهٔ بسته بی‌صدا رد می‌شود؛ فهرست محلی همچنان کار می‌کند.
+     */
+    fun refreshSiteSubdomains() {
+        val sites = SiteRules.parse(Prefs.customSites)
+        if (sites.isEmpty() || !Prefs.autoSubdomains) return
+        scope.launch {
+            val found = LinkedHashSet<String>(SiteRules.parse(Prefs.siteSubs))
+            sites.forEach { d ->
+                val subs = withContext(Dispatchers.IO) { SiteRules.fetchSubdomains(d) }
+                found.addAll(subs)
+            }
+            // فقط زیردامنهٔ سایت‌های فعلی نگه داشته شود
+            val keep = found.filter { n -> sites.any { n.endsWith("." + SiteRules.registrable(it)) } }
+            Prefs.siteSubs = SiteRules.join(keep)
+            if (keep.isNotEmpty()) LogBook.info("site subdomains: ${keep.size}")
         }
     }
 
@@ -734,14 +833,22 @@ object AppState {
         upd { it.copy(sanctionChecking = true) }
         scope.launch {
             val map = HashMap<String, Boolean>()
-            val threads = domains.take(24).map { d ->
-                Thread {
-                    val ok = try { IpInfo.reachable(d, 6000) } catch (_: Exception) { false }
-                    synchronized(map) { map[d] = ok }
-                }.apply { isDaemon = true; start() }
+            // همهٔ دامنه‌ها بررسی می‌شوند، ۸ تا هم‌زمان تا شبکه اشباع نشود
+            domains.chunked(8).forEach { chunk ->
+                val threads = chunk.map { d ->
+                    Thread {
+                        val ok = try { IpInfo.reachable(d, 7000) } catch (_: Exception) { false }
+                        synchronized(map) { map[d] = ok }
+                    }.apply { isDaemon = true; start() }
+                }
+                threads.forEach { try { it.join(9000) } catch (_: Exception) { } }
+                // نتیجه‌های جزئی همان‌طور که می‌آیند نشان داده می‌شوند
+                synchronized(map) {
+                    val soFar = HashMap(map)
+                    upd { it.copy(sanctionStatus = soFar) }
+                }
             }
-            threads.forEach { try { it.join(9000) } catch (_: Exception) { } }
-            upd { it.copy(sanctionStatus = map, sanctionChecking = false) }
+            upd { it.copy(sanctionChecking = false) }
             val okCount = map.count { it.value }
             toast(
                 if (Lang.isEn()) "$okCount of ${map.size} sites answered"

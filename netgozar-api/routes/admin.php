@@ -330,7 +330,9 @@ function ngAllowed(): array {
         'bot_btn_support','bot_btn_help','bot_show_download','bot_show_support','bot_orders_limit',
         'bot_receipt_prompt','bot_buy_note','bot_custom_buttons','support_chat',
         // نسخه و بروزرسانی مخصوص اندروید — از پنل قابل تنظیم
-        'android_version','android_url','android_url_arm64','android_url_arm32','android_notes','android_min_sdk');
+        'android_version','android_url','android_url_arm64','android_url_arm32','android_notes','android_min_sdk',
+        // سرورهای پیش‌فرض و لینک اشتراک عمومی — تا کاربر تازه‌وارد بدون لینک نماند
+        'app_default_servers','app_subscription_url');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';

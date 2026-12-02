@@ -23,7 +23,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -103,6 +105,9 @@ fun ToolsScreen(ui: AppState.Ui) {
                 }
             }
         }
+
+        // ---- جیتر و پکت‌لاس ----
+        QualityCard()
 
         // ---- تست سرعت ----
         NgCard(title = tr("تست سرعت", "Speed test"), icon = Icons.Filled.Speed) {
@@ -266,4 +271,74 @@ private fun AppUsageCard() {
         }
     }
     Spacer(Modifier.height(8.dp))
+}
+
+
+/** جیتر و پکت‌لاس اتصال فعلی (به سرور انتخاب‌شده یا سایت) */
+@Composable
+private fun QualityCard() {
+    var result by remember { mutableStateOf<top.netgozar.app.core.NetQuality.Result?>(null) }
+    var running by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun run() {
+        if (running) return
+        running = true
+        result = null
+        scope.launch {
+            val srv = top.netgozar.app.core.Prefs.selected()
+            val siteHost = try { java.net.URL(top.netgozar.app.core.Api.base()).host } catch (_: Exception) { "" }
+            val host = srv?.address?.takeIf { it.isNotBlank() } ?: siteHost
+            val port = srv?.port?.takeIf { it > 0 } ?: 443
+            val r = if (host.isBlank()) null else withContext(kotlinx.coroutines.Dispatchers.IO) {
+                top.netgozar.app.core.NetQuality.measure(host, port, 8, 2500)
+            }
+            result = r
+            running = false
+        }
+    }
+
+    NgCard(title = tr("کیفیت اتصال", "Connection quality"), icon = Icons.Filled.NetworkCheck) {
+        Text(
+            tr("هشت نمونهٔ اتصال به سرور انتخابی می‌فرستد و جیتر (نوسان پینگ) و پکت‌لاس را می‌سنجد.",
+                "Sends eight connection samples to the selected server and measures jitter and packet loss."),
+            fontSize = 11.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(10.dp))
+        if (running) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr("در حال اندازه‌گیری…", "Measuring…"), fontSize = 12.sp, color = NG.Muted)
+            }
+        } else {
+            PrimaryButton(
+                text = tr("اندازه‌گیری جیتر و پکت‌لاس", "Measure jitter and loss"),
+                modifier = Modifier.fillMaxWidth()
+            ) { run() }
+        }
+        result?.let { r ->
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard(
+                    tr("میانگین", "Average"),
+                    if (r.avgMs >= 0) "${r.avgMs} ms" else "—",
+                    foot = r.host,
+                    icon = Icons.Filled.Speed, tone = NG.Cyan, modifier = Modifier.weight(1f)
+                )
+                MetricCard(
+                    tr("جیتر", "Jitter"),
+                    "${r.jitterMs} ms",
+                    foot = if (r.jitterMs < 30) tr("پایدار", "stable") else tr("نوسان دارد", "unstable"),
+                    icon = Icons.Filled.SwapVert, tone = NG.Teal, modifier = Modifier.weight(1f)
+                )
+                MetricCard(
+                    tr("پکت‌لاس", "Loss"),
+                    "${r.lossPct}%",
+                    foot = if (r.lossPct == 0) tr("بدون افت", "no loss") else tr("${r.lost} از ${r.sent}", "${r.lost} of ${r.sent}"),
+                    icon = Icons.Filled.Error, tone = if (r.lossPct == 0) NG.Ok else NG.Danger, modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
 }

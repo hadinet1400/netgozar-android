@@ -20,12 +20,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -50,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
 
 @Composable
@@ -71,6 +75,8 @@ fun ServersScreen(ui: AppState.Ui) {
     var showClear by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var qrServer by remember { mutableStateOf<top.netgozar.app.core.Server?>(null) }
+    // links = افزودن لینک سرور، sub = افزودن لینک اشتراک
+    var addMode by remember { mutableStateOf("links") }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -106,8 +112,15 @@ fun ServersScreen(ui: AppState.Ui) {
                 fontSize = 12.5.sp
             )
         }
-        // ---- دکمه‌های ابزار زیر جستجو ----
+        // ---- دکمه‌های اصلی: افزودن سرور و لینک اشتراک ----
         val scan = rememberQrScanner { text ->
+            if (text.startsWith("http://") || text.startsWith("https://")) {
+                AppState.addSubscriptionUrl(text)
+            } else {
+                AppState.addLinks(text)
+            }
+        }
+        val fromGallery = rememberGalleryScanner { text ->
             if (text.startsWith("http://") || text.startsWith("https://")) {
                 AppState.addSubscriptionUrl(text)
             } else {
@@ -116,27 +129,41 @@ fun ServersScreen(ui: AppState.Ui) {
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PrimaryButton(
+                text = tr("افزودن سرور", "Add server"),
+                icon = Icons.Filled.Add,
+                modifier = Modifier.weight(1f)
+            ) { showAdd = true; addMode = "links" }
+            GhostButton(
+                text = tr("لینک اشتراک", "Subscription link"),
+                icon = Icons.Filled.Link,
+                modifier = Modifier.weight(1f)
+            ) { showAdd = true; addMode = "sub" }
+        }
+
+        // ---- دکمه‌های ابزار با برچسب ----
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            SquareBtn(Icons.Filled.QrCodeScanner) { scan() }
-            val fromGallery = rememberGalleryScanner { text ->
-                if (text.startsWith("http://") || text.startsWith("https://")) {
-                    AppState.addSubscriptionUrl(text)
-                } else {
-                    AppState.addLinks(text)
-                }
-            }
-            SquareBtn(Icons.Filled.PhotoLibrary) { fromGallery() }
-            SquareBtn(Icons.Filled.Refresh) { AppState.refreshSub() }
-            SquareBtn(Icons.Filled.NetworkCheck) { AppState.pingAll() }
-            SquareBtn(Icons.Filled.Speed) { AppState.probeSelected() }
-            SquareBtn(Icons.Filled.Folder) { groupDraft = ""; newGroup = true }
-            SquareBtn(Icons.Filled.QrCode2) { showShare = true }
-            SquareBtn(Icons.Filled.DeleteSweep) { showClear = true }
-            Spacer(Modifier.weight(1f))
-            SquareBtn(Icons.Filled.Add, accent = true) { showAdd = true }
+            LabeledBtn(Icons.Filled.QrCodeScanner, tr("اسکن", "Scan"), Modifier.weight(1f)) { scan() }
+            LabeledBtn(Icons.Filled.PhotoLibrary, tr("گالری", "Gallery"), Modifier.weight(1f)) { fromGallery() }
+            LabeledBtn(Icons.Filled.Refresh, tr("اشتراک", "Refresh"), Modifier.weight(1f)) { AppState.refreshAllSubs() }
+            LabeledBtn(Icons.Filled.NetworkCheck, tr("تست همه", "Test all"), Modifier.weight(1f)) { AppState.pingAll() }
+            LabeledBtn(Icons.Filled.Speed, tr("تست هسته", "Core test"), Modifier.weight(1f)) { AppState.probeSelected() }
         }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            LabeledBtn(Icons.Filled.Folder, tr("گروه", "Group"), Modifier.weight(1f)) { groupDraft = ""; newGroup = true }
+            LabeledBtn(Icons.Filled.QrCode2, tr("ارسال QR", "Share QR"), Modifier.weight(1f)) { showShare = true }
+            LabeledBtn(Icons.Filled.DeleteSweep, tr("حذف همه", "Clear all"), Modifier.weight(1f)) { showClear = true }
+        }
+
+        MySubCard(ui)
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
@@ -186,6 +213,8 @@ fun ServersScreen(ui: AppState.Ui) {
                                 s,
                                 active = s.id == ui.selectedId,
                                 ping = ui.pings[s.id],
+                                jitter = ui.pingJitter[s.id],
+                                loss = ui.pingLoss[s.id],
                                 groups = ordered,
                                 onMove = { g -> AppState.moveToGroup(s.id, g) },
                                 onQr = { qrServer = it }
@@ -198,6 +227,137 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 
     // ---- افزودن سرور ----
+    // ---- QR یک سرور ----
+    qrServer?.let { srv ->
+        AlertDialog(
+            onDismissRequest = { qrServer = null },
+            containerColor = NG.Surface2,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("کد QR سرور", "Server QR code"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                Box(Modifier.fillMaxWidth().height(430.dp)) { ServerQrScreen(srv) }
+            },
+            confirmButton = {
+                TextButton(onClick = { qrServer = null }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
+    }
+
+    // ---- اشتراک‌گذاری با QR ----
+    if (showShare) {
+        ShareServersDialog(
+            servers = ui.servers,
+            groups = ui.groups,
+            onDismiss = { showShare = false }
+        )
+    }
+
+    // ---- تأیید حذف همه ----
+    if (showClear) {
+        AlertDialog(
+            onDismissRequest = { showClear = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            textContentColor = NG.Muted,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("حذف همهٔ سرورها", "Remove all servers"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    tr("همهٔ سرورها و گروه‌ها پاک می‌شوند. با «بروزرسانی اشتراک» دوباره برمی‌گردند.",
+                        "All servers and groups will be removed. Refreshing the subscription brings them back."),
+                    fontSize = 12.sp
+                )
+            },
+            confirmButton = {
+                PrimaryButton(tr("حذف همه", "Remove all")) {
+                    AppState.deleteAllServers()
+                    showClear = false
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClear = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
+    }
+
+    if (showAdd) {
+        AlertDialog(
+            onDismissRequest = { showAdd = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            textContentColor = NG.Muted,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    if (addMode == "sub") tr("افزودن لینک اشتراک", "Add subscription link")
+                    else tr("افزودن سرور", "Add server"),
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp
+                )
+            },
+            text = {
+                Column {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MiniButton(tr("لینک سرور", "Server link"), null, if (addMode == "links") NG.Teal else NG.Muted) {
+                            addMode = "links"
+                        }
+                        MiniButton(tr("لینک اشتراک", "Subscription"), null, if (addMode == "sub") NG.Teal else NG.Muted) {
+                            addMode = "sub"
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (addMode == "sub") {
+                        NgTextField(
+                            value = linkText,
+                            onValueChange = { linkText = it },
+                            placeholder = "https://example.com/sub/…",
+                            singleLine = false, minLines = 3, mono = true, fontSize = 11.5.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr("لینک اشتراک را بگذار؛ سرورهایش گرفته و در گروهی به نام همان سایت اضافه می‌شوند.",
+                                "Paste the subscription URL; its servers are fetched into a group named after the site."),
+                            fontSize = 11.sp, color = NG.Faint
+                        )
+                    } else {
+                        NgTextField(
+                            value = linkText,
+                            onValueChange = { linkText = it },
+                            placeholder = "vless://… / vmess://… / trojan://… / ss://…",
+                            singleLine = false, minLines = 4, mono = true, fontSize = 11.5.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr("چند لینک را خط‌به‌خط بچسبان. گروه ساخته نمی‌شود؛ خودت هر وقت خواستی گروه بساز.",
+                                "Paste several links one per line. No group is created; make one yourself when you want."),
+                            fontSize = 11.sp, color = NG.Faint
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                PrimaryButton(
+                    if (addMode == "sub") tr("دریافت سرورها", "Fetch servers") else tr("افزودن", "Add")
+                ) {
+                    val text = linkText.trim()
+                    linkText = ""
+                    showAdd = false
+                    if (text.isEmpty()) {
+                        AppState.toast(tr("چیزی وارد نشد", "Nothing entered"))
+                    } else if (addMode == "sub" || text.startsWith("http")) {
+                        val url = text.lines().firstOrNull { it.trim().startsWith("http") }?.trim().orEmpty()
+                        if (url.isBlank()) AppState.toast(tr("لینک اشتراک معتبر نیست", "Not a valid subscription link"))
+                        else AppState.addSubscriptionUrl(url)
+                    } else {
+                        AppState.addLinks(text)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdd = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
+    }
+
     // ---- QR یک سرور ----
     qrServer?.let { srv ->
         AlertDialog(
@@ -390,6 +550,30 @@ private fun GroupHeader(
     }
 }
 
+/** دکمهٔ مربعی کوچک با برچسب زیرش — خوانا و قابل تشخیص */
+@Composable
+private fun LabeledBtn(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.03f))
+            .border(1.dp, NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = null, tint = NG.Teal, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 9.5.sp, color = NG.Muted, maxLines = 1)
+    }
+}
+
 @Composable
 private fun SquareBtn(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -415,6 +599,8 @@ private fun ServerRow(
     s: Server,
     active: Boolean,
     ping: Long?,
+    jitter: Long? = null,
+    loss: Int? = null,
     groups: List<String>,
     onMove: (String) -> Unit,
     onQr: (Server) -> Unit
@@ -473,6 +659,9 @@ private fun ServerRow(
                 NgTag(s.network.uppercase(), NG.Muted)
                 if (s.security != "none") NgTag(s.security.uppercase(), NG.Violet)
                 PingMetric(ping)
+                if (jitter != null && ping != null && ping > 0) {
+                    NgTag("±${jitter}ms · ${loss ?: 0}%", if ((loss ?: 0) == 0) NG.Muted else NG.Amber)
+                }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -539,5 +728,83 @@ private fun SmallIcon(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+    }
+}
+
+/** لینک اشتراک خود کاربر + لینک‌های اشتراک خارجی ذخیره‌شده */
+@Composable
+private fun MySubCard(ui: AppState.Ui) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showQr by remember { mutableStateOf(false) }
+    val link = remember(ui.plan.serial) { AppState.mySubscriptionLink() }
+    var saved by remember(ui.servers.size, ui.loadingSub) {
+        mutableStateOf(Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() })
+    }
+    if (link.isBlank() && saved.isEmpty()) return
+
+    NgCard(title = tr("لینک اشتراک من", "My subscription link"), icon = Icons.Filled.Link) {
+        if (link.isNotBlank()) {
+            Text(
+                link,
+                fontSize = 10.sp, color = NG.Muted, maxLines = 2,
+                style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal)
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniButton(tr("کپی", "Copy"), Icons.Filled.ContentCopy) {
+                    AppState.copyText(ctx, link, tr("لینک اشتراک کپی شد", "Subscription link copied"))
+                }
+                MiniButton(tr("کد QR", "QR"), Icons.Filled.QrCode2) { showQr = true }
+                MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshAllSubs() }
+            }
+        }
+        if (saved.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(tr("اشتراک‌های خارجی", "External subscriptions"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
+            Spacer(Modifier.height(4.dp))
+            saved.forEach { u ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        u.removePrefix("https://").removePrefix("http://").take(38),
+                        fontSize = 11.sp, color = NG.Text, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    MiniButton(tr("حذف", "Remove"), tint = NG.Danger) {
+                        Prefs.removeSubUrl(u)
+                        saved = saved.filter { it != u }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQr) {
+        AlertDialog(
+            onDismissRequest = { showQr = false },
+            containerColor = NG.Surface2,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("کد QR اشتراک", "Subscription QR"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                val bmp = remember(link) { qrBitmap(link, 900) }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (bmp != null) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.foundation.Image(
+                                bitmap = bmp.asImageBitmap(), contentDescription = null,
+                                modifier = Modifier.size(260.dp)
+                            )
+                        }
+                    } else {
+                        Text(tr("ساخت کد ممکن نشد", "Could not build the QR"), fontSize = 12.sp, color = NG.Danger)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showQr = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
     }
 }
