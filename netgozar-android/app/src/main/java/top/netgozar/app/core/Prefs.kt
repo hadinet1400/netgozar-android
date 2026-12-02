@@ -6,6 +6,9 @@ import android.provider.Settings
 import org.json.JSONArray
 import java.security.MessageDigest
 
+/** سایتی که کاربر خودش با عنوان و دسته اضافه کرده */
+data class MySite(val domain: String, val title: String, val cat: String)
+
 /**
  * ذخیره‌سازی محلی. عمداً از DataStore استفاده نشده تا بیلد سبک و بدون
  * وابستگی اضافه بماند و همین یک فایل تنها منبع تنظیمات باشد.
@@ -379,6 +382,81 @@ object Prefs {
         subUrls = list.joinToString("\n")
     }
 
+    /* ---------------- سایت‌های من با عنوان و دسته ---------------- */
+
+    /**
+     * سایت‌های دستی با عنوان فارسی و دسته؛ JSON آرایه‌ای از
+     * [{domain,title,cat}] تا کاربر خودش دسته بسازد.
+     */
+    var mySitesRaw: String
+        get() = s().getString("my_sites", "[]").orEmpty()
+        set(v) { s().edit().putString("my_sites", v).apply() }
+
+    fun mySites(): MutableList<MySite> {
+        val out = mutableListOf<MySite>()
+        try {
+            val arr = org.json.JSONArray(mySitesRaw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val d = o.optString("domain", "").trim()
+                if (d.isEmpty()) continue
+                out.add(
+                    MySite(
+                        domain = d,
+                        title = o.optString("title", "").trim().ifBlank { d },
+                        cat = o.optString("cat", "own").trim().ifBlank { "own" }
+                    )
+                )
+            }
+        } catch (_: Exception) { }
+        return out
+    }
+
+    fun saveMySites(list: List<MySite>) {
+        val arr = org.json.JSONArray()
+        list.forEach { m ->
+            arr.put(org.json.JSONObject().put("domain", m.domain).put("title", m.title).put("cat", m.cat))
+        }
+        mySitesRaw = arr.toString()
+    }
+
+    fun addMySite(domain: String, title: String, cat: String) {
+        val d = domain.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
+        if (d.isEmpty()) return
+        val list = mySites()
+        val idx = list.indexOfFirst { it.domain.equals(d, true) }
+        val item = MySite(d, title.trim().ifBlank { d }, cat.trim().ifBlank { "own" })
+        if (idx >= 0) list[idx] = item else list.add(item)
+        saveMySites(list)
+        if (item.cat.isNotBlank()) addSiteCat(item.cat)
+    }
+
+    fun removeMySite(domain: String) {
+        saveMySites(mySites().filter { !it.domain.equals(domain, true) })
+    }
+
+    /** دسته‌های ساختهٔ کاربر (خط‌به‌خط) */
+    var siteCatsRaw: String
+        get() = s().getString("site_cats", "").orEmpty()
+        set(v) { s().edit().putString("site_cats", v).apply() }
+
+    fun siteCats(): MutableList<String> =
+        siteCatsRaw.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+
+    fun addSiteCat(name: String) {
+        val n = name.trim()
+        if (n.isEmpty()) return
+        val list = siteCats()
+        if (list.none { it.equals(n, true) }) {
+            list.add(n)
+            siteCatsRaw = list.joinToString("\n")
+        }
+    }
+
+    fun removeSiteCat(name: String) {
+        siteCatsRaw = siteCats().filter { !it.equals(name, true) }.joinToString("\n")
+    }
+
     /** سایت‌هایی که کاربر خودش اضافه کرده (هر خط یک دامنه) */
     var customSites: String
         get() = s().getString("custom_sites", "").orEmpty()
@@ -403,6 +481,7 @@ object Prefs {
     fun proxySiteDomains(): List<String> {
         val out = LinkedHashSet<String>()
         SiteRules.parse(customSites).forEach { d -> SiteRules.expand(d).forEach { out.add(it) } }
+        mySites().forEach { m -> SiteRules.expand(m.domain).forEach { out.add(it) } }
         SiteRules.parse(siteSubs).forEach { out.add(it) }
         return out.map { "domain:$it" }
     }
@@ -520,6 +599,23 @@ object Prefs {
     var notesAt: Long
         get() = s().getLong("notices_at", 0L)
         set(v) { s().edit().putLong("notices_at", v).apply() }
+
+    /* ---------------- پایداری و حالت بدون سرور ---------------- */
+
+    /** تونل هنگام خروج/کرش باز بوده؛ برای وصل شدن دوباره خودکار پس از ری‌استارت */
+    var vpnWasRunning: Boolean
+        get() = s().getBoolean("vpn_was_running", false)
+        set(v) = s().edit().putBoolean("vpn_was_running", v).apply()
+
+    /** حالت «بدون سرور»: فقط DNS از تونل عبور می‌کند و به DNS تحریم‌شکن می‌رود */
+    var dnsOnlyMode: Boolean
+        get() = s().getBoolean("dns_only_mode", false)
+        set(v) = s().edit().putBoolean("dns_only_mode", v).apply()
+
+    /** آدرس DNS تحریم‌شکن برای حالت بدون سرور */
+    var dnsOnlyServer: String
+        get() = s().getString("dns_only_server", "").orEmpty()
+        set(v) { s().edit().putString("dns_only_server", v.trim()).apply() }
 
     fun wipe() {
         s().edit().clear().apply()

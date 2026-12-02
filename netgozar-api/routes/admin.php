@@ -1169,7 +1169,7 @@ try {
             $sev = ngStr($in, 'severity', 'info');
             if (!in_array($sev, array('info', 'success', 'warn', 'danger'), true)) $sev = 'info';
             $aud = ngStr($in, 'audience', 'all');
-            if (!in_array($aud, array('all', 'licensed', 'guest'), true)) $aud = 'all';
+            if (!in_array($aud, array('all', 'licensed', 'guest', 'device'), true)) $aud = 'all';
             $tFa = mb_substr(ngStr($in, 'title_fa'), 0, 190);
             $tEn = mb_substr(ngStr($in, 'title_en'), 0, 190);
             if ($tFa === '' && $tEn === '') ngJson(array('error' => 'عنوان اعلان لازم است.'), 400);
@@ -1180,6 +1180,12 @@ try {
             $mSha = strtolower(ngStr($in, 'media_sha256'));
             if ($mSha !== '' && !preg_match('/^[a-f0-9]{64}$/', $mSha)) $mSha = '';
             $payload = isset($in['payload']) ? $in['payload'] : array();
+            // اعلان «دستگاه خاص» بدون شناسهٔ هدف معنا ندارد
+            if ($aud === 'device') {
+                $target = is_array($payload) ? trim((string)(isset($payload['target']) ? $payload['target'] : '')) : '';
+                if ($target === '') ngJson(array('error' => 'برای اعلان دستگاه خاص، شناسهٔ دستگاه یا سریال لازم است.'), 400);
+                $payload['target'] = mb_substr($target, 0, 120);
+            }
             $plJson = is_array($payload) ? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}';
             $pinned = !empty($in['pinned']) ? 1 : 0;
             $active = array_key_exists('active', $in) ? (!empty($in['active']) ? 1 : 0) : 1;

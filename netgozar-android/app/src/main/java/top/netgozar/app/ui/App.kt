@@ -99,7 +99,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
 private data class Tab(val page: Page, val icon: ImageVector, val label: Int)
 
 @Composable
-fun NetGozarApp(onToggleVpn: () -> Unit) {
+fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleVpn) {
     val ui by AppState.flow.collectAsState()
     val vpn by VpnState.flow.collectAsState()
     val ctx = LocalContext.current
@@ -142,12 +142,13 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
 
     LaunchedEffect(Unit) { AppState.boot() }
     // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
-    LaunchedEffect(vpn.running) { AppState.onTunnelChanged(vpn.running) }
-    // تا وقتی تونل وصل است، IP خروجی هر ۱۵ ثانیه خودکار بروز می‌شود
-    LaunchedEffect(vpn.running) {
-        if (!vpn.running) return@LaunchedEffect
+    LaunchedEffect(vpn.running, vpn.dnsOnly) { AppState.onTunnelChanged(vpn.running && !vpn.dnsOnly) }
+    // تا وقتی تونل وصل است، IP خروجی هر ۳۰ ثانیه خودکار بروز می‌شود
+    // (در حالت بدون سرور، IP خروجی عوض نمی‌شود و لازم نیست)
+    LaunchedEffect(vpn.running, vpn.dnsOnly) {
+        if (!vpn.running || vpn.dnsOnly) return@LaunchedEffect
         while (true) {
-            kotlinx.coroutines.delay(15_000)
+            kotlinx.coroutines.delay(30_000)
             AppState.refreshTunnelIp()
         }
     }
@@ -210,7 +211,12 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (page) {
-                    Page.HOME -> HomeScreen(ui, vpn, onToggleVpn, onGoServers = { go(Page.SERVERS) }, onGoAccount = { go(Page.ACCOUNT) })
+                    Page.HOME -> HomeScreen(
+                        ui, vpn, onToggleVpn,
+                        onGoServers = { go(Page.SERVERS) },
+                        onGoAccount = { go(Page.ACCOUNT) },
+                        onToggleDnsOnly = onToggleDnsOnly
+                    )
                     Page.SERVERS -> ServersScreen(ui)
                     Page.SHOP -> ShopScreen(ui, onOpen = { go(it) })
                     Page.ACCOUNT -> AccountScreen(ui, onOpen = { go(it) })

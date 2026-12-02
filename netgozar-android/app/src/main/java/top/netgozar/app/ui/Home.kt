@@ -35,8 +35,11 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,7 +79,8 @@ fun HomeScreen(
     vpn: VpnState.Snapshot,
     onToggle: () -> Unit,
     onGoServers: () -> Unit,
-    onGoAccount: () -> Unit = onGoServers
+    onGoAccount: () -> Unit = onGoServers,
+    onToggleDnsOnly: () -> Unit = onToggle
 ) {
     val en = Lang.isEn()
     val selected = ui.servers.firstOrNull { it.id == ui.selectedId } ?: ui.servers.firstOrNull()
@@ -123,6 +127,9 @@ fun HomeScreen(
             }
         }
 
+        // ---- حالت بدون سرور: فقط DNS ----
+        DnsOnlyCard(vpn, onToggleDnsOnly)
+
         // ---- صحنهٔ اتصال ----
         NgCard(big = true) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -136,6 +143,7 @@ fun HomeScreen(
                 Text(
                     when {
                         vpn.connecting -> stringResource(R.string.connecting)
+                        vpn.running && vpn.dnsOnly -> tr("بدون سرور", "Server-free")
                         vpn.running -> stringResource(R.string.connected)
                         else -> stringResource(R.string.disconnected)
                     },
@@ -149,7 +157,8 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    selected?.name?.ifBlank { selected.address } ?: stringResource(R.string.no_servers),
+                    if (vpn.dnsOnly) tr("DNS تحریم‌شکن · بدون نیاز به سرور", "Anti-sanction DNS · no server needed")
+                    else selected?.name?.ifBlank { selected.address } ?: stringResource(R.string.no_servers),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = NG.Muted,
@@ -355,6 +364,92 @@ private fun IpRow(label: String, info: IpInfo.Info?, tone: Color, empty: String 
         }
     }
 }
+
+/** حالت بدون سرور: فقط DNS از تونل عبور می‌کند و از DNS تحریم‌شکن می‌آید */
+@Composable
+private fun DnsOnlyCard(vpn: VpnState.Snapshot, onToggle: () -> Unit) {
+    val en = Lang.isEn()
+    val on = vpn.running && vpn.dnsOnly
+    var menu by remember { mutableStateOf(false) }
+    val current = Prefs.dnsOnlyServer.ifBlank { "178.22.122.100" }
+    val name = DNS_OPTIONS.firstOrNull { it.first == current }?.second ?: current
+
+    NgCard(title = tr("بدون سرور (DNS تحریم‌شکن)", "Server-free (anti-sanction DNS)"), icon = Icons.Filled.Public) {
+        Text(
+            tr("بدون خرید سرور، فقط پرس‌وجوی DNS از مسیر تحریم‌شکن می‌رود و سایت‌هایی که با DNS باز می‌شوند کار می‌کنند. سرعت و مصرف اینترنت عوض نمی‌شود.",
+                "Without a server, only DNS goes through the anti-sanction route, so sites that open with DNS work. Your speed and data usage stay the same."),
+            fontSize = 11.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(9.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(NG.Void.copy(alpha = 0.55f))
+                        .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
+                        .clickable { menu = true }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("DNS تحریم‌شکن", "Anti-sanction DNS"), fontSize = 10.sp, color = NG.Faint)
+                        Text(name, fontSize = 12.sp, color = NG.Text, maxLines = 1)
+                    }
+                    Text("▾", fontSize = 12.sp, color = NG.Muted)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = NG.Surface3) {
+                    DNS_OPTIONS.forEach { (ip, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label, color = NG.Text, fontSize = 12.5.sp) },
+                            onClick = {
+                                Prefs.dnsOnlyServer = ip
+                                Prefs.dnsPrimary = ip
+                                menu = false
+                                if (on) onToggle() // برای اعمال، یک بار قطع/وصل
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            androidx.compose.material3.Switch(
+                checked = on,
+                onCheckedChange = { onToggle() },
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = NG.OnAccent, checkedTrackColor = NG.Teal,
+                    uncheckedThumbColor = NG.Muted, uncheckedTrackColor = NG.Line2
+                )
+            )
+        }
+        if (on) {
+            Spacer(Modifier.height(7.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dot(NG.Ok, 7.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(tr("فعال است — سایت‌ها را دوباره باز کن", "Active — reopen the sites"), fontSize = 10.5.sp, color = NG.Ok)
+            }
+        } else {
+            Spacer(Modifier.height(7.dp))
+            Text(
+                tr("برای حالت کامل (همهٔ سایت‌ها و سرعت ثابت) از دکمهٔ اتصال بالا استفاده کن.",
+                    "For the full mode (all sites and steady speed), use the connect button above."),
+                fontSize = 10.sp, color = NG.Faint
+            )
+        }
+    }
+}
+
+/** گزینه‌های DNS برای حالت بدون سرور */
+private val DNS_OPTIONS = listOf(
+    "178.22.122.100" to "شکن (Shecan)",
+    "185.51.200.2" to "شکن ۲ (Shecan)",
+    "10.202.10.10" to "رادار (Radar)",
+    "78.157.42.100" to "الکترو (Electro)",
+    "185.55.226.26" to "بگذر (Begzar)",
+    "94.103.125.157" to "شِلتر (Shelter)",
+    "10.202.10.202" to "۴۰۳ (403)"
+)
 
 /** بنر حمایت مالی: هر سه روز یک بار بالای خانه می‌آید و قابل بستن است */
 @Composable

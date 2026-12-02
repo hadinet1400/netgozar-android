@@ -14,7 +14,9 @@ object VpnState {
         val down: Long = 0,
         val upSpeed: Long = 0,
         val downSpeed: Long = 0,
-        val since: Long = 0
+        val since: Long = 0,
+        /** حالت «بدون سرور»: فقط DNS از تونل عبور می‌کند */
+        val dnsOnly: Boolean = false
     )
 
     val flow = MutableStateFlow(Snapshot())
@@ -28,7 +30,17 @@ object VpnState {
     }
 
     fun setRunning() {
-        update { it.copy(connecting = false, running = true, error = "", since = System.currentTimeMillis()) }
+        update { it.copy(connecting = false, running = true, dnsOnly = false, error = "", since = System.currentTimeMillis()) }
+    }
+
+    /** حالت بدون سرور روشن شد */
+    fun setDnsRunning() {
+        update {
+            it.copy(
+                connecting = false, running = true, dnsOnly = true, error = "",
+                serverId = "__dns__", serverName = "DNS", since = System.currentTimeMillis()
+            )
+        }
     }
 
     fun setStopped() {

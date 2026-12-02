@@ -130,6 +130,16 @@ function acSupportCanon($landing){
 }
 
 /** اعلان‌های فعال برای برنامه — همان شکل routes/notices.php تا برنامه یک قالب بشناسد */
+/** شناسه‌های دستگاه برای اعلان «دستگاه خاص» */
+function acDeviceIds(){
+    $ids=array();
+    foreach(array('_m','_s','_i','machine','serial','install') as $k){
+        $v=trim((string)(isset($_GET[$k])?$_GET[$k]:(isset($_POST[$k])?$_POST[$k]:'')));
+        if($v!=='')$ids[]=strtolower($v);
+    }
+    return $ids;
+}
+
 function acNotices(){
     static $cached=null;
     if($cached!==null)return $cached;
@@ -172,6 +182,13 @@ function acNotices(){
             );
         }
     }catch(Throwable $e){}
+    // اعلان‌های «دستگاه خاص» فقط برای همان دستگاه
+    $ids=acDeviceIds();
+    $cached=array_values(array_filter($cached,function($n)use($ids){
+        if((string)(isset($n['audience'])?$n['audience']:'')!=='device')return true;
+        $t=strtolower(trim((string)(isset($n['payload']['target'])?$n['payload']['target']:'')));
+        return $t!==''&&in_array($t,$ids,true);
+    }));
     return $cached;
 }
 

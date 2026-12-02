@@ -65,5 +65,48 @@
                 android:value="vpn_tunnel" />
         </service>
 
+        <!-- حالت بدون سرور: فقط DNS از تونل عبور می‌کند -->
+        <service
+            android:name=".vpn.DnsOnlyService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="vpn_dns" />
+        </service>
+
+        <!-- ویجت صفحهٔ خانه: وصل/قطع بدون باز کردن برنامه -->
+        <receiver
+            android:name=".widget.NgWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="top.netgozar.app.widget.TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ng_info" />
+        </receiver>
+
+        <!-- کاشی تنظیمات سریع -->
+        <service
+            android:name=".widget.NgTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
+
     </application>
 </manifest>

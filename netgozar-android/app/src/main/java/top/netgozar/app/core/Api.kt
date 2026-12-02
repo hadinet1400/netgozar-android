@@ -243,7 +243,11 @@ object Api {
     }
 
     fun notices(): JSONArray? {
-        val urls = listOf("notices.php?action=list", "app-config.php", "site.php?action=catalog")
+        // شناسه‌های همین دستگاه برای اعلان‌های «دستگاه خاص» فرستاده می‌شوند
+        val ids = "_m=" + java.net.URLEncoder.encode(Prefs.machineId, "UTF-8") +
+            "&_s=" + java.net.URLEncoder.encode(Prefs.serial, "UTF-8") +
+            "&_i=" + java.net.URLEncoder.encode(Prefs.installId, "UTF-8")
+        val urls = listOf("notices.php?action=list&$ids", "app-config.php?$ids", "site.php?action=catalog&$ids")
         for (p in urls) {
             val sep = if (p.contains('?')) "&" else "?"
             val (res, obj) = callRoute("$p${sep}_ts=" + System.currentTimeMillis(), "GET", null, 15000)
