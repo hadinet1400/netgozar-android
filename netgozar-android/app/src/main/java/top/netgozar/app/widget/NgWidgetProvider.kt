@@ -10,7 +10,6 @@ import android.widget.RemoteViews
 import top.netgozar.app.R
 import top.netgozar.app.core.Lang
 import top.netgozar.app.vpn.VpnState
-import top.netgozar.app.vpn.VpnToggle
 
 /**
  * ویجت کوچک صفحهٔ خانه: وضعیت اتصال و یک دکمهٔ وصل/قطع، بدون باز کردن برنامه.
