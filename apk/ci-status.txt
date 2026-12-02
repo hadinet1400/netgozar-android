@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  2 07:27 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  2 07:33 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -27,23 +27,24 @@ Daemon will be stopped at the end of the build
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseBuildConfig
 > Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
 
+> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseResources
 > Task :app:extractReleaseNativeSymbolTables
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
 > Task :app:parseReleaseLocalResources
-> Task :app:mergeReleaseResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:javaPreCompileRelease
+> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseArtProfile
 > Task :app:extractProguardFiles
 > Task :app:mergeReleaseStartupProfile
@@ -57,9 +58,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
-> Task :app:processReleaseManifestForPackage
 > Task :app:processReleaseResources
+> Task :app:writeReleaseSigningConfigVersions
 > Task :app:compileReleaseKotlin
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:30 'getter for isHardwareDetected: Boolean' is deprecated. Deprecated in Java
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:55 'hasEnrolledFingerprints(): Boolean' is deprecated. Deprecated in Java
@@ -113,9 +113,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 3m 35s
+BUILD SUCCESSFUL in 2m 18s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  2 07:31 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 36M Dec  2 07:31 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 07:35 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 36M Dec  2 07:35 app/build/outputs/apk/release/app-arm64-v8a-release.apk
