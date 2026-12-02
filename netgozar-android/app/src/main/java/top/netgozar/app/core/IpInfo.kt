@@ -7,7 +7,17 @@ package top.netgozar.app.core
  */
 object IpInfo {
 
-    data class Info(val ip: String, val country: String = "", val source: String = "")
+    data class Info(
+        val ip: String,
+        val country: String = "",
+        val countryName: String = "",
+        val city: String = "",
+        val org: String = "",
+        val source: String = ""
+    ) {
+        /** پرچم کشور به‌صورت ایموجی؛ اگر کد نامعتبر بود خالی برمی‌گردد */
+        val flag: String get() = IpInfo.flagOf(country)
+    }
 
     /** آخرین IP خوانده‌شده پیش از روشن شدن تونل (یعنی IP واقعی اینترنت) */
     @Volatile var beforeTunnel: Info? = null
@@ -20,16 +30,22 @@ object IpInfo {
         Triple("https://ipapi.co/json/", "ip", "ipapi")
     )
 
-    private fun parseIp(body: String): Pair<String, String> {
+    private fun parseIp(body: String): Info {
         return try {
             val o = org.json.JSONObject(body)
             val ip = o.optString("ip", o.optString("ip_addr", "")).trim()
             val cc = o.optString("country_code", o.optString("country", "")).trim()
-            ip to cc
+            Info(
+                ip = ip,
+                country = cc.uppercase(),
+                countryName = o.optString("country_name", "").trim(),
+                city = o.optString("city", "").trim(),
+                org = o.optString("org", o.optString("asn_org", "")).trim()
+            )
         } catch (_: Exception) {
             // بعضی سرویس‌ها فقط متن خام برمی‌گردانند
             val t = body.trim()
-            if (t.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$"))) t to "" else "" to ""
+            if (t.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$"))) Info(t) else Info("")
         }
     }
 
@@ -37,8 +53,8 @@ object IpInfo {
         for ((url, _, name) in endpoints) {
             val r = Net.call(url, "GET", null, timeoutMs, "NetGozar/1.8")
             if (r.error.isNotEmpty() || r.status !in 200..299) continue
-            val (ip, cc) = parseIp(r.body)
-            if (ip.isNotEmpty()) return Info(ip, cc, name)
+            val info = parseIp(r.body)
+            if (info.ip.isNotEmpty()) return info.copy(source = name)
         }
         return null
     }
@@ -52,5 +68,56 @@ object IpInfo {
         // بعضی سایت‌ها HEAD را نمی‌پذیرند؛ با GET دوباره امتحان می‌شود
         val g = Net.call("https://$host/", "GET", null, timeoutMs, "Mozilla/5.0 NetGozar")
         return g.error.isEmpty() && g.status in 200..499
+    }
+
+    /** کد دوحرفی کشور → ایموجی پرچم */
+    fun flagOf(cc: String): String {
+        val code = cc.trim().uppercase()
+        if (code.length != 2 || code.any { it < 'A' || it > 'Z' }) return ""
+        val base = 0x1F1E6 - 'A'.code
+        val a = Character.toChars(base + code[0].code)
+        val b = Character.toChars(base + code[1].code)
+        return String(a) + String(b)
+    }
+
+    /** نام فارسی کشور برای کدهای پرکاربرد سرورها */
+    fun countryNameFa(cc: String): String {
+        val code = cc.trim().uppercase()
+        return when (code) {
+            "IR" -> "ایران"; "TR" -> "ترکیه"; "DE" -> "آلمان"; "NL" -> "هلند"
+            "FR" -> "فرانسه"; "GB" -> "بریتانیا"; "US" -> "آمریکا"; "CA" -> "کانادا"
+            "AE" -> "امارات"; "FI" -> "فنلاند"; "SE" -> "سوئد"; "RU" -> "روسیه"
+            "JP" -> "ژاپن"; "SG" -> "سنگاپور"; "IN" -> "هند"; "PL" -> "لهستان"
+            "AT" -> "اتریش"; "CH" -> "سوئیس"; "IT" -> "ایتالیا"; "ES" -> "اسپانیا"
+            "RO" -> "رومانی"; "UA" -> "اوکراین"; "KZ" -> "قزاقستان"; "AM" -> "ارمنستان"
+            "GE" -> "گرجستان"; "AZ" -> "آذربایجان"; "IQ" -> "عراق"; "OM" -> "عمان"
+            "QA" -> "قطر"; "KW" -> "کویت"; "SA" -> "عربستان"; "BH" -> "بحرین"
+            "HK" -> "هنگ‌کنگ"; "KR" -> "کرهٔ جنوبی"; "AU" -> "استرالیا"; "BR" -> "برزیل"
+            "MY" -> "مالزی"; "TH" -> "تایلند"; "VN" -> "ویتنام"; "ID" -> "اندونزی"
+            "PT" -> "پرتغال"; "CZ" -> "چک"; "HU" -> "مجارستان"; "BG" -> "بلغارستان"
+            "LV" -> "لتونی"; "LT" -> "لیتوانی"; "EE" -> "استونی"; "MD" -> "مولداوی"
+            "AL" -> "آلبانی"; "RS" -> "صربستان"; "MK" -> "مقدونیه"; "BA" -> "بوسنی"
+            "HR" -> "کرواسی"; "SI" -> "اسلوونی"; "SK" -> "اسلواکی"; "NO" -> "نروژ"
+            "DK" -> "دانمارک"; "BE" -> "بلژیک"; "IE" -> "ایرلند"; "LU" -> "لوکزامبورگ"
+            "IS" -> "ایسلند"; "MT" -> "مالت"; "CY" -> "قبرس"; "GR" -> "یونان"
+            "EG" -> "مصر"; "PK" -> "پاکستان"; "AF" -> "افغانستان"
+            "TJ" -> "تاجیکستان"; "UZ" -> "ازبکستان"; "KG" -> "قرقیزستان"; "TM" -> "ترکمنستان"
+            "MN" -> "مغولستان"; "NP" -> "نپال"; "BD" -> "بنگلادش"; "LK" -> "سریلانکا"
+            "PH" -> "فیلیپین"; "TW" -> "تایوان"; "NZ" -> "نیوزیلند"; "ZA" -> "آفریقای جنوبی"
+            "NG" -> "نیجریه"; "KE" -> "کنیا"; "MA" -> "مراکش"; "TN" -> "تونس"
+            "DZ" -> "الجزایر"; "JO" -> "اردن"; "LB" -> "لبنان"; "SY" -> "سوریه"
+            else -> ""
+        }
+    }
+
+    /** نام کشور: فارسی اگر موجود بود، وگرنه همان نام انگلیسی سرویس */
+    fun countryLabel(info: Info, fa: Boolean): String {
+        val faName = countryNameFa(info.country)
+        return when {
+            fa && faName.isNotEmpty() -> faName
+            info.countryName.isNotEmpty() -> info.countryName
+            info.country.isNotEmpty() -> info.country
+            else -> ""
+        }
     }
 }

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,24 +19,38 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,123 +59,620 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.netgozar.app.core.AppLock
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.DnsCatalog
+import top.netgozar.app.core.IpInfo
 import top.netgozar.app.core.Lang
+import top.netgozar.app.core.NetCheck
+import top.netgozar.app.core.NetTools
 import top.netgozar.app.core.Order
 import top.netgozar.app.core.Orders
 import top.netgozar.app.core.Plan
 import top.netgozar.app.core.Prefs
+import top.netgozar.app.vpn.VpnState
 
-/** تب «ابزارها» — قابلیت‌های مهم شبکه، جدا از خرید */
+/** تب «ابزارها» — همهٔ کارهای کاربردی شبکه در یک صفحه */
 @Composable
 fun ShopScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
-    val en = Lang.isEn()
+    val vpn by VpnState.flow.collectAsState()
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
 
-        // ---- رادار شبکه ----
-        NgCard(title = tr("رادار شبکه", "Network radar"), icon = Icons.Filled.Public) {
-            val score = ui.stabilityScore
-            val q = ui.stability
+        ToolsStatus(ui, vpn.running)
+        NetCheckCard(ui)
+        SitePingCard(ui)
+        BestDnsCard(ui)
+        PortCard(ui)
+
+        // ---- تحریم‌شکن و دانلود ----
+        NgCard(title = tr("تحریم‌شکن و دانلود", "Unblock & download"), icon = Icons.Filled.Download) {
+            HubRow(Icons.Filled.Public, tr("بررسی دامنه", "Domain check"),
+                tr("ببین یک سایت باز است یا تحریم شده", "See whether a site is open or blocked")) { onOpen(Page.DOMAIN) }
+            HubRow(Icons.Filled.Download, tr("دانلود از سایت تحریمی", "Download from a blocked site"),
+                tr("اول تحریم‌شکن را روشن کن، بعد لینک را باز کن", "Turn the tunnel on, then open the link")) { onOpen(Page.DOWNLOAD) }
+            HubRow(Icons.Filled.Language, tr("سایت‌های تحریمی", "Blocked sites"),
+                tr("فهرست آماده با وضعیت باز یا بسته", "Built-in list with open/blocked status")) { onOpen(Page.SANCTION) }
+        }
+
+        SecurityCard(ui, vpn.running, onOpen)
+        MaintenanceCard(ui, onOpen)
+
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+/* ==================== نوار وضعیت ==================== */
+
+@Composable
+private fun ToolsStatus(ui: AppState.Ui, running: Boolean) {
+    val en = Lang.isEn()
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StatusTile(
+            if (en) "Tunnel" else "تونل",
+            if (running) (if (en) "On" else "وصل") else (if (en) "Off" else "قطع"),
+            if (running) NG.Ok else NG.Faint, Modifier.weight(1f)
+        )
+        StatusTile(
+            if (en) "Network" else "شبکه",
+            if (ui.netCheck == null) "—" else "${ui.netCheck.score}",
+            when {
+                ui.netCheck == null -> NG.Faint
+                ui.netCheck.score >= 75 -> NG.Ok
+                ui.netCheck.score >= 45 -> NG.Amber
+                else -> NG.Danger
+            },
+            Modifier.weight(1f)
+        )
+        StatusTile(
+            "DNS",
+            ui.activeDns.firstOrNull() ?: "—",
+            NG.Cyan, Modifier.weight(1f)
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+private fun StatusTile(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(13.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(NG.Surface2.copy(alpha = 0.75f))
+            .border(1.dp, NG.Line, shape)
+            .padding(horizontal = 10.dp, vertical = 9.dp)
+    ) {
+        Text(label, fontSize = 9.5.sp, color = NG.Faint, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = tone,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/* ==================== سنجش کامل شبکه ==================== */
+
+@Composable
+private fun NetCheckCard(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    val c = ui.netCheck
+    var baseline by remember { mutableStateOf<NetCheck?>(null) }
+    NgCard(title = tr("سنجش کامل شبکه", "Full network check"), icon = Icons.Filled.Speed) {
+        Text(
+            tr("پینگ، نوسان، افت بسته، سرعت و DNS را پشت‌سرهم می‌سنجد و یک نمره می‌دهد.",
+                "Measures ping, jitter, packet loss, speed and DNS, then gives a score."),
+            fontSize = 11.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(10.dp))
+        if (ui.netCheckRunning) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tr("در حال ${ui.netCheckStep}…", "Measuring ${ui.netCheckStep}…"),
+                    fontSize = 12.sp, color = NG.Muted
+                )
+            }
+        } else {
+            PrimaryButton(
+                text = if (c == null) tr("شروع سنجش", "Start check") else tr("سنجش دوباره", "Check again"),
+                modifier = Modifier.fillMaxWidth()
+            ) { AppState.runNetCheck() }
+        }
+
+        if (c != null && !ui.netCheckRunning) {
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(64.dp).clip(RoundedCornerShape(18.dp))
+                    Modifier.size(58.dp).clip(RoundedCornerShape(17.dp))
                         .background(
                             when {
-                                score < 0 -> NG.Surface3
-                                score >= 75 -> NG.Ok.copy(alpha = 0.16f)
-                                score >= 45 -> NG.Amber.copy(alpha = 0.16f)
+                                c.score >= 75 -> NG.Ok.copy(alpha = 0.16f)
+                                c.score >= 45 -> NG.Amber.copy(alpha = 0.16f)
                                 else -> NG.Danger.copy(alpha = 0.16f)
                             }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        if (score < 0) "—" else "$score",
-                        fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    Text("${c.score}", fontSize = 21.sp, fontWeight = FontWeight.Bold,
                         color = when {
-                            score < 0 -> NG.Faint
-                            score >= 75 -> NG.Ok
-                            score >= 45 -> NG.Amber
+                            c.score >= 75 -> NG.Ok
+                            c.score >= 45 -> NG.Amber
                             else -> NG.Danger
-                        }
-                    )
+                        })
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        when {
-                            ui.stabilityRunning -> tr("در حال سنجش…", "Measuring…")
-                            score < 0 -> tr("پایداری اینترنت را بسنج", "Measure your connection")
-                            score >= 75 -> tr("اینترنت پایدار است", "Connection is stable")
-                            score >= 45 -> tr("نوسان دارد", "Somewhat unstable")
-                            else -> tr("اتصال ضعیف است", "Weak connection")
-                        },
-                        fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                        color = if (score >= 75) NG.Ok else NG.Text
-                    )
-                    if (q != null && q.ok) {
-                        Text(
-                            tr("پینگ ${q.avgMs} · جیتر ${q.jitterMs} · افت ${q.lossPct}%",
-                                "Ping ${q.avgMs} · jitter ${q.jitterMs} · loss ${q.lossPct}%"),
-                            fontSize = 10.5.sp, color = NG.Muted
-                        )
-                    }
-                    if (ui.stabilityDns >= 0) {
-                        Text(
-                            tr("پاسخ DNS: ${ui.stabilityDns} میلی‌ثانیه", "DNS answer: ${ui.stabilityDns} ms"),
-                            fontSize = 10.5.sp, color = NG.Faint
-                        )
-                    }
+                    Text(c.advice, fontSize = 11.5.sp, color = NG.Text)
+                    Spacer(Modifier.height(2.dp))
+                    Text(c.host, fontSize = 9.5.sp, color = NG.Faint, maxLines = 1,
+                        style = Mono.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Normal))
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(
-                    text = tr("سنجش پایداری", "Check stability"),
-                    modifier = Modifier.weight(1f),
-                    enabled = !ui.stabilityRunning
-                ) { AppState.checkStability() }
-                GhostButton(
-                    text = tr("رادار کلادفلر", "Cloudflare radar"),
-                    modifier = Modifier.weight(1f)
-                ) { openUrlSafe("https://radar.cloudflare.com/") }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(tr("پینگ", "Ping"), if (c.ping >= 0) "${c.ping} ms" else "—", NG.Cyan, Modifier.weight(1f))
+                MiniMetric(tr("نوسان", "Jitter"), "${c.jitter} ms", NG.Teal, Modifier.weight(1f))
             }
-        }
-
-        NgCard(title = tr("ابزارهای مهم", "Key tools"), icon = Icons.Filled.Cloud) {
-            HubRow(Icons.Filled.Public, tr("بررسی دامنه", "Domain check"),
-                tr("ببین یک سایت باز است یا تحریم شده", "See whether a site is open or blocked")) { onOpen(Page.DOMAIN) }
-            HubRow(Icons.Filled.Download, tr("دانلود از سایت تحریمی", "Download from a blocked site"),
-                tr("لینک دانلود را بده، از مسیر امن بازش کن", "Paste a link and open it through a safe route")) { onOpen(Page.DOWNLOAD) }
-            HubRow(Icons.Filled.Language, tr("تحریم‌شکن کلادفلر (Worker)", "Cloudflare worker proxy"),
-                tr("ساخت رایگان با کد آماده؛ بدون اشتراک", "Free setup with ready code; no subscription")) { onOpen(Page.WORKER) }
-            HubRow(Icons.Filled.BugReport, tr("عیب‌یابی اتصال", "Connection diagnostics"),
-                tr("مرحله‌به‌مرحله بررسی کن کجا مشکل دارد", "Step-by-step check of what fails")) { onOpen(Page.TOOLS) }
-            HubRow(Icons.Filled.SupportAgent, tr("پشتیبانی", "Support"),
-                tr("تیکت بفرست و پاسخ را همین‌جا ببین", "Open a ticket and see the reply here")) { onOpen(Page.SUPPORT) }
-        }
-
-        NgCard(title = tr("راهنما", "Guide"), icon = Icons.Filled.SupportAgent) {
-            Text(
-                tr("هر دکمهٔ برنامه و کارش را یک‌جا ببین.",
-                    "See every button in the app and what it does."),
-                fontSize = 11.5.sp, color = NG.Muted
+            Spacer(Modifier.height(7.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(tr("افت بسته", "Loss"), "${c.loss}%", if (c.loss == 0) NG.Ok else NG.Danger, Modifier.weight(1f))
+                MiniMetric(tr("سرعت", "Speed"), if (c.mbps > 0) "%.1f Mbps".format(java.util.Locale.US, c.mbps) else "—", NG.Violet, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(7.dp))
+            MiniMetric(
+                tr("پاسخ DNS", "DNS answer"),
+                if (c.dnsMs >= 0) "${c.dnsMs} ms" else "—",
+                if (c.dnsMs in 1..150) NG.Ok else NG.Amber, Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
-            GhostButton(
-                text = tr("راهنمای کامل برنامه", "Full app guide"),
-                modifier = Modifier.fillMaxWidth()
-            ) { onOpen(Page.HELP) }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniButton(tr("ذخیره برای مقایسه", "Save for compare"), null, NG.Teal) { baseline = c }
+                if (baseline != null) {
+                    MiniButton(tr("پاک کردن مقایسه", "Clear compare"), null, NG.Muted) { baseline = null }
+                }
+            }
+            val b = baseline
+            if (b != null) {
+                Spacer(Modifier.height(7.dp))
+                val dp = c.ping - b.ping
+                val ds = c.mbps - b.mbps
+                Text(
+                    tr(
+                        "مقایسه با وضعیت ذخیره‌شده: پینگ ${if (dp <= 0) "↓" else "↑"} ${kotlin.math.abs(dp)} ms · سرعت ${if (ds >= 0) "↑" else "↓"} ${"%.1f".format(java.util.Locale.US, kotlin.math.abs(ds))} Mbps",
+                        "Compared to saved: ping ${if (dp <= 0) "↓" else "↑"} ${kotlin.math.abs(dp)} ms · speed ${if (ds >= 0) "↑" else "↓"} ${"%.1f".format(java.util.Locale.US, kotlin.math.abs(ds))} Mbps"
+                    ),
+                    fontSize = 10.5.sp, color = NG.Muted
+                )
+            }
+        }
+    }
+}
+
+/* ==================== تست پورت ==================== */
+
+@Composable
+private fun PortCard(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    var host by remember { mutableStateOf("") }
+    var portText by remember { mutableStateOf("443") }
+    NgCard(title = tr("تست پورت", "Port test"), icon = Icons.Filled.Language) {
+        Text(
+            tr("بررسی می‌کند یک دامنه روی پورت مشخص از مسیر فعلی باز است یا نه؛ برای پیدا کردن علت باز نشدن سایت مفید است.",
+                "Checks whether a domain opens on a given port from the current route; useful to find why a site fails."),
+            fontSize = 11.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                NgTextField(
+                    value = host,
+                    onValueChange = { host = it },
+                    placeholder = tr("مثلاً example.com", "e.g. example.com"),
+                    mono = true, fontSize = 11.5.sp
+                )
+            }
+            Box(Modifier.width(78.dp)) {
+                NgTextField(
+                    value = portText,
+                    onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                    placeholder = "443",
+                    mono = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    fontSize = 12.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        PrimaryButton(
+            text = if (ui.portRunning) tr("در حال تست…", "Testing…") else tr("تست پورت", "Test port"),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !ui.portRunning && host.isNotBlank()
+        ) {
+            val p = portText.toIntOrNull() ?: 443
+            AppState.runPortTest(host.trim(), p)
+        }
+        ui.portResult?.let { r ->
+            Spacer(Modifier.height(9.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (r.open) NG.Ok else NG.Danger, 8.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (r.open) tr("پورت ${r.port} باز است · ${r.ms} ms", "Port ${r.port} is open · ${r.ms} ms")
+                    else tr("پورت ${r.port} بسته است", "Port ${r.port} is closed"),
+                    fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                    color = if (r.open) NG.Ok else NG.Danger
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniMetric(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(NG.Void.copy(alpha = 0.35f))
+            .border(1.dp, NG.Line, shape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 10.sp, color = NG.Faint, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1)
+    }
+}
+
+/* ==================== پینگ سایت‌ها ==================== */
+
+@Composable
+private fun SitePingCard(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    var selected by remember { mutableStateOf(setOf("instagram", "youtube", "telegram", "openai")) }
+    var custom by remember { mutableStateOf(listOf<Pair<String, String>>()) }
+    var input by remember { mutableStateOf("") }
+
+    NgCard(title = tr("تست دسترسی سایت‌ها", "Site reachability"), icon = Icons.Filled.Public) {
+        Text(
+            tr("سایت‌های پرکاربرد را انتخاب کن تا ببینیم از مسیر فعلی باز می‌شوند یا نه.",
+                "Pick common sites to see whether they open on the current route."),
+            fontSize = 11.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(9.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            NetTools.sites.forEach { s ->
+                val on = selected.contains(s.key)
+                Pill(if (en) s.en else s.fa, on) {
+                    selected = if (on) selected - s.key else selected + s.key
+                }
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                NgTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = tr("سایت خودت، مثلاً example.com", "Your own site, e.g. example.com"),
+                    fontSize = 11.5.sp
+                )
+            }
+            Spacer(Modifier.width(7.dp))
+            MiniButton(tr("افزودن", "Add"), null, NG.Teal) {
+                val host = input.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
+                if (host.contains('.')) {
+                    custom = custom + (host to host)
+                    input = ""
+                } else {
+                    AppState.toast(tr("آدرس معتبر بزن", "Enter a valid address"))
+                }
+            }
+        }
+        if (custom.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            custom.forEach { (label, host) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 11.sp, color = NG.Muted, modifier = Modifier.weight(1f), maxLines = 1)
+                    MiniButton(tr("حذف", "Remove"), null, NG.Danger) { custom = custom.filter { it.second != host } }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        PrimaryButton(
+            text = if (ui.sitePingRunning) tr("در حال تست…", "Testing…") else tr("تست دسترسی", "Test reachability"),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !ui.sitePingRunning && (selected.isNotEmpty() || custom.isNotEmpty())
+        ) {
+            val list = NetTools.sites.filter { selected.contains(it.key) }
+                .map { (if (en) it.en else it.fa) to it.host } + custom
+            AppState.pingSites(list)
         }
 
-        Spacer(Modifier.height(18.dp))
+        if (ui.sitePings.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            ui.sitePings.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(if (r.ok) NG.Ok else NG.Danger, 7.dp)
+                    Spacer(Modifier.width(7.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.label, fontSize = 11.5.sp, color = NG.Text, maxLines = 1)
+                        Text(r.host, fontSize = 9.sp, color = NG.Faint, maxLines = 1)
+                    }
+                    Text(
+                        if (r.ok) "${r.ms} ms" else tr("بسته", "blocked"),
+                        fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                        color = if (r.ok) NG.Ok else NG.Danger
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+    val shape = CircleShape
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (on) NG.Teal.copy(alpha = 0.18f) else NG.Glass)
+            .border(1.dp, if (on) NG.Teal.copy(alpha = 0.55f) else NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(label, fontSize = 10.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+            color = if (on) NG.Teal else NG.Muted, maxLines = 1)
+    }
+}
+
+/* ==================== بهترین DNS ==================== */
+
+@Composable
+private fun BestDnsCard(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    NgCard(title = tr("بهترین DNS", "Best DNS"), icon = Icons.Filled.Cloud) {
+        Text(
+            tr("DNS فعلی دستگاه", "Device DNS now"),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            ui.activeDns.joinToString("  ·  ").ifBlank { "—" },
+            style = Mono.copy(fontSize = 12.sp), color = NG.Cyan, maxLines = 2
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(
+                text = if (ui.dnsBestRunning) tr("در حال تست…", "Testing…") else tr("انتخاب بهترین DNS", "Pick best DNS"),
+                modifier = Modifier.weight(1f),
+                enabled = !ui.dnsBestRunning
+            ) { AppState.findBestDns() }
+            GhostButton(
+                text = tr("بروزرسانی", "Refresh"),
+                modifier = Modifier.weight(0.6f)
+            ) { AppState.loadActiveDns() }
+        }
+        if (ui.dnsBest.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr("انتخاب شد: ${ui.dnsBest}", "Selected: ${ui.dnsBest}"),
+                fontSize = 11.sp, color = NG.Ok, fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            tr("DNS انتخاب‌شده هنگام اتصال استفاده می‌شود. برای تغییر دستی به «بیشتر ← DNS» برو.",
+                "The chosen DNS is used when connecting. To change it manually, open More → DNS."),
+            fontSize = 10.sp, color = NG.Faint
+        )
+    }
+}
+
+/* ==================== امنیت ==================== */
+
+@Composable
+private fun SecurityCard(ui: AppState.Ui, running: Boolean, onOpen: (Page) -> Unit) {
+    val en = Lang.isEn()
+    var confirmWipe by remember { mutableStateOf(false) }
+    val lockOn = AppLock.enabled() && AppLock.hasAnyLock()
+    val bio = AppLock.biometricOn()
+    val dnsOk = Prefs.dnsMode != "off"
+    val sanction = Prefs.sanctionMode
+
+    NgCard(title = tr("امنیت و حریم خصوصی", "Security & privacy"), icon = Icons.Filled.Security) {
+        SecRow(lockOn, tr("قفل برنامه (پین/الگو)", "App lock (PIN/pattern)"))
+        SecRow(bio, tr("باز کردن با اثر انگشت", "Fingerprint unlock"))
+        SecRow(running, tr("تونل روشن است", "Tunnel is on"))
+        SecRow(dnsOk, tr("DNS تنظیم شده", "DNS configured"))
+        SecRow(sanction, tr("سایت‌های تحریمی از تونل عبور می‌کنند", "Blocked sites go through the tunnel"))
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(
+                text = tr("تنظیمات امنیتی", "Security settings"),
+                icon = Icons.Filled.Lock,
+                modifier = Modifier.weight(1f)
+            ) { onOpen(Page.SETTINGS) }
+            GhostButton(
+                text = tr("پاک‌کردن رد پا", "Clear traces"),
+                icon = Icons.Filled.DeleteSweep,
+                danger = true,
+                modifier = Modifier.weight(1f)
+            ) { confirmWipe = true }
+        }
+    }
+
+    if (confirmWipe) {
+        AlertDialog(
+            onDismissRequest = { confirmWipe = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            textContentColor = NG.Muted,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("پاک‌کردن رد پا", "Clear local traces"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    tr("لاگ‌ها و آمار مصرف محلی پاک می‌شوند. سرورها و اشتراک دست نمی‌خورند.",
+                        "Local logs and usage stats are cleared. Servers and your plan are untouched."),
+                    fontSize = 12.sp
+                )
+            },
+            confirmButton = {
+                PrimaryButton(tr("پاک کن", "Clear")) {
+                    AppState.clearLocalTraces()
+                    confirmWipe = false
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmWipe = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SecRow(ok: Boolean, label: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            if (ok) Icons.Filled.CheckCircle else Icons.Filled.Error,
+            contentDescription = null,
+            tint = if (ok) NG.Ok else NG.Faint,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(label, fontSize = 11.5.sp, color = if (ok) NG.Text else NG.Muted, modifier = Modifier.weight(1f))
+    }
+}
+
+/* ==================== پشتیبانی و نگهداری ==================== */
+
+@Composable
+private fun MaintenanceCard(ui: AppState.Ui, onOpen: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    var showBackup by remember { mutableStateOf(false) }
+    var showRestore by remember { mutableStateOf(false) }
+    var restoreText by remember { mutableStateOf("") }
+    var backupText by remember { mutableStateOf("") }
+
+    NgCard(title = tr("پشتیبانی و نگهداری", "Support & maintenance"), icon = Icons.Filled.SupportAgent) {
+        HubRow(Icons.Filled.SupportAgent, tr("پشتیبانی و تیکت", "Support & tickets"),
+            tr("پیام بفرست و پاسخ را همین‌جا ببین", "Send a message and see the reply")) { onOpen(Page.SUPPORT) }
+        HubRow(Icons.Filled.BugReport, tr("عیب‌یابی", "Diagnostics"),
+            tr("مرحله‌به‌مرحله بررسی کن کجا مشکل دارد", "Step-by-step check of what fails")) { onOpen(Page.TOOLS) }
+        HubRow(Icons.Filled.Language, tr("گزارش‌ها", "Logs"),
+            tr("آخرین رویدادهای برنامه", "Recent app events")) { onOpen(Page.LOGS) }
+
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(
+            text = tr("ارسال گزارش شبکه به پشتیبانی", "Send network report to support"),
+            icon = Icons.Filled.Send,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !ui.ticketBusy
+        ) { AppState.sendNetworkReport() }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(
+                text = tr("پشتیبان‌گیری", "Backup"),
+                icon = Icons.Filled.Backup,
+                modifier = Modifier.weight(1f)
+            ) {
+                backupText = NetTools.backup()
+                showBackup = true
+            }
+            GhostButton(
+                text = tr("بازیابی", "Restore"),
+                icon = Icons.Filled.Restore,
+                modifier = Modifier.weight(1f)
+            ) { restoreText = ""; showRestore = true }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            tr("پشتیبان شامل سرورها، گروه‌ها، DNS و تنظیمات است و فقط روی گوشی خودت می‌ماند.",
+                "The backup holds servers, groups, DNS and settings and stays on your phone."),
+            fontSize = 10.sp, color = NG.Faint
+        )
+    }
+
+    if (showBackup) {
+        AlertDialog(
+            onDismissRequest = { showBackup = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("پشتیبان تنظیمات", "Settings backup"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                Column {
+                    Box(
+                        Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(11.dp))
+                            .background(NG.Void.copy(alpha = 0.55f))
+                            .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
+                            .padding(9.dp)
+                    ) {
+                        Text(
+                            backupText,
+                            style = Mono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Normal),
+                            color = NG.Muted
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    GhostButton(
+                        text = tr("کپی متن پشتیبان", "Copy backup text"),
+                        icon = Icons.Filled.ContentCopy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { AppState.copyText(ctx, backupText, tr("پشتیبان کپی شد", "Backup copied")) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBackup = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
+    }
+
+    if (showRestore) {
+        AlertDialog(
+            onDismissRequest = { showRestore = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("بازیابی تنظیمات", "Restore settings"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                Column {
+                    NgTextField(
+                        value = restoreText,
+                        onValueChange = { restoreText = it },
+                        placeholder = tr("متن پشتیبان را اینجا بچسبان", "Paste the backup text here"),
+                        singleLine = false, minLines = 6, mono = true, fontSize = 9.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr("سرورها و تنظیمات فعلی با محتوای پشتیبان جایگزین می‌شوند.",
+                            "Current servers and settings will be replaced by the backup."),
+                        fontSize = 10.sp, color = NG.Amber
+                    )
+                }
+            },
+            confirmButton = {
+                PrimaryButton(tr("بازیابی", "Restore"), enabled = restoreText.isNotBlank()) {
+                    AppState.restoreBackup(restoreText)
+                    showRestore = false
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestore = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
+            }
+        )
     }
 }
 
@@ -177,13 +689,13 @@ private fun HubRow(icon: ImageVector, title: String, subtitle: String, onClick: 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
                 .background(NG.Teal.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, null, tint = NG.Teal, modifier = Modifier.size(19.dp)) }
+        ) { Icon(icon, null, tint = NG.Teal, modifier = Modifier.size(18.dp)) }
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NG.Text)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text)
             Text(subtitle, fontSize = 10.5.sp, color = NG.Muted, maxLines = 2)
         }
     }

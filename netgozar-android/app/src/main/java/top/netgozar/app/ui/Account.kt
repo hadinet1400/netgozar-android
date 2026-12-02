@@ -1,5 +1,6 @@
 package top.netgozar.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,11 +22,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -113,6 +121,9 @@ fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                 ) { AppState.refreshSub() }
             }
         }
+
+        // ---- لینک اشتراک من ----
+        MySubLinkCard(ui)
 
         // ---- وضعیت اشتراک ----
         NgCard(title = if (en) "Status" else "وضعیت", icon = Icons.Filled.VpnKey) {
@@ -197,67 +208,70 @@ fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
         PlansSection(ui)
         OrdersSection(ui)
 
-        // ---- حمایت مالی ----
-        DonateCard(ui)
-
-        // ---- پشتیبانی ----
-        NgCard(title = tr("پشتیبانی", "Support"), icon = Icons.Filled.SupportAgent) {
-            Text(
-                tr("تیکت بفرست و پاسخ را ببین.", "Open a ticket and see the reply."),
-                fontSize = 11.5.sp, color = NG.Muted
-            )
-            Spacer(Modifier.height(8.dp))
-            GhostButton(
-                text = tr("صفحهٔ پشتیبانی", "Support page"),
-                modifier = Modifier.fillMaxWidth()
-            ) { onOpen(Page.SUPPORT) }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // ---- شناسهٔ دستگاه ----
-        NgCard(title = stringResource(R.string.device_id)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(NG.Void.copy(alpha = 0.58f))
-                        .border(1.dp, NG.Line, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        Prefs.machineId,
-                        style = Mono.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal),
-                        color = NG.Muted, maxLines = 1
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(NG.Teal.copy(alpha = 0.12f))
-                        .border(1.dp, NG.Teal.copy(alpha = 0.36f), RoundedCornerShape(10.dp))
-                        .clickable { AppState.copyDeviceId(ctx) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.copy),
-                        tint = NG.Teal, modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(7.dp))
-            Text(
-                if (en) "Send this ID to support only if they ask for it."
-                else "این شناسه را فقط اگر پشتیبانی خواست بفرست.",
-                fontSize = 10.5.sp, color = NG.Faint
-            )
-        }
-
         Spacer(Modifier.height(18.dp))
     }
 
     CheckoutDialog(ui)
+}
+
+
+/** لینک اشتراک همین سریال: کپی، QR و بروزرسانی — در «اشتراک من» */
+@Composable
+private fun MySubLinkCard(ui: AppState.Ui) {
+    val ctx = LocalContext.current
+    var showQr by remember { mutableStateOf(false) }
+    val link = remember(ui.plan.serial, ui.servers.size) { AppState.mySubscriptionLink() }
+    if (link.isBlank()) return
+
+    NgCard(title = tr("لینک اشتراک من", "My subscription link"), icon = Icons.Filled.Link) {
+        Text(
+            link,
+            color = NG.Muted, maxLines = 3,
+            style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal)
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            MiniButton(tr("کپی", "Copy"), Icons.Filled.ContentCopy) {
+                AppState.copyText(ctx, link, tr("لینک اشتراک کپی شد", "Subscription link copied"))
+            }
+            MiniButton(tr("کد QR", "QR"), Icons.Filled.QrCode2) { showQr = true }
+            MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshAllSubs() }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr("این لینک را در برنامه‌های دیگر هم می‌توانی وارد کنی.",
+                "You can also use this link in other apps."),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+    }
+
+    if (showQr) {
+        AlertDialog(
+            onDismissRequest = { showQr = false },
+            containerColor = NG.Surface2,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(tr("کد QR اشتراک", "Subscription QR"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+            text = {
+                val bmp = remember(link) { qrBitmap(link, 900) }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (bmp != null) {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(), contentDescription = null,
+                                modifier = Modifier.size(260.dp)
+                            )
+                        }
+                    } else {
+                        Text(tr("ساخت کد ممکن نشد", "Could not build the QR"), fontSize = 12.sp, color = NG.Danger)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showQr = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
+    }
 }

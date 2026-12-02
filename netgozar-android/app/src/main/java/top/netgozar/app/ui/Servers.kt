@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,22 +20,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,7 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,8 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,8 +65,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
-import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
+
+/** تعداد سرور در هر صفحه؛ بیشتر از این صفحه‌بندی می‌شود */
+private const val PAGE_SIZE = 10
 
 @Composable
 fun ServersScreen(ui: AppState.Ui) {
@@ -74,9 +80,10 @@ fun ServersScreen(ui: AppState.Ui) {
     var renameFrom by remember { mutableStateOf<String?>(null) }
     var showClear by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
-    var qrServer by remember { mutableStateOf<top.netgozar.app.core.Server?>(null) }
+    var qrServer by remember { mutableStateOf<Server?>(null) }
     // links = افزودن لینک سرور، sub = افزودن لینک اشتراک
     var addMode by remember { mutableStateOf("links") }
+    var page by remember { mutableIntStateOf(0) }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -86,24 +93,33 @@ fun ServersScreen(ui: AppState.Ui) {
             it.group.contains(query, true)
     }
 
-    // گروه‌بندی: گروه‌های تعریف‌شده + سرورهای بدون گروه + گروه‌های ناشناخته
+    val pages = if (matches.isEmpty()) 1 else (matches.size + PAGE_SIZE - 1) / PAGE_SIZE
+    val cur = page.coerceIn(0, pages - 1)
+    // با تغییر جستجو یا کم شدن سرورها، صفحه از محدوده بیرون نزند
+    LaunchedEffect(query, matches.size) {
+        if (page > pages - 1) page = (pages - 1).coerceAtLeast(0)
+    }
+    val slice = matches.drop(cur * PAGE_SIZE).take(PAGE_SIZE)
+
+    // گروه‌بندی همان صفحه؛ سرورهای بی‌گروه اول می‌آیند
     val known = ui.groups
-    val usedGroups = matches.map { it.group }.filter { it.isNotBlank() }.distinct()
+    val usedGroups = slice.map { it.group }.filter { it.isNotBlank() }.distinct()
     val ordered = (known + usedGroups.filter { !known.contains(it) }).distinct()
     val sections = buildList {
         if (known.isEmpty() && usedGroups.isEmpty()) {
-            add(null to matches)
+            add(null to slice)
         } else {
-            add(null to matches.filter { it.group.isBlank() })
+            add(null to slice.filter { it.group.isBlank() })
             ordered.forEach { g ->
-                val list = matches.filter { it.group == g }
-                if (list.isNotEmpty() || known.contains(g)) add(g to list)
+                val list = slice.filter { it.group == g }
+                // گروه‌های خالی فقط وقتی صفحه‌بندی نیست نمایش داده می‌شوند
+                if (list.isNotEmpty() || (pages <= 1 && known.contains(g))) add(g to list)
             }
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        // ---- جستجو در بالا، تمام‌عرض ----
+        // ---- جستجو ----
         Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)) {
             NgTextField(
                 value = query,
@@ -112,7 +128,7 @@ fun ServersScreen(ui: AppState.Ui) {
                 fontSize = 12.5.sp
             )
         }
-        // ---- دکمه‌های اصلی: افزودن سرور و لینک اشتراک ----
+
         val scan = rememberQrScanner { text ->
             if (text.startsWith("http://") || text.startsWith("https://")) {
                 AppState.addSubscriptionUrl(text)
@@ -120,8 +136,10 @@ fun ServersScreen(ui: AppState.Ui) {
                 AppState.addLinks(text)
             }
         }
+
+        // ---- دکمه‌های اصلی ----
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PrimaryButton(
@@ -130,44 +148,49 @@ fun ServersScreen(ui: AppState.Ui) {
                 modifier = Modifier.weight(1f)
             ) { showAdd = true; addMode = "links" }
             GhostButton(
-                text = tr("لینک اشتراک", "Subscription link"),
+                text = tr("لینک اشتراک", "Subscription"),
                 icon = Icons.Filled.Link,
                 modifier = Modifier.weight(1f)
             ) { showAdd = true; addMode = "sub" }
         }
 
-        // ---- دکمه‌های ابزار با برچسب ----
+        // ---- ابزارها: دو ردیف جمع‌وجور ----
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            LabeledBtn(Icons.Filled.QrCodeScanner, tr("ورود QR", "Add QR"), Modifier.weight(1f)) { scan() }
-            LabeledBtn(Icons.Filled.Refresh, tr("اشتراک", "Refresh"), Modifier.weight(1f)) { AppState.refreshAllSubs() }
-            LabeledBtn(Icons.Filled.NetworkCheck, tr("تست همه", "Test all"), Modifier.weight(1f)) { AppState.pingAll() }
-            LabeledBtn(Icons.Filled.Speed, tr("تست هسته", "Core test"), Modifier.weight(1f)) { AppState.probeSelected() }
+            CompactBtn(Icons.Filled.QrCodeScanner, tr("ورود QR", "Add QR"), Modifier.weight(1f)) { scan() }
+            CompactBtn(Icons.Filled.Refresh, tr("بروزرسانی", "Refresh"), Modifier.weight(1f)) { AppState.refreshAllSubs() }
+            CompactBtn(Icons.Filled.NetworkCheck, tr("تست همه", "Test all"), Modifier.weight(1f)) { AppState.pingAll() }
+            CompactBtn(Icons.Filled.Speed, tr("تست هسته", "Core test"), Modifier.weight(1f)) { AppState.probeSelected() }
         }
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            LabeledBtn(Icons.Filled.Folder, tr("گروه", "Group"), Modifier.weight(1f)) { groupDraft = ""; newGroup = true }
-            LabeledBtn(Icons.Filled.QrCode2, tr("ارسال QR", "Share QR"), Modifier.weight(1f)) { showShare = true }
-            LabeledBtn(Icons.Filled.DeleteSweep, tr("حذف همه", "Clear all"), Modifier.weight(1f)) { showClear = true }
+            CompactBtn(Icons.Filled.Folder, tr("گروه", "Group"), Modifier.weight(1f)) { groupDraft = ""; newGroup = true }
+            CompactBtn(Icons.Filled.QrCode2, tr("ارسال QR", "Share QR"), Modifier.weight(1f)) { showShare = true }
+            CompactBtn(Icons.Filled.DeleteSweep, tr("حذف همه", "Clear all"), Modifier.weight(1f)) { showClear = true }
+            // جای خالی تا ردیف هم‌اندازه بماند
+            Spacer(Modifier.weight(1f))
         }
 
-        MySubCard(ui)
-
+        // ---- شمارنده + صفحه‌بندی ----
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 tr("${ui.servers.size} سرور · ${ordered.size} گروه", "${ui.servers.size} servers · ${ordered.size} groups"),
-                fontSize = 11.5.sp, color = NG.Muted, fontWeight = FontWeight.Bold
+                fontSize = 11.sp, color = NG.Muted, fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.weight(1f))
+            if (pages > 1) {
+                Pager(cur + 1, pages, onPrev = { if (cur > 0) page = cur - 1 }, onNext = { if (cur < pages - 1) page = cur + 1 })
+                Spacer(Modifier.width(6.dp))
+            }
             if (ui.loadingSub) {
-                CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
+                CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
             }
         }
 
@@ -181,10 +204,8 @@ fun ServersScreen(ui: AppState.Ui) {
         } else {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 14.dp, end = 14.dp, top = 6.dp, bottom = 18.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 sections.forEach { (group, list) ->
                     if (group != null) {
@@ -214,11 +235,21 @@ fun ServersScreen(ui: AppState.Ui) {
                         }
                     }
                 }
+                if (pages > 1) {
+                    item(key = "pager-bottom") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Pager(cur + 1, pages, onPrev = { if (cur > 0) page = cur - 1 }, onNext = { if (cur < pages - 1) page = cur + 1 })
+                        }
+                    }
+                }
             }
         }
     }
 
-    // ---- افزودن سرور ----
     // ---- QR یک سرور ----
     qrServer?.let { srv ->
         AlertDialog(
@@ -255,8 +286,8 @@ fun ServersScreen(ui: AppState.Ui) {
             title = { Text(tr("حذف همهٔ سرورها", "Remove all servers"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Text(
-                    tr("همهٔ سرورها و گروه‌ها پاک می‌شوند. با «بروزرسانی اشتراک» دوباره برمی‌گردند.",
-                        "All servers and groups will be removed. Refreshing the subscription brings them back."),
+                    tr("همهٔ سرورها و گروه‌ها پاک می‌شوند. با «بروزرسانی» دوباره برمی‌گردند.",
+                        "All servers and groups will be removed. Refreshing brings them back."),
                     fontSize = 12.sp
                 )
             },
@@ -272,6 +303,7 @@ fun ServersScreen(ui: AppState.Ui) {
         )
     }
 
+    // ---- افزودن سرور / لینک اشتراک ----
     if (showAdd) {
         AlertDialog(
             onDismissRequest = { showAdd = false },
@@ -350,109 +382,6 @@ fun ServersScreen(ui: AppState.Ui) {
         )
     }
 
-    // ---- QR یک سرور ----
-    qrServer?.let { srv ->
-        AlertDialog(
-            onDismissRequest = { qrServer = null },
-            containerColor = NG.Surface2,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(tr("کد QR سرور", "Server QR code"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Box(Modifier.fillMaxWidth().height(430.dp)) { ServerQrScreen(srv) }
-            },
-            confirmButton = {
-                TextButton(onClick = { qrServer = null }) { Text(tr("بستن", "Close"), color = NG.Muted) }
-            }
-        )
-    }
-
-    // ---- اشتراک‌گذاری با QR ----
-    if (showShare) {
-        ShareServersDialog(
-            servers = ui.servers,
-            groups = ui.groups,
-            onDismiss = { showShare = false }
-        )
-    }
-
-    // ---- تأیید حذف همه ----
-    if (showClear) {
-        AlertDialog(
-            onDismissRequest = { showClear = false },
-            containerColor = NG.Surface2,
-            titleContentColor = NG.Text,
-            textContentColor = NG.Muted,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(tr("حذف همهٔ سرورها", "Remove all servers"), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Text(
-                    tr("همهٔ سرورها و گروه‌ها پاک می‌شوند. با «بروزرسانی اشتراک» دوباره برمی‌گردند.",
-                        "All servers and groups will be removed. Refreshing the subscription brings them back."),
-                    fontSize = 12.sp
-                )
-            },
-            confirmButton = {
-                PrimaryButton(tr("حذف همه", "Remove all")) {
-                    AppState.deleteAllServers()
-                    showClear = false
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClear = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
-            }
-        )
-    }
-
-    if (showAdd) {
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            containerColor = NG.Surface2,
-            titleContentColor = NG.Text,
-            textContentColor = NG.Muted,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(stringResource(R.string.add_server), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Column {
-                    NgTextField(
-                        value = linkText,
-                        onValueChange = { linkText = it },
-                        placeholder = "vless://… / vmess://… / https://… (subscription)",
-                        singleLine = false, minLines = 4, mono = true, fontSize = 11.5.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        tr("چند لینک را خط‌به‌خط بچسبان، یا لینک اشتراک (https) را بگذار تا سرورهایش گرفته شوند.",
-                            "Paste several links one per line, or a subscription URL (https) to fetch its servers."),
-                        fontSize = 11.sp, color = NG.Faint
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    GhostButton(tr("افزودن از لینک اشتراک", "Add from subscription URL"),
-                        modifier = Modifier.fillMaxWidth()) {
-                        val url = linkText.lines().firstOrNull { it.trim().startsWith("http") }?.trim()
-                        if (url.isNullOrBlank()) {
-                            AppState.toast(tr("اول لینک اشتراک (https://…) را بگذار",
-                                "Put the subscription URL (https://…) first"))
-                        } else {
-                            AppState.addSubscriptionUrl(url)
-                            linkText = ""
-                            showAdd = false
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                PrimaryButton(tr("افزودن", "Add")) {
-                    AppState.addLinks(linkText)
-                    linkText = ""
-                    showAdd = false
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAdd = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
-            }
-        )
-    }
-
     // ---- گروه جدید / تغییر نام ----
     val renaming = renameFrom
     if (newGroup || renaming != null) {
@@ -492,6 +421,64 @@ fun ServersScreen(ui: AppState.Ui) {
     }
 }
 
+/** دکمهٔ کوچک با آیکون و برچسب — جمع‌وجور تا سرورها بیشتر دیده شوند */
+@Composable
+private fun CompactBtn(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier
+            .height(38.dp)
+            .clip(shape)
+            .background(NG.Glass)
+            .border(1.dp, NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = NG.Teal, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(label, fontSize = 9.5.sp, color = NG.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** صفحه‌بندی کوچک: قبلی، شمارهٔ صفحه، بعدی */
+@Composable
+private fun Pager(current: Int, total: Int, onPrev: () -> Unit, onNext: () -> Unit) {
+    val shape = RoundedCornerShape(9.dp)
+    Row(
+        Modifier.clip(shape).background(NG.Glass).border(1.dp, NG.Line2, shape),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(width = 28.dp, height = 26.dp)
+                .clickable(enabled = current > 1) { onPrev() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.ChevronLeft, null, tint = if (current > 1) NG.Teal else NG.Faint,
+                modifier = Modifier.size(16.dp))
+        }
+        Text(
+            "$current/$total",
+            fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted,
+            style = Mono.copy(fontSize = 10.5.sp)
+        )
+        Box(
+            Modifier.size(width = 28.dp, height = 26.dp)
+                .clickable(enabled = current < total) { onNext() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.ChevronRight, null, tint = if (current < total) NG.Teal else NG.Faint,
+                modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
 @Composable
 private fun GroupHeader(
     name: String,
@@ -509,7 +496,7 @@ private fun GroupHeader(
             .background(NG.Surface2.copy(alpha = 0.55f))
             .border(1.dp, NG.Line, RoundedCornerShape(12.dp))
             .clickable { onToggle() }
-            .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -542,50 +529,6 @@ private fun GroupHeader(
     }
 }
 
-/** دکمهٔ مربعی کوچک با برچسب زیرش — خوانا و قابل تشخیص */
-@Composable
-private fun LabeledBtn(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.03f))
-            .border(1.dp, NG.Line2, shape)
-            .clickable { onClick() }
-            .padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(icon, contentDescription = null, tint = NG.Teal, modifier = Modifier.size(19.dp))
-        Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 9.5.sp, color = NG.Muted, maxLines = 1)
-    }
-}
-
-@Composable
-private fun SquareBtn(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Boolean = false,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(11.dp)
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(shape)
-            .background(if (accent) NG.Teal.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.03f))
-            .border(1.dp, if (accent) NG.Teal.copy(alpha = 0.42f) else NG.Line2, shape)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = if (accent) NG.Teal else NG.Muted, modifier = Modifier.size(19.dp))
-    }
-}
-
 @Composable
 private fun ServerRow(
     s: Server,
@@ -598,7 +541,7 @@ private fun ServerRow(
     onQr: (Server) -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .fillMaxWidth()
@@ -609,15 +552,15 @@ private fun ServerRow(
             )
             .border(1.dp, if (active) NG.Ok.copy(alpha = 0.50f) else NG.Line, shape)
             .clickable { AppState.select(s.id) }
-            .padding(11.dp),
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(NG.Void.copy(alpha = 0.55f))
-                .border(1.dp, NG.Line, RoundedCornerShape(11.dp)),
+                .border(1.dp, NG.Line, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -626,33 +569,33 @@ private fun ServerRow(
                 color = if (active) NG.Ok else NG.Teal
             )
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     s.name.ifBlank { s.address },
-                    fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NG.Text,
+                    fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                 )
                 if (s.favorite) {
                     Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Filled.Star, contentDescription = null, tint = NG.Amber, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Filled.Star, contentDescription = null, tint = NG.Amber, modifier = Modifier.size(12.dp))
                 }
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 "${s.address}:${s.port}",
-                style = Mono.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Normal),
+                style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal),
                 color = NG.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(5.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 NgTag(s.type.uppercase(), NG.Blue)
-                NgTag(s.network.uppercase(), NG.Muted)
+                if (s.network != "tcp") NgTag(s.network.uppercase(), NG.Muted)
                 if (s.security != "none") NgTag(s.security.uppercase(), NG.Violet)
                 PingMetric(ping)
                 if (jitter != null && ping != null && ping > 0) {
-                    NgTag("±${jitter}ms · ${loss ?: 0}%", if ((loss ?: 0) == 0) NG.Muted else NG.Amber)
+                    NgTag("±${jitter} · ${loss ?: 0}%", if ((loss ?: 0) == 0) NG.Muted else NG.Amber)
                 }
             }
         }
@@ -679,6 +622,19 @@ private fun ServerRow(
                         onClick = { menu = false; onQr(s) }
                     )
                     DropdownMenuItem(
+                        text = { Text(tr("کپی لینک", "Copy link"), fontSize = 12.5.sp, color = NG.Text) },
+                        leadingIcon = { Icon(Icons.Filled.ContentCopy, null, tint = NG.Muted, modifier = Modifier.size(15.dp)) },
+                        onClick = {
+                            menu = false
+                            val ctx = AppState.context()
+                            if (ctx != null && s.raw.isNotBlank()) {
+                                AppState.copyText(ctx, s.raw, tr("لینک کپی شد", "Link copied"))
+                            } else {
+                                AppState.toast(tr("لینک خام این سرور موجود نیست", "Raw link not available"))
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(tr("حذف سرور", "Delete server"), fontSize = 12.5.sp, color = NG.Danger) },
                         leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(15.dp)) },
                         onClick = { menu = false; AppState.deleteServer(s.id) }
@@ -703,7 +659,7 @@ private fun PingMetric(ping: Long?) {
             .clip(RoundedCornerShape(9.dp))
             .background(NG.Void.copy(alpha = 0.55f))
             .border(1.dp, color.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(text, style = Mono.copy(fontSize = 10.sp), color = color)
     }
@@ -711,92 +667,14 @@ private fun PingMetric(ping: Long?) {
 
 @Composable
 private fun SmallIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     tint: Color,
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).clickable { onClick() },
+        Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
-    }
-}
-
-/** لینک اشتراک خود کاربر + لینک‌های اشتراک خارجی ذخیره‌شده */
-@Composable
-private fun MySubCard(ui: AppState.Ui) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var showQr by remember { mutableStateOf(false) }
-    val link = remember(ui.plan.serial) { AppState.mySubscriptionLink() }
-    var saved by remember(ui.servers.size, ui.loadingSub) {
-        mutableStateOf(Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() })
-    }
-    if (link.isBlank() && saved.isEmpty()) return
-
-    NgCard(title = tr("لینک اشتراک من", "My subscription link"), icon = Icons.Filled.Link) {
-        if (link.isNotBlank()) {
-            Text(
-                link,
-                fontSize = 10.sp, color = NG.Muted, maxLines = 2,
-                style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal)
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MiniButton(tr("کپی", "Copy"), Icons.Filled.ContentCopy) {
-                    AppState.copyText(ctx, link, tr("لینک اشتراک کپی شد", "Subscription link copied"))
-                }
-                MiniButton(tr("کد QR", "QR"), Icons.Filled.QrCode2) { showQr = true }
-                MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshAllSubs() }
-            }
-        }
-        if (saved.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(tr("اشتراک‌های خارجی", "External subscriptions"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
-            Spacer(Modifier.height(4.dp))
-            saved.forEach { u ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        u.removePrefix("https://").removePrefix("http://").take(38),
-                        fontSize = 11.sp, color = NG.Text, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                    )
-                    MiniButton(tr("حذف", "Remove"), tint = NG.Danger) {
-                        Prefs.removeSubUrl(u)
-                        saved = saved.filter { it != u }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showQr) {
-        AlertDialog(
-            onDismissRequest = { showQr = false },
-            containerColor = NG.Surface2,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(tr("کد QR اشتراک", "Subscription QR"), color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                val bmp = remember(link) { qrBitmap(link, 900) }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (bmp != null) {
-                        Box(
-                            Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.foundation.Image(
-                                bitmap = bmp.asImageBitmap(), contentDescription = null,
-                                modifier = Modifier.size(260.dp)
-                            )
-                        }
-                    } else {
-                        Text(tr("ساخت کد ممکن نشد", "Could not build the QR"), fontSize = 12.sp, color = NG.Danger)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showQr = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
-            }
-        )
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
     }
 }

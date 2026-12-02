@@ -37,6 +37,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppState.attach(this)
+        // تم انتخاب‌شده پیش از اولین ترکیب اعمال می‌شود تا صفحهٔ روشن/تیره درست باز شود
+        top.netgozar.app.ui.NgThemeState.mode = Prefs.themeMode
+        applyBarIcons()
         askNotificationPermission()
         // اگر قفل روشن است، برنامه با صفحهٔ قفل شروع شود
         if (top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()) {
@@ -62,6 +65,16 @@ class MainActivity : ComponentActivity() {
         ) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    /** آیکون‌های نوار وضعیت با تم روشن/تیره هم‌رنگ می‌شوند */
+    private fun applyBarIcons() {
+        try {
+            val dark = top.netgozar.app.ui.resolveDark(this)
+            val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            c.isAppearanceLightStatusBars = !dark
+            c.isAppearanceLightNavigationBars = !dark
+        } catch (_: Exception) { }
     }
 
     private fun toggleVpn() {

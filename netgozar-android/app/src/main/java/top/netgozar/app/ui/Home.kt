@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,7 +65,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.IpInfo
 import top.netgozar.app.core.Lang
+import top.netgozar.app.core.Prefs
 import top.netgozar.app.vpn.VpnState
 
 @Composable
@@ -85,29 +91,35 @@ fun HomeScreen(
             TrialBanner(gb = ui.trialGb, onClose = { AppState.dismissTrialBanner() })
         }
 
+        // ---- بنر حمایت مالی: هر سه روز یک بار ----
+        DonateBanner(ui)
+
         // ---- پایداری اینترنت ----
         StabilityCard(ui)
 
         // ---- IP فعلی و IP تونل ----
         NgCard(title = tr("آدرس IP", "IP address")) {
+            IpRow(tr("IP فعلی", "Current IP"), ui.ipNow, NG.Text)
+            Spacer(Modifier.height(8.dp))
+            HLine()
+            Spacer(Modifier.height(8.dp))
+            IpRow(
+                tr("IP تونل", "Tunnel IP"),
+                ui.ipTunnel,
+                NG.Ok,
+                empty = if (vpn.running) tr("در حال خواندن…", "reading…") else tr("اتصال برقرار نیست", "not connected")
+            )
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    LabelValue(tr("IP فعلی", "Current IP"), ui.ipNow?.ip ?: "—")
-                    Spacer(Modifier.height(6.dp))
-                    LabelValue(
-                        tr("IP تونل", "Tunnel IP"),
-                        ui.ipTunnel?.ip ?: if (vpn.running) tr("در حال خواندن…", "reading…") else tr("اتصال برقرار نیست", "not connected"),
-                        if (ui.ipTunnel != null) NG.Ok else NG.Muted
+                if (ui.ipNow != null && ui.ipTunnel != null && ui.ipNow.ip != ui.ipTunnel.ip) {
+                    Text(
+                        tr("آدرس خروجی عوض شد؛ تونل فعال است.", "Exit address changed; the tunnel is working."),
+                        fontSize = 10.5.sp, color = NG.Ok, modifier = Modifier.weight(1f)
                     )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
                 MiniButton(tr("بروزرسانی", "Refresh"), Icons.Filled.Refresh) { AppState.refreshIp() }
-            }
-            if (ui.ipNow != null && ui.ipTunnel != null && ui.ipNow.ip != ui.ipTunnel.ip) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("آدرس خروجی عوض شد؛ تونل فعال است.", "Exit address changed; the tunnel is working."),
-                    fontSize = 11.sp, color = NG.Ok
-                )
             }
         }
 
@@ -310,6 +322,119 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** یک ردیف IP با پرچم، نام کشور و شهر */
+@Composable
+private fun IpRow(label: String, info: IpInfo.Info?, tone: Color, empty: String = "—") {
+    val en = Lang.isEn()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 11.sp, color = NG.Muted)
+            if (info == null || info.ip.isBlank()) {
+                Text(empty, fontSize = 13.sp, color = NG.Faint, fontWeight = FontWeight.Bold)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (info.flag.isNotEmpty()) {
+                        Text(info.flag, fontSize = 17.sp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(info.ip, style = Mono.copy(fontSize = 13.5.sp), color = tone, maxLines = 1)
+                }
+                val country = IpInfo.countryLabel(info, !en)
+                val place = listOf(country, info.city).filter { it.isNotBlank() }.joinToString(" · ")
+                if (place.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(place, fontSize = 10.5.sp, color = NG.Muted, maxLines = 1)
+                }
+                if (info.org.isNotBlank()) {
+                    Text(info.org, fontSize = 9.5.sp, color = NG.Faint, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** بنر حمایت مالی: هر سه روز یک بار بالای خانه می‌آید و قابل بستن است */
+@Composable
+private fun DonateBanner(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    val d = ui.siteInfo
+    if (!d.donateEnabled) return
+    val due = remember { System.currentTimeMillis() - Prefs.donateBannerAt >= 3L * 24 * 3600 * 1000 }
+    var closed by remember { mutableStateOf(false) }
+    if (!due || closed) return
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(18.dp)
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(NG.Amber.copy(alpha = 0.16f), NG.Magenta.copy(alpha = 0.10f), NG.Surface)
+                )
+            )
+            .border(1.dp, NG.Amber.copy(alpha = 0.35f), shape)
+            .padding(15.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                    .background(NG.Amber.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.CardGiftcard, null, tint = NG.Amber, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (en) "Help keep NetGozar running" else "کمک کنید نت‌گذر پایدار بمونه",
+                    fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = NG.Text
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    d.donateText.ifBlank {
+                        if (en) "A small donation keeps the servers and updates alive."
+                        else "با یک کمک کوچک، سرورها و بروزرسانی‌ها پایدار می‌مانند."
+                    },
+                    fontSize = 10.5.sp, color = NG.Muted, maxLines = 3
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (d.donateCard.isNotBlank()) {
+                        MiniButton(tr("کپی کارت", "Copy card"), Icons.Filled.ContentCopy, NG.Teal) {
+                            AppState.copyText(ctx, d.donateCard, tr("شماره کارت کپی شد", "Card number copied"))
+                        }
+                    }
+                    if (d.donateLink.isNotBlank()) {
+                        MiniButton(tr("حمایت آنلاین", "Support online"), Icons.Filled.OpenInNew, NG.Cyan) {
+                            try {
+                                ctx.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(d.donateLink))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            } catch (_: Exception) { }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(26.dp).clip(CircleShape)
+                    .background(NG.Glass2)
+                    .clickable {
+                        Prefs.donateBannerAt = System.currentTimeMillis()
+                        closed = true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("✕", fontSize = 11.sp, color = NG.Muted)
+            }
+        }
     }
 }
 
@@ -542,7 +667,7 @@ private fun TrialBanner(gb: Double, onClose: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.size(28.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(NG.Glass2)
                     .clickable { onClose() },
                 contentAlignment = Alignment.Center
             ) {

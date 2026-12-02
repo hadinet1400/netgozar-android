@@ -11,16 +11,20 @@ import java.util.concurrent.atomic.AtomicBoolean
  * هیچ داده‌ای از کاربر ارسال نمی‌شود.
  */
 object SpeedTest {
-    private const val TEST_URL = "https://speed.cloudflare.com/__down?bytes=10000000"
-    private const val MAX_BYTES = 12_000_000L
+    private fun testUrl(bytes: Long) = "https://speed.cloudflare.com/__down?bytes=$bytes"
 
     data class Result(val mbps: Double, val seconds: Double, val bytes: Long, val ok: Boolean, val error: String = "")
 
-    fun run(cancel: AtomicBoolean = AtomicBoolean(false), progress: (Long) -> Unit = {}): Result {
+    fun run(
+        cancel: AtomicBoolean = AtomicBoolean(false),
+        progress: (Long) -> Unit = {},
+        bytes: Long = 10_000_000L
+    ): Result {
         var conn: HttpURLConnection? = null
+        val maxBytes = bytes.coerceIn(500_000L, 20_000_000L)
         return try {
             val start = System.nanoTime()
-            conn = (URL(TEST_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL(testUrl(maxBytes)).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 15000
                 instanceFollowRedirects = true
@@ -29,7 +33,7 @@ object SpeedTest {
             }
             val code = conn.responseCode
             if (code !in 200..299) return Result(0.0, 0.0, 0, false, "سرور تست پاسخ نداد")
-            val total = conn.contentLengthLong.takeIf { it > 0 }?.coerceAtMost(MAX_BYTES) ?: MAX_BYTES
+            val total = conn.contentLengthLong.takeIf { it > 0 }?.coerceAtMost(maxBytes) ?: maxBytes
             val buf = ByteArray(64 * 1024)
             var got = 0L
             BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->

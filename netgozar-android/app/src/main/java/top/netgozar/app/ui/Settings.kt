@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SmartToy
@@ -74,6 +75,27 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
+
+        // ---- تم برنامه ----
+        NgCard(title = if (en) "App theme" else "تم برنامه", icon = Icons.Filled.Palette) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemePill(if (en) "System" else "سیستم", "A", Prefs.themeMode == "system", Modifier.weight(1f)) {
+                    applyTheme("system", ctx)
+                }
+                ThemePill(if (en) "Light" else "روشن", "☀", Prefs.themeMode == "light", Modifier.weight(1f)) {
+                    applyTheme("light", ctx)
+                }
+                ThemePill(if (en) "Dark" else "تیره", "☾", Prefs.themeMode == "dark", Modifier.weight(1f)) {
+                    applyTheme("dark", ctx)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (en) "System follows your phone's light/dark setting."
+                else "«سیستم» از تنظیم روشن/تیرهٔ گوشی پیروی می‌کند.",
+                fontSize = 10.sp, color = NG.Faint
+            )
+        }
 
         // ---- زبان ----
         NgCard(title = stringResource(R.string.language), icon = Icons.Filled.Language) {
@@ -380,9 +402,6 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             ) { AppState.checkSite() }
         }
 
-        // ---- حمایت مالی ----
-        DonateCard(ui)
-
         // ---- نسخهٔ برنامه ----
         Spacer(Modifier.height(6.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -401,6 +420,37 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     }
 }
 
+/** ذخیره و اعمال فوری تم؛ فعالیت دوباره ساخته می‌شود تا نوار وضعیت هم هم‌رنگ شود */
+private fun applyTheme(mode: String, ctx: Context) {
+    Prefs.themeMode = mode
+    NgThemeState.mode = mode
+    ctx.activity()?.recreate()
+}
+
+@Composable
+private fun ThemePill(label: String, symbol: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(
+                if (selected) Brush.horizontalGradient(listOf(NG.Teal.copy(alpha = 0.22f), NG.Cyan.copy(alpha = 0.06f)))
+                else Brush.horizontalGradient(listOf(NG.Glass, NG.Glass))
+            )
+            .border(1.dp, if (selected) NG.Teal.copy(alpha = 0.42f) else NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(symbol, fontSize = 13.sp, color = if (selected) NG.Teal else NG.Faint)
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            color = if (selected) NG.Warm else NG.Muted, maxLines = 1)
+    }
+}
+
 @Composable
 private fun LangPill(label: String, code: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
@@ -410,7 +460,7 @@ private fun LangPill(label: String, code: String, selected: Boolean, modifier: M
             .clip(shape)
             .background(
                 if (selected) Brush.horizontalGradient(listOf(NG.Teal.copy(alpha = 0.22f), NG.Cyan.copy(alpha = 0.06f)))
-                else Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.02f), Color.White.copy(alpha = 0.02f)))
+                else Brush.horizontalGradient(listOf(NG.Glass, NG.Glass))
             )
             .border(1.dp, if (selected) NG.Teal.copy(alpha = 0.42f) else NG.Line2, shape)
             .clickable { onClick() }
@@ -422,7 +472,7 @@ private fun LangPill(label: String, code: String, selected: Boolean, modifier: M
             Modifier
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(if (selected) NG.Teal.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.05f)),
+                .background(if (selected) NG.Teal.copy(alpha = 0.20f) else NG.Glass2),
             contentAlignment = Alignment.Center
         ) {
             Text(code, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -441,7 +491,7 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.02f))
+            .background(NG.Glass)
             .border(1.dp, NG.Line, shape)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -457,7 +507,7 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
                 checkedTrackColor = NG.Teal,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = NG.Muted,
-                uncheckedTrackColor = Color(0xFF78B4E1).copy(alpha = 0.18f),
+                uncheckedTrackColor = NG.Line2,
                 uncheckedBorderColor = NG.Line2
             )
         )

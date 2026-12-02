@@ -101,10 +101,9 @@ fun LegalScreen(ui: AppState.Ui) {
                 else -> Icons.Filled.Info
             }
         ) {
-            Text(
-                body(tab),
-                fontSize = 12.5.sp, color = NG.Text,
-                lineHeight = 21.sp
+            HtmlText(
+                html = body(tab),
+                fontSize = 12.5.sp, lineHeight = 21.sp, color = NG.Text
             )
         }
 
