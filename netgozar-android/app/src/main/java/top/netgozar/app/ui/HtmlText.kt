@@ -178,7 +178,7 @@ private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Col
     }
 
     while (open.isNotEmpty()) {
-        b.popStyle()
+        b.pop()
         open.removeLast()
     }
     return b.toAnnotatedString()
@@ -189,7 +189,7 @@ private fun popTag(b: AnnotatedString.Builder, open: ArrayDeque<String>, tag: St
     if (idx < 0) return
     // تگ‌های باز مانده تا این تگ هم بسته می‌شوند
     while (open.size > idx) {
-        b.popStyle()
+        b.pop()
         open.removeLast()
     }
 }
