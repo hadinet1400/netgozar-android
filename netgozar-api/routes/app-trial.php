@@ -60,22 +60,37 @@ $j = ($raw !== '' && $raw !== false) ? json_decode($raw, true) : null;
 $in = is_array($j) ? $j : (is_array($_POST) ? $_POST : array());
 
 $machine = trim((string)($in['machine_id'] ?? ''));
+$hint = strtolower(trim((string)($in['device_hint'] ?? '')));
 if (!preg_match('/^[a-f0-9]{16,64}$/i', $machine)) {
     atOut(array('ok' => false, 'error' => 'درخواست نامعتبر است.'), 400);
 }
+if (!preg_match('/^[a-f0-9]{16,64}$/', $hint)) $hint = '';
 
 ngRateLimit('at-ip:' . ngClientIp(), 20, 3600);
 ngRateLimit('at-m:' . $machine, 5, 86400);
+if ($hint !== '') ngRateLimit('at-h:' . $hint, 3, 604800);
 
 try {
     ngEnsureDeviceColumns();
     $db = getDb();
+    // ستون شناسهٔ پایدار دستگاه (برای جلوگیری از تکرار هدیه با پاک‌کردن داده)
+    try { $db->exec('ALTER TABLE ng_users ADD COLUMN `device_hint` VARCHAR(64) NULL'); } catch (Throwable $e) {}
+    try { $db->exec('ALTER TABLE ng_users ADD INDEX `idx_device_hint` (`device_hint`)'); } catch (Throwable $e) {}
 
     // ۱) همین دستگاه قبلاً سریال گرفته؟
-    $st = $db->prepare('SELECT * FROM ng_users WHERE machine_id = ? ORDER BY id ASC LIMIT 1');
-    $st->execute(array($machine));
-    $u = $st->fetch();
-
+    $u = null;
+    if ($hint !== '') {
+        try {
+            $st = $db->prepare('SELECT * FROM ng_users WHERE device_hint = ? ORDER BY id ASC LIMIT 1');
+            $st->execute(array($hint));
+            $u = $st->fetch() ?: null;
+        } catch (Throwable $e) {}
+    }
+    if (!$u) {
+        $st = $db->prepare('SELECT * FROM ng_users WHERE machine_id = ? ORDER BY id ASC LIMIT 1');
+        $st->execute(array($machine));
+        $u = $st->fetch();
+    }
     if (!$u) {
         // شاید دستگاه در ستون devices ثبت شده باشد
         $st2 = $db->prepare("SELECT * FROM ng_users WHERE devices LIKE ? ORDER BY id ASC LIMIT 1");
@@ -100,8 +115,8 @@ try {
     $key = SerialService::generate('trial', $days, $gb);
 
     try {
-        $db->prepare('UPDATE ng_users SET machine_id = ?, devices = ? WHERE serial_key = ?')
-            ->execute(array($machine, json_encode(array($machine)), $key));
+        $db->prepare('UPDATE ng_users SET machine_id = ?, devices = ?, device_hint = ? WHERE serial_key = ?')
+            ->execute(array($machine, json_encode(array($machine)), $hint !== '' ? $hint : null, $key));
     } catch (Throwable $e) {
         try { $db->prepare('UPDATE ng_users SET machine_id = ? WHERE serial_key = ?')->execute(array($machine, $key)); } catch (Throwable $e2) {}
     }

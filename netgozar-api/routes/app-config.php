@@ -299,7 +299,7 @@ if($action==='save'){
         $oldAbout=acJson('app_about',array());
         if(is_array($oldAbout) && array_key_exists('notices',$oldAbout))$in['about']['notices']=$oldAbout['notices'];
     }
-    $map=array('brand'=>'app_brand','about'=>'app_about','legal'=>'app_legal','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites','servers'=>'app_default_servers');
+    $map=array('brand'=>'app_brand','about'=>'app_about','legal'=>'app_legal','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites','servers'=>'app_default_servers','donate'=>'app_donate');
     foreach($map as $k=>$key) if(array_key_exists($k,$in))acSave($key,$in[$k]);
     // هدیهٔ نصب: حجم و مدت
     if(isset($in['trial']) && is_array($in['trial'])){
