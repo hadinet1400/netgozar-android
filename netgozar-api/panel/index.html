@@ -1242,7 +1242,7 @@ W.mobile={
   h+='<div class="card"><div class="chead"><h3>'+I("info")+' راهنمای سریع</h3></div><div class="note">۱) فایل‌های سرور (netgozar-server-update.zip) را روی سایت جایگزین کنید. ۲) نسخه و لینک‌ها را همین‌جا بگذارید. ۳) متن‌های حقوقی را پر کنید. ۴) سرورهای پیش‌فرض را بگذارید تا کاربر تازه بدون سرور نماند.</div></div>';
   return h;
  },
- load:function(){return loadSet().then(function(){setPaint();mobFillLegal()})}
+ load:function(){return loadSet().then(function(){if(SET.data.trial_auto_assign==null)SET.data.trial_auto_assign="1";setPaint();mobFillLegal()})}
 };
 function mobLegalObj(){var o={};try{o=JSON.parse(SET.data.app_legal||"{}")||{}}catch(e){o={}}return o}
 function mobFillLegal(){
