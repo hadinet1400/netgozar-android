@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  2 05:11 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  2 05:50 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -26,16 +26,16 @@ Daemon will be stopped at the end of the build
 > Task :app:checkKotlinGradlePluginConfigurationErrors
 > Task :app:generateReleaseBuildConfig
 > Task :app:checkReleaseDuplicateClasses
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
 
-> Task :app:generateReleaseResValues
-> Task :app:extractReleaseNativeSymbolTables
-> Task :app:checkReleaseAarMetadata
 > Task :app:mapReleaseSourceSetPaths
-> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables
 > Task :app:generateReleaseResources
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:packageReleaseResources
 > Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
@@ -61,26 +61,26 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
 > Task :app:compileReleaseKotlin
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:58:67 'FingerprintManager' is deprecated. Deprecated in Java
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:59:23 'getter for isHardwareDetected: Boolean' is deprecated. Deprecated in Java
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:216:21 Variable 'groupByKey' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:557:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:559:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:560:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:121:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:84:67 'FingerprintManager' is deprecated. Deprecated in Java
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:85:23 'getter for isHardwareDetected: Boolean' is deprecated. Deprecated in Java
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:227:21 Variable 'groupByKey' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:600:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:602:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:603:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:129:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:152:24 Variable 'password' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:154:20 Variable 'port' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:252:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:260:25 Name shadowed: list
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:308:44 Destructured parameter 'label' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Lock.kt:135:47 'Backspace: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Backspace
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Lock.kt:171:47 'Backspace: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Backspace
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/More.kt:83:34 'Article: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Article
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/QrScan.kt:30:9 Variable 'gallery' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Routing.kt:47:19 Parameter 'ui' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Settings.kt:196:17 Name shadowed: ctx
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Routing.kt:46:19 Parameter 'ui' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Settings.kt:198:17 Name shadowed: ctx
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/ShareQr.kt:84:9 Variable 'en' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:78:73 Unnecessary non-null assertion (!!) on a non-null receiver of type Diagnostics.Report
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:154:9 Variable 'ctx' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:80:73 Unnecessary non-null assertion (!!) on a non-null receiver of type Diagnostics.Report
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:159:9 Variable 'ctx' is never used
 
 > Task :app:compileReleaseJavaWithJavac
 > Task :app:mergeReleaseGeneratedProguardFiles
@@ -95,9 +95,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 3m 40s
+BUILD SUCCESSFUL in 3m 35s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  2 05:14 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 35M Dec  2 05:14 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 05:54 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 05:54 app/build/outputs/apk/release/app-arm64-v8a-release.apk
