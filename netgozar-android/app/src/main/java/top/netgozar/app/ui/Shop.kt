@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
@@ -504,6 +505,43 @@ private fun PortBody(ui: AppState.Ui, en: Boolean) {
                 color = if (r.open) NG.Ok else NG.Danger
             )
         }
+    }
+}
+
+
+/** متریک کوچک درون کارت */
+@Composable
+private fun MiniMetric(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(NG.Void.copy(alpha = 0.35f))
+            .border(1.dp, NG.Line, shape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 10.sp, color = NG.Faint, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1)
+    }
+}
+
+/** چیپ قابل انتخاب سایت */
+@Composable
+private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+    val shape = CircleShape
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (on) NG.Teal.copy(alpha = 0.18f) else NG.Glass)
+            .border(1.dp, if (on) NG.Teal.copy(alpha = 0.55f) else NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            label, fontSize = 10.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+            color = if (on) NG.Teal else NG.Muted, maxLines = 1
+        )
     }
 }
 
