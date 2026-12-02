@@ -338,87 +338,169 @@ body:not(.lite) .drawer{backdrop-filter:blur(7px)}
 .clitems{grid-column:1/-1}
 .skl{display:grid;gap:8px}.skl i{display:block;height:34px;border-radius:9px;background:linear-gradient(90deg,rgba(120,180,225,.06),rgba(120,180,225,.14),rgba(120,180,225,.06));background-size:200% 100%;animation:sh 1.1s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
-@media(max-width:1180px){.core-layout,.ld-layout{grid-template-columns:minmax(0,1fr) 262px}}
-@media(max-width:1023px){
-.side{position:fixed;top:0;bottom:0;right:0;left:auto;height:100%;width:min(300px,86vw);flex:none;padding-bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(102%);box-shadow:-24px 0 70px rgba(0,0,0,.6);transition:transform var(--md) var(--ez);will-change:transform}
-body.nav .side{transform:translateX(0)}
-body.nav .main{overflow:hidden}
-.menu{display:grid}.sclose{display:grid}
-.main{width:100%;padding-left:14px;padding-right:14px}
-.core-layout,.ld-layout{grid-template-columns:1fr}
-.core-rail,.ld-rail{position:static;max-height:none}
-.pv-frame{height:520px}
+/* =====================================================================
+   PERFORMANCE + RESPONSIVE  (بازنویسی‌شده و یک‌دست)
+   • افکت‌های سنگین فقط روی دسکتاپِ قوی
+   • لایه‌های ثابت و انیمیشن‌ها در پس‌زمینه متوقف می‌شوند
+   • چیدمان موبایل با لمس بزرگ‌تر و بدون سرریز افقی
+   ===================================================================== */
+
+/* ---------- پایه: کمتر کشیدن، بیشتر روانی ---------- */
+html{scroll-behavior:auto}
+.main{scrollbar-gutter:stable;overscroll-behavior-y:contain}
+/* کارت‌های بیرون از دید رندر نمی‌شوند؛ صفحه‌های بلند (کاربران/لاگ/دستگاه‌ها) روان می‌مانند */
+.view.on .card:not(:has(.savebar)){content-visibility:auto;contain-intrinsic-size:auto 170px}
+.top{transition:box-shadow .18s ease}
+.top.sc{box-shadow:0 8px 24px rgba(0,0,0,.38)}
+.skl i{animation:none;background:rgba(120,180,225,.10)}
+body:not(.lite) .skl i{animation:sh 1.1s linear infinite}
+
+/* بلورِ اضافی حذف شد؛ گرادیان شعاعی خودش نرم است */
+.fx{filter:none;opacity:.16}
+.f1{opacity:.16}
+.f2{opacity:.12}
+
+/* انیمیشن پس‌زمینه فقط دسکتاپ با ماوس */
+@media (max-width:1023px),(hover:none),(prefers-reduced-motion:reduce){
+  .f1,.f2{animation:none!important}
 }
-@media(min-width:1024px){.side{position:relative;transform:none!important;box-shadow:none;padding-bottom:14px}.scrim{display:none!important}body.nav .main{overflow-y:auto}}
-@media(max-width:1023px) and (min-width:720px){.grid{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:860px){.tacts .chip{display:none}}
-@media(max-width:719px){
-:root{--bn:66px}
-.bn{display:grid}
-.grid{grid-template-columns:repeat(2,1fr)}
-.cols{grid-template-columns:1fr}
-.row{flex-direction:column;align-items:stretch}.f{flex:1 1 auto}
-.brow>*{flex:1 1 auto}
-.plans{grid-template-columns:1fr}
-.tw{border:0;overflow:visible}
-table{min-width:0;display:block}
-thead{display:none}
-tbody{display:grid;gap:9px}
-tbody tr{display:grid;gap:7px;padding:12px;border:1px solid var(--ln);border-radius:12px;background:linear-gradient(150deg,var(--sf2),rgba(11,23,40,.6))}
-tbody tr.sel{border-color:rgba(163,230,53,.45)}
-tbody tr:hover td{background:none}
-td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;border:0;text-align:right;flex-wrap:wrap}
-td::before{content:attr(data-l);font-size:10.5px;font-weight:800;color:var(--fa);flex:0 0 auto}
-td:not([data-l])::before,td[data-l=""]::before{display:none}
-td.acts{justify-content:stretch;padding-top:9px;border-top:1px solid var(--ln);margin-top:2px}
-td.acts .mini{flex:1 1 auto}
-td .bar{flex:1 1 100%}
-.drawer{padding:0}
-.dbox{max-width:none;min-height:100%;border-radius:0;border:0;padding:14px 13px calc(24px + env(safe-area-inset-bottom))}
-.dhead{top:-14px;padding-top:8px}
-.spec{grid-template-columns:1fr}
-.pe.plan,.pe.step,.pe.link,.pe.cl,.rep.feat,.rep.step,.rep.faq,.rep.link,.rep.sup,.rep.stat,.rep.nav{grid-template-columns:1fr 1fr}
-.pal{padding:6vh 12px 20px}
-.dwrap{flex-direction:column}
-.br .bl{flex:0 0 92px}
-.big-ver{font-size:27px}
-.core-item .ca{width:100%}.core-item .ca .mini{flex:1 1 auto}
-.pv-frame{height:440px}
+/* وقتی تب پنهان است، هیچ انیمیشنی اجرا نشود */
+body.paused *,body.paused *::before,body.paused *::after{animation-play-state:paused!important}
+@media (hover:none){
+  .nitem:hover{background:none;color:var(--mu)}
+  .nitem.on:hover{color:var(--warm);background:linear-gradient(270deg,rgba(45,212,191,.2),transparent)}
+  .pc:hover{transform:none}
+  .ibtn:hover{border-color:var(--ln2)}
+  .swatch:hover{transform:none}
+  .drop:hover{border-color:var(--ln3);background:rgba(4,8,15,.34)}
 }
-/* ---------- ریسپانسیو و بهینه‌سازی موبایل ---------- */
-@media(max-width:719px){
-  html{-webkit-text-size-adjust:100%}
-  input,select,textarea{font-size:16px}                 /* جلوگیری از زوم خودکار iOS */
+
+/* ---------- نمایشگر بزرگ: محتوا در مرکز و خوانا ---------- */
+@media (min-width:1600px){
+  .view{max-width:1560px;margin-inline:auto}
+}
+/* ---------- ۱۰۲۴ تا ۱۲۸۰: ستون کنار باریک‌تر ---------- */
+@media (max-width:1280px){
+  :root{--sb:232px}
+}
+@media (max-width:1180px){
+  .core-layout,.ld-layout{grid-template-columns:minmax(0,1fr) 262px}
+}
+
+/* ---------- زیر ۱۰۲۴: منوی کشویی ---------- */
+@media (max-width:1023px){
+  .side{position:fixed;top:0;bottom:0;right:0;left:auto;height:100%;width:min(288px,84vw);flex:none;
+        padding-bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(102%);
+        box-shadow:-18px 0 44px rgba(0,0,0,.55);transition:transform var(--md) var(--ez)}
+  body.nav .side{transform:translateX(0);will-change:transform}
+  body.nav .main{overflow:hidden}
+  .menu{display:grid}.sclose{display:grid}
+  .main{width:100%;padding-left:14px;padding-right:14px}
+  .core-layout,.ld-layout{grid-template-columns:1fr}
+  .core-rail,.ld-rail{position:static;max-height:none}
+  .pv-frame{height:520px}
+  /* بلور نوار بالا و پایین روی موبایل لازم نیست */
+  body:not(.lite) .top,body:not(.lite) .bn,body:not(.lite) .drawer{backdrop-filter:none}
+}
+@media (min-width:1024px){
+  .side{position:relative;transform:none!important;box-shadow:none;padding-bottom:14px}
+  .scrim{display:none!important}
+  body.nav .main{overflow-y:auto}
+}
+
+/* ---------- موبایل و تبلت کوچک ---------- */
+@media (max-width:860px){
+  .tacts .chip{display:none}
+}
+
+@media (max-width:719px){
+  :root{--bn:64px;--top:52px;--r:13px}
+  .bn{display:grid}
+  .top{padding:7px 0;margin-bottom:8px;gap:8px}
+  .ttl h2{font-size:16px}
+  .crumb{font-size:8px;letter-spacing:1px}
+  .ibtn{width:38px;height:38px}
+
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cols{grid-template-columns:1fr}
+  .row{flex-direction:column;align-items:stretch}
+  .f{flex:1 1 auto;min-width:0}
+  .brow>*{flex:1 1 auto}
+  .plans{grid-template-columns:1fr}
+  input,select,textarea{max-width:100%;font-size:16px}   /* جلوگیری از زوم iOS */
   .mini{min-width:38px;min-height:38px;display:inline-flex;align-items:center;justify-content:center}
-  .btn.sm{min-height:40px;padding-left:12px;padding-right:12px}
-  .btn{min-height:44px}
-  .tacts .ibtn{width:38px;height:38px}
-  .bn button{min-height:52px;padding:5px 2px;gap:3px}
-  .bn button .ic{width:19px;height:19px}
+  .btn{min-height:44px}.btn.sm{min-height:40px}
+  .card{padding:12px;border-radius:13px;box-shadow:none;margin-bottom:10px}
+  .card.hl,.card.vi,.card.am,.card.mg,.card.ac{box-shadow:none}
+  .chead{margin-bottom:10px}
+  .chead h3{font-size:13.5px}
+  .kpi{padding:11px;border-radius:12px}
+  .kpi b{font-size:19px}
+  .note{padding:9px 11px;font-size:11.5px}
+  .savebar{bottom:calc(var(--bn) + 6px);padding:9px 11px;border-radius:11px}
+
+  /* جدول‌ها به کارت تبدیل می‌شوند */
+  .tw{border:0;overflow:visible}
+  table{min-width:0;display:block;width:100%}
+  thead{display:none}
+  tbody{display:grid;gap:8px}
+  tbody tr{display:grid;gap:6px;padding:11px;border:1px solid var(--ln);border-radius:12px;
+           background:linear-gradient(150deg,var(--sf2),rgba(11,23,40,.6))}
+  tbody tr.sel{border-color:rgba(163,230,53,.45)}
+  tbody tr:hover td{background:none}
+  td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;border:0;text-align:right;flex-wrap:wrap;font-size:12.5px}
+  td::before{content:attr(data-l);font-size:10.5px;font-weight:800;color:var(--fa);flex:0 0 auto}
+  td:not([data-l])::before,td[data-l=""]::before{display:none}
+  td.acts{justify-content:stretch;padding-top:9px;border-top:1px solid var(--ln);margin-top:2px}
+  td.acts .mini{flex:1 1 auto}
+  td .bar{flex:1 1 100%}
+
+  /* کشوی جزئیات به شکل شیت تمام‌صفحه */
+  .drawer{padding:0}
+  .dbox{max-width:none;min-height:100%;border-radius:0;border:0;padding:14px 13px calc(24px + env(safe-area-inset-bottom));box-shadow:none}
+  .dhead{top:-14px;padding-top:8px;position:sticky}
+  .spec{grid-template-columns:1fr}
   .modal{padding:0;place-items:end center}
   .mbox{width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
-  .toasts{left:10px;right:10px;max-width:none;bottom:calc(10px + var(--bn) + env(safe-area-inset-bottom))}
-  .card{padding:13px;border-radius:14px}
-  .chead h3{font-size:13.5px}
-  .tw table{width:100%}
-  td{font-size:12.5px}
-  td .mut{font-size:11px}
-  .kpi b{font-size:19px}
-  .dhead{position:sticky}
-  #dBody img{max-width:100%;height:auto}
+  .pal{padding:6vh 12px 20px}
   .pal .pbox{max-height:86vh}
+  .toasts{left:10px;right:10px;max-width:none;bottom:calc(10px + var(--bn) + env(safe-area-inset-bottom))}
+
+  /* فرم‌های چندستونی: یک‌ستونی */
+  .pe.plan,.pe.link,.pe.cl,.rep.feat,.rep.link,.rep.sup,.rep.stat,.rep.nav{grid-template-columns:1fr}
+  .pe.step,.rep.step,.rep.faq{grid-template-columns:1fr auto}
+
+  .dwrap{flex-direction:column;gap:10px}
+  .donut{width:118px;height:118px}
+  .br .bl{flex:0 0 92px}
+  .big-ver{font-size:27px}
+  .core-item .ca{width:100%}.core-item .ca .mini{flex:1 1 auto}
+  .pv-frame{height:440px}
+  .bn button{min-height:52px;padding:5px 2px;gap:3px;font-size:9.5px}
+  .bn button .ic{width:19px;height:19px}
+  .tabs{padding:4px;gap:4px}
+  .tabs button{padding:8px 12px;min-height:36px}
+  #dBody img{max-width:100%;height:auto}
 }
-@media(max-width:419px){
-  .tacts .ibtn{width:34px;height:34px}
-  .bn button{font-size:8.5px}
-  .grid{grid-template-columns:1fr}
+
+/* ---------- گوشی‌های باریک ---------- */
+@media (max-width:419px){
+  .tacts .ibtn{width:36px;height:36px}
+  .ttl h2{font-size:15px}
+  .card{padding:11px}
   .kpi b{font-size:18px}
+  .kpi span{font-size:9.5px}
+  .bn button{font-size:8.5px}
 }
-/* موبایل‌های کم‌توان: افکت‌های سنگین خاموش */
-@media(max-width:719px) and (prefers-reduced-motion:no-preference){
-  .fx{filter:blur(48px);opacity:.12}
+@media (max-width:359px){
+  .grid{grid-template-columns:1fr}
 }
-@media(max-width:419px){.grid{grid-template-columns:1fr}.pe.plan,.pe.step,.pe.link,.pe.cl,.rep.feat,.rep.sup{grid-template-columns:1fr}.ttl h2{font-size:15px}.ibtn{width:36px;height:36px}.bn button{font-size:9px}.card{padding:13px}}
+@media (max-height:520px) and (max-width:1023px){
+  .modal{place-items:center;padding:10px}
+  .mbox{width:min(560px,100%);max-height:94vh;border-radius:16px}
+  .pal{padding:4vh 10px 14px}
+  .side{padding-top:8px}
+}
 </style>
 </head>
 <body>
@@ -536,14 +618,14 @@ td .bar{flex:1 1 100%}
   </aside>
   <main class="main" id="mainScroll">
     <header class="top">
-      <button class="ibtn menu" id="btnMenu" data-act="nav-open" type="button"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <button class="ibtn menu" id="btnMenu" data-act="nav-open" type="button" title="منو" aria-label="منو"><svg class="ic"><use href="#i-menu"/></svg></button>
       <div class="ttl"><h2 id="vt">داشبورد</h2><span class="crumb" id="vc">OVERVIEW</span></div>
       <div class="tacts">
         <div class="chip" id="latChip"><svg class="ic ic14"><use href="#i-gauge"/></svg><span>—</span></div>
         <div class="chip wn" id="dirtyChip" hidden><svg class="ic ic14"><use href="#i-warn"/></svg><span>ذخیره نشده</span></div>
         <button class="ibtn" data-act="pal" type="button" title="Ctrl+K"><svg class="ic"><use href="#i-search"/></svg></button>
-        <button class="ibtn" id="btnLite" data-act="lite" type="button"><svg class="ic"><use href="#i-bolt"/></svg></button>
-        <button class="ibtn" id="btnRef" data-act="refresh" type="button"><svg class="ic"><use href="#i-refresh"/></svg></button>
+        <button class="ibtn" id="btnLite" data-act="lite" type="button" title="حالت سبک: بدون افکت سنگین" aria-label="حالت سبک" aria-pressed="false"><svg class="ic"><use href="#i-bolt"/></svg></button>
+        <button class="ibtn" id="btnRef" data-act="refresh" type="button" title="بروزرسانی" aria-label="بروزرسانی"><svg class="ic"><use href="#i-refresh"/></svg></button>
       </div>
     </header>
     <div class="authbar" id="authBar" hidden><svg class="ic"><use href="#i-warn"/></svg><span id="authMsg"></span><button class="btn sm" data-act="refresh" type="button">تلاش مجدد</button></div>
@@ -653,7 +735,22 @@ window.NGAuth={boot:boot,on:on,req:req,xhr:xhr,logout:logout,log:log,routes:ROUT
 var A=window.NGAuth,GB=1073741824;
 var CH=["#22d3ee","#a3e635","#ffb020","#ff4fa3","#a879ff","#4d8dff","#2dd4bf","#ff5470"];
 var HU=[["#2dd4bf","#22d3ee"],["#4d8dff","#a879ff"],["#a3e635","#2dd4bf"],["#ffb020","#ff4fa3"],["#ff4fa3","#a879ff"],["#22d3ee","#4d8dff"],["#31d68a","#a3e635"],["#a879ff","#22d3ee"]];
-var LITE=localStorage.getItem("ng_lite")==="1";
+/* حالت سبک: اگر کاربر انتخاب کرده باشد همان، وگرنه روی دستگاه ضعیف/موبایل
+   خودکار روشن می‌شود تا داشبورد روان بماند. */
+var LITE=(function(){
+  var v=localStorage.getItem("ng_lite");
+  if(v!=null)return v==="1";
+  try{
+    var c=navigator.connection||{};
+    var weak=(navigator.deviceMemory&&navigator.deviceMemory<=4)||
+             (navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||
+             c.saveData===true||
+             /2g|slow-2g/i.test(c.effectiveType||"")||
+             window.innerWidth<720||
+             window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return !!weak;
+  }catch(e){return false}
+})();
 var VIEW="dashboard",MOUNTED={},BOOTED=false,HEALTH=null,DRAG=null,BKOK=true;
 var PLANS=[],ORDERS=[],PSEL={},SRV=[],SCUR=null,GEN=[];
 try{GEN=JSON.parse(sessionStorage.getItem("ng_gen")||"[]")}catch(e){GEN=[]}
@@ -741,9 +838,18 @@ function fillViews(){qa("[data-vw]").forEach(function(s){var k=s.getAttribute("d
 var W={},T={dashboard:["داشبورد","OVERVIEW"],devices:["دستگاه‌ها","DEVICES"],users:["کاربران","USERS"],servers:["سرورها","SERVERS"],serials:["سریال‌ها","SERIALS"],shop:["فروشگاه","SHOP"],landing:["صفحهٔ سایت","LANDING STUDIO"],core:["هستهٔ Xray","XRAY CORE"],content:["محتوای اپ","CONTENT"],mobile:["اپلیکیشن موبایل","MOBILE APP"],tickets:["پشتیبانی و تیکت","SUPPORT"],rules:["قوانین","ROUTING"],bot:["ربات بله","BALE BOT"],settings:["تنظیمات","SETTINGS"],logs:["گزارش‌ها","LOGS"],notices:["اعلان‌ها","NOTICES"]};
 
 W.dashboard={
- shell:function(){return '<div data-slot="health"></div><div data-slot="appstat"></div><div class="grid" data-slot="k">'+skl(4)+'</div><div data-slot="cap"></div><div class="card"><div class="chead"><h3>'+I("bolt")+' نصب‌های ۳۰ روز</h3><button class="mini" data-nav="devices" type="button">دستگاه‌ها</button></div><div data-slot="daily">'+skl(2)+'</div></div><div class="cols"><div class="card"><div class="chead"><h3>نسخه‌ها</h3></div><div data-slot="ver">'+skl(2)+'</div></div><div class="card"><div class="chead"><h3>سیستم‌عامل</h3></div><div data-slot="os">'+skl(2)+'</div></div></div><div class="card ac"><div class="chead"><h3>'+I("layout")+' صفحهٔ سایت</h3><button class="mini a" data-nav="landing" type="button">'+I("sliders")+' ویرایش صفحه</button></div><div class="note">هدر، فوتر، بخش دانلود، قابلیت‌ها، تعرفه‌ها و پرسش‌ها را با پیش‌نمایش زنده ویرایش کنید.</div></div><div class="card"><div class="chead"><h3>دسترسی سریع</h3></div><div class="brow">'+[["landing","layout","صفحهٔ سایت"],["core","cpu","هسته"],["serials","key","سریال"],["shop","cart","فروشگاه"],["servers","server","سرور"],["users","users","کاربران"],["content","palette","محتوا"],["mobile","phone","اپلیکیشن"],["tickets","send","پشتیبانی"],["settings","cog","تنظیمات"]].map(function(p){return '<button class="btn" data-nav="'+p[0]+'" type="button">'+I(p[1])+" "+p[2]+"</button>"}).join("")+'</div></div>'},
+ shell:function(){return '<div data-slot="health"></div><div data-slot="appstat"><div class="card"><div class="skl"><i></i></div></div></div><div class="grid" data-slot="k">'+skl(6)+'</div><div data-slot="cap"></div><div class="card"><div class="chead"><h3>'+I("bolt")+' نصب‌های ۳۰ روز</h3><button class="mini" data-nav="devices" type="button">دستگاه‌ها</button></div><div data-slot="daily">'+skl(2)+'</div></div><div class="cols"><div class="card"><div class="chead"><h3>نسخه‌ها</h3></div><div data-slot="ver">'+skl(2)+'</div></div><div class="card"><div class="chead"><h3>سیستم‌عامل</h3></div><div data-slot="os">'+skl(2)+'</div></div></div><div class="card ac"><div class="chead"><h3>'+I("layout")+' صفحهٔ سایت</h3><button class="mini a" data-nav="landing" type="button">'+I("sliders")+' ویرایش صفحه</button></div><div class="note">هدر، فوتر، بخش دانلود، قابلیت‌ها، تعرفه‌ها و پرسش‌ها را با پیش‌نمایش زنده ویرایش کنید.</div></div><div class="card"><div class="chead"><h3>دسترسی سریع</h3></div><div class="brow">'+[["landing","layout","صفحهٔ سایت"],["mobile","phone","اپلیکیشن"],["tickets","send","پشتیبانی"],["serials","key","سریال"],["shop","cart","فروشگاه"],["settings","cog","تنظیمات"]].map(function(p){return '<button class="btn" data-nav="'+p[0]+'" type="button">'+I(p[1])+" "+p[2]+"</button>"}).join("")+'<button class="btn" data-act="pal" type="button">'+I("more")+" همهٔ بخش‌ها</button>"+'</div></div>'},
  health:function(){var h=HEALTH||{},s=q('[data-slot="health"]');if(!s)return;if(h.settingsUnique===false||(h.settingsDupes||0)>0)s.innerHTML='<div class="note wn" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+I("warn")+'<span style="flex:1;min-width:170px">ایندکس یکتای تنظیمات نیست</span><button class="btn p sm" data-act="optimize" type="button">'+I("sparkle")+" رفع خودکار</button></div>";else s.innerHTML='<div class="note ok" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">'+I("check")+'<span style="flex:1">سالم · PHP '+E(h.php||"—")+" · DB "+E(h.dbMs||"—")+' ms</span><button class="mini" data-act="optimize" type="button">'+I("sparkle")+'</button><button class="mini" data-act="flush" type="button">'+I("refresh")+"</button></div>"},
- load:function(){var s=this;return Promise.all([req("stats",{method:"GET"}),req("stats",{file:"devices.php",method:"GET"}).catch(function(e){return{_err:e.message}})]).then(function(res){var st=res[0],d=res[1]||{};badges(st);s.health();var k=q('[data-slot="k"]');if(!k)return;k.innerHTML=kpi("users","کاربران",num(st.totalUsers),"#4d8dff","#22d3ee","rgba(77,141,255,.18)",num(st.activeUsers)+" فعال")+kpi("monitor","نصب‌ها",num(d.total||st.totalDevices),"#22d3ee","#2dd4bf","rgba(34,211,238,.18)",num(d.today||st.todayDevices)+" امروز")+kpi("shield","آنلاین",num(d.online||st.onlineDevices),"#a3e635","#31d68a","rgba(163,230,53,.2)")+kpi("server","سرورها",num(st.totalServers),"#ffb020","#ff4fa3","rgba(255,176,32,.18)")+kpi("cart","سفارش باز",num(st.pendingOrders),"#ff4fa3","#ffb020","rgba(255,79,163,.18)")+kpi("gauge","درآمد امروز",money(st.todayRevenue),"#31d68a","#a3e635","rgba(49,214,138,.18)");var cap=Number(st.totalCapacityGb||0),al=Number(st.allocatedGb||0),p=pct(al,cap);q('[data-slot="cap"]').innerHTML=cap>0?('<div class="card hl"><div class="chead"><h3>ظرفیت</h3><span class="tag '+(p>90?"dg":p>75?"wn":"ok")+'">'+p+'٪</span></div><div class="kv"><div><span>کل</span><b>'+cap+' GB</b></div><div><span>تخصیص</span><b>'+al+' GB</b></div><div><span>باقی</span><b style="color:var(--ac)">'+Math.max(0,cap-al).toFixed(2)+' GB</b></div></div><div class="bar" style="height:11px"><i style="width:'+p+'%"></i></div></div>'):"";if(d._err){q('[data-slot="daily"]').innerHTML='<div class="note wn">'+E(d._err)+'</div>';["ver","os"].forEach(function(x){var e=q('[data-slot="'+x+'"]');if(e)e.innerHTML='<div class="empty">—</div>'});return}q('[data-slot="daily"]').innerHTML=barChart(d.daily,"d","c");q('[data-slot="ver"]').innerHTML=donut(d.versions);q('[data-slot="os"]').innerHTML=donut(d.osList);req("tickets",{method:"GET",body:{status:"open"}}).then(function(r){tkBadge((r||[]).length);appStat((r||[]).length)}).catch(function(){appStat(0)});req("settings",{method:"GET"}).then(function(r){var v=(r&&r.values)||{};APPV=v;appStat()}).catch(function(){})})}};
+ load:function(){var s=this;
+  var C=window._dashCache, p;
+  if(C&&!window._forceReload&&Date.now()-C.at<12000){p=Promise.resolve(C.res)}
+  else{p=Promise.all([req("stats",{method:"GET"}),req("stats",{file:"devices.php",method:"GET"}).catch(function(e){return{_err:e.message}})]).then(function(r){window._dashCache={at:Date.now(),res:r};return r})}
+  return p.then(function(res){var st=res[0],d=res[1]||{};badges(st);s.health();var k=q('[data-slot="k"]');if(!k)return;k.innerHTML=kpi("users","کاربران",num(st.totalUsers),"#4d8dff","#22d3ee","rgba(77,141,255,.18)",num(st.activeUsers)+" فعال")+kpi("monitor","نصب‌ها",num(d.total||st.totalDevices),"#22d3ee","#2dd4bf","rgba(34,211,238,.18)",num(d.today||st.todayDevices)+" امروز")+kpi("shield","آنلاین",num(d.online||st.onlineDevices),"#a3e635","#31d68a","rgba(163,230,53,.2)")+kpi("server","سرورها",num(st.totalServers),"#ffb020","#ff4fa3","rgba(255,176,32,.18)")+kpi("cart","سفارش باز",num(st.pendingOrders),"#ff4fa3","#ffb020","rgba(255,79,163,.18)")+kpi("gauge","درآمد امروز",money(st.todayRevenue),"#31d68a","#a3e635","rgba(49,214,138,.18)");var cap=Number(st.totalCapacityGb||0),al=Number(st.allocatedGb||0),p=pct(al,cap);q('[data-slot="cap"]').innerHTML=cap>0?('<div class="card hl"><div class="chead"><h3>ظرفیت</h3><span class="tag '+(p>90?"dg":p>75?"wn":"ok")+'">'+p+'٪</span></div><div class="kv"><div><span>کل</span><b>'+cap+' GB</b></div><div><span>تخصیص</span><b>'+al+' GB</b></div><div><span>باقی</span><b style="color:var(--ac)">'+Math.max(0,cap-al).toFixed(2)+' GB</b></div></div><div class="bar" style="height:11px"><i style="width:'+p+'%"></i></div></div>'):"";if(d._err){q('[data-slot="daily"]').innerHTML='<div class="note wn">'+E(d._err)+'</div>';["ver","os"].forEach(function(x){var e=q('[data-slot="'+x+'"]');if(e)e.innerHTML='<div class="empty">—</div>'});return}q('[data-slot="daily"]').innerHTML=barChart(d.daily,"d","c");q('[data-slot="ver"]').innerHTML=donut(d.versions);q('[data-slot="os"]').innerHTML=donut(d.osList);var TKC=window._tkCache;
+  if(TKC&&!window._forceReload&&Date.now()-TKC.at<30000){tkBadge(TKC.n);appStat(TKC.n)}
+  else req("tickets",{method:"GET",body:{status:"open"}}).then(function(r){var n=(r||[]).length;window._tkCache={at:Date.now(),n:n};tkBadge(n);appStat(n)}).catch(function(){appStat(0)});
+  var SC=window._setCache;
+  if(SC&&!window._forceReload&&Date.now()-SC.at<60000){APPV=SC.v;appStat()}
+  else req("settings",{method:"GET"}).then(function(r){var v=(r&&r.values)||{};window._setCache={at:Date.now(),v:v};APPV=v;appStat()}).catch(function(){})})}};
 var APPV={},APPTK=0;
 function appStat(tk){
  if(typeof tk==="number")APPTK=tk;
@@ -766,7 +872,7 @@ W.landing={
    '<button class="mini" data-act="ld-dev" data-d="mobile" type="button" title="موبایل">'+I("phone","ic14")+'</button></div>'+
    '<button class="mini" data-act="ld-reload" type="button" title="بارگذاری مجدد">'+I("refresh","ic14")+'</button>'+
    '<a class="mini a" href="../../index.html" target="_blank" rel="noopener" title="باز کردن سایت">'+I("link","ic14")+'</a></div>'+
-   '<iframe class="pv-frame" id="ldFrame" src="../../index.html?preview=1" title="پیش‌نمایش سایت" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe></div>'+
+   '<iframe class="pv-frame" id="ldFrame" src="../../index.html?preview=1" loading="lazy" title="پیش‌نمایش سایت" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe></div>'+
    '<div class="tabs" style="margin-top:12px">'+[["hero","هدر و هیرو"],["download","دانلود"],["features","قابلیت‌ها"],["steps","مراحل"],["pricing","تعرفه"],["faq","پرسش‌ها"],["support","پشتیبانی"],["footer","فوتر"],["seo","سئو و منو"]].map(function(t){return '<button data-lt="'+t[0]+'" type="button">'+t[1]+"</button>"}).join("")+"</div>"+
    '<div data-slot="ldedit"></div>'+
   '</div>'+
@@ -1205,11 +1311,11 @@ function go(v){try{if(!W[v])v="dashboard";VIEW=v;try{history.replaceState(null,"
   var root=$("root"),sec=$("view-"+v);
   if(!sec||!MOUNTED[v]){if(sec&&sec.parentNode)sec.parentNode.removeChild(sec);sec=document.createElement("section");sec.className="view";sec.id="view-"+v;sec.innerHTML=W[v].shell();root.appendChild(sec);MOUNTED[v]=true}
   qa(".view",root).forEach(function(s){var on=s.id==="view-"+v;s.classList.toggle("on",on);s.style.display=on?"block":"none"});
-  $("mainScroll").scrollTop=0;
+  requestAnimationFrame(function(){$("mainScroll").scrollTop=0});
   if(v==="core")bindDrop();
   var p;try{p=W[v].load()}catch(ex){viewError(v,ex);return}
   if(p&&typeof p.then==="function")p["catch"](function(e){viewError(v,e)})}catch(e){showErr("ناوبری: "+e.message)}}
-function reload(){var b=$("btnRef");if(b)b.classList.add("spin2");var p;try{p=W[VIEW].load()}catch(e){viewError(VIEW,e);p=null}return Promise.resolve(p)["catch"](function(e){viewError(VIEW,e)}).then(function(){if(b)b.classList.remove("spin2")})}
+function reload(){var b=$("btnRef");if(b)b.classList.add("spin2");window._forceReload=true;var p;try{p=W[VIEW].load()}catch(e){viewError(VIEW,e);p=null}return Promise.resolve(p)["catch"](function(e){viewError(VIEW,e)}).then(function(){window._forceReload=false;if(b)b.classList.remove("spin2")})}
 function remount(){MOUNTED[VIEW]=false;var s=$("view-"+VIEW);if(s&&s.parentNode)s.parentNode.removeChild(s);go(VIEW)}
 function openDrawer(t,h){$("dTitle").innerHTML=t;$("dBody").innerHTML=h;$("drawer").classList.add("on");$("drawer").scrollTop=0}
 function closeDrawer(){$("drawer").classList.remove("on")}
@@ -1344,7 +1450,7 @@ var ACT={
  "nav-open":openNav,"nav-close":closeNav,"nav-toggle":toggleNav,"drawer-close":closeDrawer,"pal":openPal,
  "err-clear":function(){$("errBar").hidden=true},"retry-view":remount,
  "refresh":function(){reload();toast("بروزرسانی شد","in")},
- "lite":function(){LITE=!LITE;document.body.classList.toggle("lite",LITE);$("btnLite").classList.toggle("on",LITE);localStorage.setItem("ng_lite",LITE?"1":"0")},
+ "lite":function(){LITE=!LITE;document.body.classList.toggle("lite",LITE);var b=$("btnLite");if(b){b.classList.toggle("on",LITE);b.setAttribute("aria-pressed",LITE?"true":"false")}localStorage.setItem("ng_lite",LITE?"1":"0")},
  "logout":function(){confirmDlg({title:"خروج",text:"خارج می‌شوید؟",ok:"خروج"}).then(function(o){if(o)A.logout()})},
  "selftest":function(){var out=[],ok=0,bad=0;Object.keys(W).forEach(function(k){try{var h=W[k].shell();if(typeof h==="string"&&h.length>40){out.push("OK   "+k);ok++}else{out.push("FAIL "+k);bad++}}catch(e){out.push("FAIL "+k+" → "+e.message);bad++}});out.push("");out.push("nav="+qa("[data-nav]").length+" act="+qa("[data-act]").length);var e=q('[data-slot="testOut"]');if(e){e.textContent=out.join("\n");e.style.color=bad?"var(--dg)":"var(--ok)"}toast(bad?(bad+" خطا"):(ok+" بخش سالم"),bad?"dg":"ok")},
  "cp-val":function(el){cp(el.getAttribute("data-v"))},
@@ -1542,14 +1648,24 @@ window.addEventListener("error",function(ev){showErr("JS: "+(ev.message||"خطا
 window.addEventListener("unhandledrejection",function(ev){var r=ev.reason;showErr("Promise: "+(r&&r.message?r.message:String(r)))});
 window.addEventListener("beforeunload",function(e){if(Object.keys(SET.dirty).length||LD.dirty){e.preventDefault();e.returnValue=""}});
 window.addEventListener("resize",dbz(function(){if(window.innerWidth>=1024)closeNav()},140));
+/* وقتی تب پنهان است، انیمیشن‌ها متوقف می‌شوند (CPU/باتری) */
+document.addEventListener("visibilitychange",function(){document.body.classList.toggle("paused",document.hidden)});
+/* کاهش کار هنگام اسکرول: نوار بالا سایه می‌گیرد بدون محاسبهٔ سنگین */
+(function(){var m=null,top=null;
+  function init(){m=$("mainScroll");top=document.querySelector(".top");if(!m||!top)return;
+    m.addEventListener("scroll",function(){top.classList.toggle("sc",m.scrollTop>4)},{passive:true})}
+  if(document.readyState!=="loading")init();else document.addEventListener("DOMContentLoaded",init);
+})();
 function paintName(n){$("whoName").textContent=n||"admin";$("whoAv").textContent=(n||"a").charAt(0).toUpperCase()}
 A.on("ready",function(){paintName(A.name);$("authBar").hidden=true;$("hp").classList.remove("bad");$("shell").hidden=false;
- if(!BOOTED){BOOTED=true;if(LITE)document.body.classList.add("lite");$("btnLite").classList.toggle("on",LITE);
+ if(!BOOTED){BOOTED=true;if(LITE)document.body.classList.add("lite");var lb=$("btnLite");if(lb){lb.classList.toggle("on",LITE);lb.setAttribute("aria-pressed",LITE?"true":"false")}
   var h="";try{h=location.hash.replace("#","")}catch(e){}
   go(W[h]?h:"dashboard");
   req("health",{method:"GET"}).then(function(x){HEALTH=x;if(W[VIEW].health)W[VIEW].health(x)}).catch(function(){});
   req("status",{file:"core.php",method:"GET"}).then(function(d){CO.cores=d.cores||[];CO.active=d.active||null;coreBadge()}).catch(function(){coreBadge()});
-  fetch(A.routes+"app-config.php?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(c){LD.data=deep(LDDEF,(c&&c.landing)||{});landBadge()}).catch(function(){});
+  /* دادهٔ صفحهٔ سایت برای شروعِ سریع، در زمان بیکاری خوانده می‌شود */
+  var ldIdle=function(){fetch(A.routes+"app-config.php?_ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(c){LD.data=deep(LDDEF,(c&&c.landing)||{});landBadge()}).catch(function(){})};
+  if(window.requestIdleCallback)requestIdleCallback(ldIdle,{timeout:4000});else setTimeout(ldIdle,1500);
  }else reload()});
 A.on("name",paintName);
 A.on("authfail",function(m){$("authBar").hidden=false;$("authMsg").textContent=m||"نشست نامعتبر";$("hp").classList.add("bad")});
