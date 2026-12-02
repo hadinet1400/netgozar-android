@@ -46,6 +46,8 @@ fun SanctionScreen(ui: AppState.Ui) {
     var mode by remember { mutableStateOf(Prefs.sanctionMode) }
     var manual by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(1) }
+    // با تغییر جستجو یا دسته، از صفحهٔ اول شروع شود
+    androidx.compose.runtime.LaunchedEffect(query, cat) { page = 1 }
 
     // فهرست پایه + فهرستی که از سایت آمده + دستی‌های کاربر (بدون تکرار)
     val list = (SanctionSites.all(Prefs.sanctionCustomList()) + ui.sanctionSiteList)

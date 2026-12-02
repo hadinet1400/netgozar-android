@@ -200,6 +200,19 @@ tbody tr:last-child td{border-bottom:0}
     <label class="f" style="margin-bottom:12px"><span>قابلیت‌ها (هر خط یک مورد)</span><textarea id="aFeats" rows="6"></textarea></label>
     <label class="f" style="margin-bottom:12px"><span>تغییرات نسخه‌ها — JSON</span><textarea id="aChange" rows="7" dir="ltr" placeholder='[{"version":"1.4.0","date":"1405/08/24","items":["بهبود حالت بازی","رفع باگ اشتراک"]}]'></textarea></label>
     <label class="f" style="margin-bottom:12px"><span>لینک‌ها — JSON</span><textarea id="aLinks" rows="5" dir="ltr" placeholder='[{"icon":"🌐","label":"وب‌سایت","url":"https://netgozar.top"}]'></textarea></label>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>حریم خصوصی (فارسی)</span><textarea id="lPrivacyFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Privacy (English)</span><textarea id="lPrivacyEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>شرایط استفاده (فارسی)</span><textarea id="lTermsFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Terms of use (English)</span><textarea id="lTermsEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>امنیت (فارسی)</span><textarea id="lSecurityFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Security (English)</span><textarea id="lSecurityEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="hint">این متن‌ها در صفحهٔ «درباره» برنامه نمایش داده می‌شوند. اگر خالی بمانند، متن پیش‌فرض برنامه استفاده می‌شود.</div>
     <button class="btn p" id="btnSaveAbout">💾 ذخیره درباره ما</button>
   </div>
 </section>
@@ -221,6 +234,12 @@ tbody tr:last-child td{border-bottom:0}
       <button class="btn g sm" id="btnAddStep">➕ افزودن مرحله</button>
       <button class="btn p" id="btnSaveSteps">💾 ذخیره مراحل</button>
     </div>
+  </div>
+  <div class="card">
+    <h3>سرورهای پیش‌فرض برنامه</h3>
+    <div class="hint">اگر کاربری سهمیهٔ اختصاصی نداشت، برنامه همین لینک‌ها را به‌عنوان آخرین راه‌حل اضافه می‌کند تا بدون سرور نماند. هر آیتم یک لینک کامل vless/vmess/trojan/ss است.</div>
+    <label class="f" style="margin-bottom:12px"><span>لینک‌ها — JSON آرایه</span><textarea id="pServers" rows="7" dir="ltr" placeholder='["vless://...","vmess://..."]'></textarea></label>
+    <button class="btn p" id="btnSaveServers">💾 ذخیره سرورهای پیش‌فرض</button>
   </div>
   <div class="card">
     <h3>پلن‌های نمایشی</h3>
@@ -436,6 +455,11 @@ function fillForms(){
   SV('sHours',su.hours);SV('sNote',su.note);
   SV('aTitle',a.title);SV('aSub',a.subtitle);SV('aBody',a.body);
   SV('aFeats',Array.isArray(a.features)?a.features.join('\n'):'');
+  var lg=function(k,sub){var o=a[k];return o&&typeof o==='object'?(o[sub]||''):''};
+  SV('lPrivacyFa',lg('privacy','fa'));SV('lPrivacyEn',lg('privacy','en'));
+  SV('lTermsFa',lg('terms','fa'));SV('lTermsEn',lg('terms','en'));
+  SV('lSecurityFa',lg('security','fa'));SV('lSecurityEn',lg('security','en'));
+  SV('pServers',JSON.stringify(d.servers||[],null,1));
   SV('aChange',JSON.stringify(a.changelog||[],null,2));
   SV('aLinks',JSON.stringify(a.links||[],null,2));
   SV('pCard',p.card);SV('pHolder',p.holder);SV('pNote',p.note);
@@ -516,10 +540,20 @@ $('btnSaveAbout').addEventListener('click',function(){
   try{
     saveCfg({about:{title:V('aTitle'),subtitle:V('aSub'),body:V('aBody'),
       features:V('aFeats').split('\n').map(function(x){return x.trim()}).filter(Boolean),
-      changelog:jparse(V('aChange'),[]),links:jparse(V('aLinks'),[])}},'درباره ما ذخیره شد ✅');
+      changelog:jparse(V('aChange'),[]),links:jparse(V('aLinks'),[]),
+      privacy:{fa:V('lPrivacyFa'),en:V('lPrivacyEn')},
+      terms:{fa:V('lTermsFa'),en:V('lTermsEn')},
+      security:{fa:V('lSecurityFa'),en:V('lSecurityEn')}}},'درباره ما ذخیره شد ✅');
   }catch(e){toast(e.message,'er')}
 });
 $('btnSavePay').addEventListener('click',function(){saveCfg({payment:{card:V('pCard'),holder:V('pHolder'),note:V('pNote')}},'پرداخت ذخیره شد ✅')});
+$('btnSaveServers').addEventListener('click',function(){
+  try{
+    var arr=jparse(V('pServers'),[]);
+    if(!Array.isArray(arr))throw new Error('باید یک آرایهٔ JSON باشد');
+    saveCfg({servers:arr.filter(function(x){return typeof x==='string'&&x.trim()})},'سرورهای پیش‌فرض ذخیره شد ✅');
+  }catch(e){toast(e.message,'er')}
+});
 $('btnAddStep').addEventListener('click',function(){S.steps.push({title:'',text:''});renderSteps()});
 $('btnSaveSteps').addEventListener('click',function(){saveCfg({buySteps:S.steps},'مراحل ذخیره شد ✅')});
 $('btnAddPlan').addEventListener('click',function(){S.plans.push({name:'',traffic_gb:10,days:30,price_toman:50000,badge:'',features:[]});renderPlans()});
