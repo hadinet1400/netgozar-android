@@ -18,11 +18,12 @@ register_shutdown_function(function () {
             http_response_code(200);
             header('Content-Type: application/json; charset=utf-8');
         }
+        // جزئیات فقط در لاگ سرور می‌ماند، نه در پاسخ کاربر
+        @error_log('serial fatal: ' . $e['message'] . ' @ ' . basename($e['file']) . ':' . $e['line']);
         echo json_encode(array(
             'ok' => false,
             'error' => 'خطای داخلی سرویس سریال',
-            'code' => 'SERVER_ERROR',
-            'detail' => substr((string)$e['message'], 0, 160)
+            'code' => 'SERVER_ERROR'
         ), JSON_UNESCAPED_UNICODE);
     }
 });
@@ -141,10 +142,10 @@ try {
 
     srOut(array('ok' => false, 'error' => 'اکشن نامعتبر', 'code' => 'BAD_ACTION'), 400);
 } catch (Throwable $e) {
+    @error_log('serial error: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
     srOut(array(
         'ok' => false,
         'error' => 'خطای داخلی سرویس سریال',
-        'code' => 'SERVER_ERROR',
-        'detail' => substr((string)$e->getMessage(), 0, 160)
+        'code' => 'SERVER_ERROR'
     ), 200);
 }
