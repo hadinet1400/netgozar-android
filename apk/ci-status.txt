@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  2 08:32 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  2 11:02 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -26,16 +26,16 @@ Daemon will be stopped at the end of the build
 > Task :app:checkKotlinGradlePluginConfigurationErrors
 > Task :app:generateReleaseBuildConfig
 > Task :app:checkReleaseDuplicateClasses
-> Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
 
-> Task :app:mapReleaseSourceSetPaths
-> Task :app:generateReleaseResources
+> Task :app:generateReleaseResValues
 > Task :app:extractReleaseNativeSymbolTables
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
 > Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
@@ -48,10 +48,10 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:extractProguardFiles
 > Task :app:mergeReleaseStartupProfile
 > Task :app:mergeReleaseShaders
-> Task :app:processReleaseManifestForPackage
 > Task :app:compileReleaseShaders NO-SOURCE
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
+> Task :app:processReleaseManifestForPackage
 > Task :app:compressReleaseAssets
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
@@ -113,9 +113,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 55s
+BUILD SUCCESSFUL in 3m 42s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  2 08:35 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 36M Dec  2 08:35 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 11:06 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 36M Dec  2 11:06 app/build/outputs/apk/release/app-arm64-v8a-release.apk
