@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  2 06:50 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  2 07:20 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -26,20 +26,20 @@ Daemon will be stopped at the end of the build
 > Task :app:checkKotlinGradlePluginConfigurationErrors
 > Task :app:generateReleaseBuildConfig
 > Task :app:checkReleaseDuplicateClasses
-> Task :app:generateReleaseResValues
-> Task :app:checkReleaseAarMetadata
 
 > Task :app:stripReleaseDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libgojni.so.
 
-> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
 > Task :app:extractReleaseNativeSymbolTables
-> Task :app:generateReleaseResources
+> Task :app:mapReleaseSourceSetPaths
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:generateReleaseResources
 > Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
-> Task :app:mergeReleaseResources
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
@@ -58,30 +58,47 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:sdkReleaseDependencyData
 > Task :app:validateSigningRelease
 > Task :app:writeReleaseAppMetadata
-> Task :app:writeReleaseSigningConfigVersions
 > Task :app:processReleaseResources
+> Task :app:writeReleaseSigningConfigVersions
 > Task :app:compileReleaseKotlin
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:30 'getter for isHardwareDetected: Boolean' is deprecated. Deprecated in Java
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:55 'hasEnrolledFingerprints(): Boolean' is deprecated. Deprecated in Java
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:240:21 Variable 'groupByKey' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:691:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:693:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:694:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:420:21 Variable 'groupByKey' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:871:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:873:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:874:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:129:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:152:24 Variable 'password' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:154:20 Variable 'port' initializer is redundant
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:256:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/App.kt:267:41 'ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:260:25 Name shadowed: list
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Dns.kt:308:44 Destructured parameter 'label' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Home.kt:558:9 Variable 'en' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Lock.kt:205:47 'Backspace: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Backspace
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/More.kt:84:34 'Article: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Article
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/More.kt:86:34 'Article: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Article
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/More.kt:113:34 'MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/QrScan.kt:30:9 Variable 'gallery' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Routing.kt:46:19 Parameter 'ui' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Settings.kt:200:17 Name shadowed: ctx
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/ShareQr.kt:84:9 Variable 'en' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Shop.kt:254:9 Variable 'en' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Shop.kt:63:9 Variable 'en' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Shop.kt:491:9 Variable 'en' is never used
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:80:73 Unnecessary non-null assertion (!!) on a non-null receiver of type Diagnostics.Report
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools.kt:159:9 Variable 'ctx' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:69:18 Parameter 'ui' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:70:9 Variable 'ctx' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:71:9 Variable 'en' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:165:49 'OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.OpenInNew
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:191:20 Parameter 'ui' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:229:45 'OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.OpenInNew
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:277:18 Parameter 'ui' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:410:9 Variable 'ctx' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:411:9 Variable 'en' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:432:41 'OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.OpenInNew
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:455:37 'Send: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Send
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:536:83 'Send: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Send
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:553:16 Parameter 'ui' is never used
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/ui/Tools2.kt:639:37 'OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.OpenInNew
 
 > Task :app:compileReleaseJavaWithJavac
 > Task :app:mergeReleaseGeneratedProguardFiles
@@ -96,9 +113,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 3m 21s
+BUILD SUCCESSFUL in 3m 38s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  2 06:53 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 35M Dec  2 06:53 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 07:24 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 36M Dec  2 07:24 app/build/outputs/apk/release/app-arm64-v8a-release.apk
