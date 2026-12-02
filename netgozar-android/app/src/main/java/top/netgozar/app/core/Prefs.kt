@@ -33,6 +33,11 @@ object Prefs {
 
     val hasSerial: Boolean get() = SERIAL_RE.matches(serial)
 
+    /** شمارهٔ موبایل کاربر؛ برای خرید بدون سریال و پیگیری سفارش */
+    var phone: String
+        get() = s().getString("user_phone", "").orEmpty()
+        set(v) { s().edit().putString("user_phone", v.trim()).apply() }
+
     val machineId: String
         get() {
             cachedMachineId?.let { return it }

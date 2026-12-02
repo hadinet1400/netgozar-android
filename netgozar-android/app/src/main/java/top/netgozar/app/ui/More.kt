@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Route
@@ -98,6 +99,10 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
             MoreRow(Icons.Filled.Info, tr("درباره و بروزرسانی", "About & update"),
                 tr("نسخه، هستهٔ اتصال و بروزرسانی", "Version, core and updates")) {
                 onOpen(Page.ABOUT)
+            }
+            MoreRow(Icons.Filled.PrivacyTip, tr("اطلاعات حقوقی", "Legal"),
+                tr("حریم خصوصی، شرایط استفاده و امنیت", "Privacy, terms and security")) {
+                onOpen(Page.LEGAL)
             }
         }
 

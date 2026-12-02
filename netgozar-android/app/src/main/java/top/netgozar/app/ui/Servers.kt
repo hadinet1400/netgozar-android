@@ -120,13 +120,6 @@ fun ServersScreen(ui: AppState.Ui) {
                 AppState.addLinks(text)
             }
         }
-        val fromGallery = rememberGalleryScanner { text ->
-            if (text.startsWith("http://") || text.startsWith("https://")) {
-                AppState.addSubscriptionUrl(text)
-            } else {
-                AppState.addLinks(text)
-            }
-        }
         Row(
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -148,8 +141,7 @@ fun ServersScreen(ui: AppState.Ui) {
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            LabeledBtn(Icons.Filled.QrCodeScanner, tr("اسکن", "Scan"), Modifier.weight(1f)) { scan() }
-            LabeledBtn(Icons.Filled.PhotoLibrary, tr("گالری", "Gallery"), Modifier.weight(1f)) { fromGallery() }
+            LabeledBtn(Icons.Filled.QrCodeScanner, tr("ورود QR", "Add QR"), Modifier.weight(1f)) { scan() }
             LabeledBtn(Icons.Filled.Refresh, tr("اشتراک", "Refresh"), Modifier.weight(1f)) { AppState.refreshAllSubs() }
             LabeledBtn(Icons.Filled.NetworkCheck, tr("تست همه", "Test all"), Modifier.weight(1f)) { AppState.pingAll() }
             LabeledBtn(Icons.Filled.Speed, tr("تست هسته", "Core test"), Modifier.weight(1f)) { AppState.probeSelected() }

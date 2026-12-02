@@ -281,6 +281,12 @@ if($action==='save'){
     }
     $map=array('brand'=>'app_brand','about'=>'app_about','legal'=>'app_legal','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites','servers'=>'app_default_servers');
     foreach($map as $k=>$key) if(array_key_exists($k,$in))acSave($key,$in[$k]);
+    // نسخهٔ اندروید: هر فیلد در تنظیمات جدا ذخیره می‌شود
+    if(isset($in['android']) && is_array($in['android'])){
+        $an=$in['android'];
+        $pairs=array('version'=>'android_version','url'=>'android_url','arm64'=>'android_url_arm64','arm32'=>'android_url_arm32','notes'=>'android_notes','minSdk'=>'android_min_sdk');
+        foreach($pairs as $from=>$key) if(array_key_exists($from,$an)) acSave($key,(string)$an[$from]);
+    }
     acCacheFlush();
     acOut(array('success'=>true,'config'=>acConfig()));
 }

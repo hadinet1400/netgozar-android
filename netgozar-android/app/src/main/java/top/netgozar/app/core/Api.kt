@@ -328,10 +328,21 @@ object Api {
         val legal = obj.optJSONObject("legal")
         val about = obj.optJSONObject("about")
         fun pick(key: String, sub: String): String {
-            val v = legal?.optString(key, "").orEmpty().ifBlank { about?.optString(key, "").orEmpty() }
+            // ۱) بلوک legal با کلید رشته‌ای
+            val v = legal?.optString(key, "").orEmpty()
             if (v.isNotBlank()) return v
-            val o = about?.optJSONObject(key)
-            return o?.optString(sub, "").orEmpty()
+            // ۲) بلوک legal با شیء fa/en
+            legal?.optJSONObject(key)?.optString(sub, "")?.takeIf { it.isNotBlank() }?.let { return it }
+            // ۳) بلوک about: کلید fa/en یا body (پنل همین‌ها را ذخیره می‌کند)
+            if (key == "about") {
+                about?.optString(sub, "")?.takeIf { it.isNotBlank() }?.let { return it }
+                about?.optString("about", "")?.takeIf { it.isNotBlank() }?.let { return it }
+                if (sub == "fa") about?.optString("body", "")?.takeIf { it.isNotBlank() }?.let { return it }
+            } else {
+                about?.optString(key, "")?.takeIf { it.isNotBlank() }?.let { return it }
+            }
+            // ۴) بلوک about با شیء fa/en
+            return about?.optJSONObject(key)?.optString(sub, "").orEmpty()
         }
         return SiteInfo(
             botLink = bot.ifBlank { "https://ble.ir/" },

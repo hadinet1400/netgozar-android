@@ -12,6 +12,15 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
+/** پیش‌نویس خرید: تا پیش از تأیید مدیر هیچ چیزی فعال نمی‌شود */
+data class Checkout(
+    val planId: Int,
+    val gb: Double,
+    val days: Int,
+    val amount: Int,
+    val title: String
+)
+
 /** وضعیت مشترک برنامه؛ همهٔ درخواست‌های شبکه روی Dispatchers.IO اجرا می‌شوند */
 object AppState {
     data class Ui(
@@ -43,6 +52,10 @@ object AppState {
         val loadingOrders: Boolean = false,
         val activeOrder: Orders.Created? = null,
         val sendingReceipt: Boolean = false,
+        /** پنجرهٔ خرید: انتخاب پلن، شمارهٔ موبایل و رسید */
+        val checkout: Checkout? = null,
+        val checkoutBusy: Boolean = false,
+        val checkoutError: String = "",
         // ---- عیب‌یابی / تست / لاگ ----
         val diag: Diagnostics.Report? = null,
         val diagnosing: Boolean = false,
@@ -423,30 +436,106 @@ object AppState {
         }
     }
 
-    fun buyPlan(plan: Plan) = createOrder(plan.id, 0.0)
+    fun buyPlan(plan: Plan) = openCheckout(plan.id, plan.gb, plan.days, plan.price, plan.name)
 
-    fun buyCustom(gb: Double) = createOrder(0, gb)
+    fun buyCustom(gb: Double) {
+        val perGb = flow.value.catalog.pricePerGb
+        if (perGb <= 0) {
+            toast(if (Lang.isEn()) "Custom traffic is not available" else "خرید حجم دلخواه فعلاً فعال نیست")
+            return
+        }
+        openCheckout(0, gb, 30, (gb * perGb).toInt(), if (Lang.isEn()) "Custom traffic" else "حجم دلخواه")
+    }
 
-    private fun createOrder(planId: Int, gb: Double) {
-        // خرید بدون سریال هم ممکن است؛ سفارش به شناسهٔ دستگاه بسته می‌شود
-        if (flow.value.loadingCatalog) return
-        upd { it.copy(loadingCatalog = true) }
+    /** باز کردن فرم خرید: شمارهٔ موبایل، کارت و رسید — بدون فعال‌سازی فوری */
+    fun openCheckout(planId: Int, gb: Double, days: Int, amount: Int, title: String) {
+        upd {
+            it.copy(
+                checkout = Checkout(planId, gb, days, amount, title),
+                checkoutBusy = false,
+                checkoutError = ""
+            )
+        }
+    }
+
+    fun closeCheckout() = upd { it.copy(checkout = null, checkoutBusy = false, checkoutError = "") }
+
+    fun setCheckoutError(msg: String) = upd { it.copy(checkoutError = msg) }
+
+    /**
+     * ثبت سفارش + ارسال رسید در یک مرحله.
+     * تا تأیید مدیر هیچ حجمی فعال نمی‌شود؛ سریال فقط برای پیگیری ساخته می‌شود.
+     */
+    fun submitCheckout(phoneRaw: String, receipt: ByteArray?, note: String = "") {
+        val c = flow.value.checkout ?: return
+        if (flow.value.checkoutBusy) return
+        val phone = normalizePhone(phoneRaw)
+        if (phone.isEmpty()) {
+            upd { it.copy(checkoutError = if (Lang.isEn()) "Enter a valid mobile number (09…)" else "شمارهٔ موبایل معتبر بزن (۰۹…)") }
+            return
+        }
+        if (receipt == null) {
+            upd { it.copy(checkoutError = if (Lang.isEn()) "Attach the payment receipt photo" else "عکس رسید پرداخت را انتخاب کن") }
+            return
+        }
+        Prefs.phone = phone
+        upd { it.copy(checkoutBusy = true, checkoutError = "") }
         scope.launch {
             try {
-                val o = Orders.create(planId, gb)
-                upd { it.copy(loadingCatalog = false, activeOrder = o) }
-                toast(if (Lang.isEn()) "Order created — please pay" else "سفارش ثبت شد — مبلغ را پرداخت کن")
-                loadOrders()
+                val o = Orders.create(c.planId, c.gb, phone)
+                if (Prefs.SERIAL_RE.matches(o.serial)) Prefs.serial = o.serial
+                upd { it.copy(checkoutBusy = false, checkout = null, activeOrder = o) }
                 LogBook.info("order created #${o.orderId}")
+                var receiptOk = false
+                try {
+                    Orders.sendReceipt(o.orderId, receipt, note)
+                    receiptOk = true
+                    upd { it.copy(activeOrder = null) }
+                } catch (e: Exception) {
+                    LogBook.warn("receipt failed: ${e.message}")
+                    upd {
+                        it.copy(
+                            activeOrder = o,
+                            checkoutError = (e.message ?: "").ifBlank {
+                                if (Lang.isEn()) "Receipt upload failed; try again below" else "ارسال رسید ناموفق بود؛ پایین دوباره بفرست"
+                            }
+                        )
+                    }
+                }
+                toast(
+                    when {
+                        receiptOk && Lang.isEn() -> "Order #${o.orderId} sent — waiting for admin approval"
+                        receiptOk -> "سفارش #${o.orderId} ثبت و رسید ارسال شد — منتظر تأیید مدیر"
+                        Lang.isEn() -> "Order #${o.orderId} created — send the receipt"
+                        else -> "سفارش #${o.orderId} ثبت شد — رسید را بفرست"
+                    }
+                )
+                loadOrders()
+                refreshPlan(quiet = true)
             } catch (e: Exception) {
-                upd { it.copy(loadingCatalog = false) }
-                toast(e.message ?: "ثبت سفارش ناموفق بود")
+                upd {
+                    it.copy(
+                        checkoutBusy = false,
+                        checkoutError = e.message.orEmpty().ifBlank {
+                            if (Lang.isEn()) "Could not create the order" else "ثبت سفارش ناموفق بود"
+                        }
+                    )
+                }
+                LogBook.warn("checkout failed: ${e.message}")
             }
         }
     }
 
+    /** 09123456789 / +98912… / 912… → 09123456789 */
+    fun normalizePhone(raw: String): String {
+        var d = raw.filter(Char::isDigit)
+        if (d.length == 10 && d.startsWith("9")) d = "0$d"
+        if (d.length == 12 && d.startsWith("98")) d = "0" + d.substring(2)
+        return if (Regex("^09\\d{9}$").matches(d)) d else ""
+    }
+
     fun loadOrders() {
-        if (!Prefs.hasSerial) return
+        if (!Prefs.hasSerial && Prefs.phone.isBlank()) return
         upd { it.copy(loadingOrders = true) }
         scope.launch {
             val prev = flow.value.orders.associate { it.id to it.status }

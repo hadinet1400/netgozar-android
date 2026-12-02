@@ -191,9 +191,11 @@ fun SettingsScreen(ui: AppState.Ui) {
         // ---- قفل برنامه ----
         NgCard(title = if (en) "App lock" else "قفل برنامه", icon = Icons.Filled.Lock) {
             var lockOn by remember { mutableStateOf(AppLock.enabled()) }
-            var method by remember { mutableStateOf(AppLock.method()) }
+            var method by remember { mutableStateOf(AppLock.activeMethod()) }
             var pinDraft by remember { mutableStateOf("") }
+            var pinConfirm by remember { mutableStateOf("") }
             var patternDraft by remember { mutableStateOf("") }
+            var patternFirst by remember { mutableStateOf("") }
             var bioOn by remember { mutableStateOf(AppLock.biometricOn()) }
             val ctx = LocalContext.current
 
@@ -217,22 +219,46 @@ fun SettingsScreen(ui: AppState.Ui) {
                     ),
                     mono = true
                 )
+                Spacer(Modifier.height(6.dp))
+                NgTextField(
+                    value = pinConfirm,
+                    onValueChange = { pinConfirm = it.filter(Char::isDigit).take(4) },
+                    placeholder = if (en) "Repeat the PIN" else "پین را دوباره بزن",
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                    ),
+                    mono = true
+                )
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(if (en) "Save PIN" else "ذخیرهٔ پین", modifier = Modifier.fillMaxWidth()) {
-                    if (pinDraft.length != 4) {
-                        AppState.toast(if (en) "PIN must be 4 digits" else "پین باید چهار رقم باشد")
-                    } else {
-                        AppLock.setPin(pinDraft)
-                        AppLock.setMethod("pin")
-                        lockOn = true
-                        pinDraft = ""
-                        AppState.toast(if (en) "PIN saved" else "پین ذخیره شد")
+                    when {
+                        pinDraft.length != 4 ->
+                            AppState.toast(if (en) "PIN must be 4 digits" else "پین باید چهار رقم باشد")
+                        pinDraft != pinConfirm ->
+                            AppState.toast(if (en) "PINs do not match" else "دو پین یکسان نیستند")
+                        else -> {
+                            AppLock.setPin(pinDraft)
+                            AppLock.setMethod("pin")
+                            lockOn = true
+                            pinDraft = ""
+                            pinConfirm = ""
+                            if (AppLock.biometricAvailable(ctx)) {
+                                AppLock.setBiometric(true)
+                                bioOn = true
+                            }
+                            AppState.toast(if (en) "PIN saved" else "پین ذخیره شد")
+                        }
                     }
                 }
             } else {
                 Text(
-                    if (en) "Draw the pattern you want to use (at least 4 dots)."
-                    else "الگویی که می‌خواهی را بکش (حداقل ۴ نقطه).",
+                    if (patternFirst.isEmpty()) {
+                        if (en) "Draw the pattern you want to use (at least 4 dots)."
+                        else "الگویی که می‌خواهی را بکش (حداقل ۴ نقطه)."
+                    } else {
+                        if (en) "Draw the same pattern again to confirm."
+                        else "همان الگو را دوباره بکش تا تأیید شود."
+                    },
                     fontSize = 11.sp, color = NG.Muted
                 )
                 Spacer(Modifier.height(8.dp))
@@ -240,11 +266,24 @@ fun SettingsScreen(ui: AppState.Ui) {
                     PatternLock(
                         error = false,
                         onDone = { seq ->
-                            patternDraft = seq
-                            AppLock.setPattern(seq)
-                            AppLock.setMethod("pattern")
-                            lockOn = true
-                            AppState.toast(if (en) "Pattern saved" else "الگو ذخیره شد")
+                            if (patternFirst.isEmpty()) {
+                                patternFirst = seq
+                                AppState.toast(if (en) "Draw it again" else "دوباره بکش")
+                            } else if (patternFirst == seq) {
+                                patternDraft = seq
+                                AppLock.setPattern(seq)
+                                AppLock.setMethod("pattern")
+                                lockOn = true
+                                patternFirst = ""
+                                if (AppLock.biometricAvailable(ctx)) {
+                                    AppLock.setBiometric(true)
+                                    bioOn = true
+                                }
+                                AppState.toast(if (en) "Pattern saved" else "الگو ذخیره شد")
+                            } else {
+                                patternFirst = ""
+                                AppState.toast(if (en) "Patterns do not match — start again" else "الگوها یکی نیستند — از اول بکش")
+                            }
                         }
                     )
                 }
@@ -273,17 +312,22 @@ fun SettingsScreen(ui: AppState.Ui) {
             if (AppLock.hasAnyLock()) {
                 Spacer(Modifier.height(6.dp))
                 GhostButton(if (en) "Remove lock" else "حذف قفل", modifier = Modifier.fillMaxWidth(), danger = true) {
-                    AppLock.setEnabled(false)
+                    AppLock.clearAll()
                     lockOn = false
                     bioOn = false
+                    patternFirst = ""
                     AppState.toast(if (en) "Lock removed" else "قفل برداشته شد")
                 }
             }
             if (AppLock.biometricAvailable(ctx)) {
                 Spacer(Modifier.height(8.dp))
                 SwitchRow(if (en) "Fingerprint unlock" else "باز کردن با اثر انگشت", bioOn) {
-                    bioOn = it
-                    AppLock.setBiometric(it)
+                    if (it && !AppLock.hasAnyLock()) {
+                        AppState.toast(if (en) "Set a PIN or pattern first" else "اول پین یا الگو بگذار")
+                    } else {
+                        bioOn = it
+                        AppLock.setBiometric(it)
+                    }
                 }
             } else {
                 Spacer(Modifier.height(6.dp))
