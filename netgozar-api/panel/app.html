@@ -127,6 +127,7 @@ tbody tr:last-child td{border-bottom:0}
   <button data-tab="about">ℹ️ درباره ما</button>
   <button data-tab="shop">🛒 فروشگاه و خرید</button>
   <button data-tab="mobile">📱 اپلیکیشن موبایل</button>
+  <button data-tab="tickets">🎫 پشتیبانی و خطاها</button>
 </div>
 
 <section id="tab-overview">
@@ -271,8 +272,10 @@ tbody tr:last-child td{border-bottom:0}
     <h3>نسخهٔ اندروید و بروزرسانی</h3>
     <div class="hint">این مقادیر در صفحهٔ «درباره و بروزرسانی» برنامه نشان داده می‌شوند و برنامه از همین‌جا بروزرسانی می‌شود.</div>
     <div class="row">
-      <label class="f"><span>آخرین نسخه</span><input type="text" id="mVer" dir="ltr" placeholder="2.6.0"></label>
+      <label class="f"><span>آخرین نسخه</span><input type="text" id="mVer" dir="ltr" placeholder="2.8.0"></label>
       <label class="f"><span>حداقل نسخهٔ اندروید (API)</span><input type="text" id="mMin" dir="ltr" placeholder="24"></label>
+      <label class="f"><span>هدیهٔ نصب (گیگ)</span><input type="text" id="mTrialGb" dir="ltr" placeholder="1"></label>
+      <label class="f"><span>مدت هدیه (روز)</span><input type="text" id="mTrialDays" dir="ltr" placeholder="30"></label>
     </div>
     <label class="f" style="margin-bottom:12px"><span>لینک دانلود (نسخهٔ اصلی)</span><input type="text" id="mUrl" dir="ltr"></label>
     <div class="row">
@@ -313,6 +316,22 @@ tbody tr:last-child td{border-bottom:0}
   </div>
 
   <div class="card">
+    <h3>حمایت مالی از برنامه</h3>
+    <div class="hint">این کارت در صفحهٔ «اشتراک من» و تنظیمات برنامه نمایش داده می‌شود.</div>
+    <div class="row">
+      <label class="f"><span>نمایش دکمه</span><input type="text" id="dEnabled" dir="ltr" placeholder="1 یا 0"></label>
+      <label class="f"><span>عنوان</span><input type="text" id="dTitle" placeholder="حمایت از NetGozar"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>متن</span><textarea id="dText" rows="3"></textarea></label>
+    <div class="row">
+      <label class="f"><span>شماره کارت</span><input type="text" id="dCard" dir="ltr"></label>
+      <label class="f"><span>نام صاحب حساب</span><input type="text" id="dHolder"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>لینک (اختیاری)</span><input type="text" id="dLink" dir="ltr" placeholder="https://..."></label>
+    <button class="btn p" id="btnSaveDonate">💾 ذخیره حمایت مالی</button>
+  </div>
+
+  <div class="card">
     <h3>میان‌بر</h3>
     <div class="row">
       <button class="btn g sm" data-jump="brand">🏷 برند و پشتیبانی</button>
@@ -320,6 +339,20 @@ tbody tr:last-child td{border-bottom:0}
       <button class="btn g sm" data-jump="shop">🛒 فروشگاه و خرید</button>
       <button class="btn g sm" data-jump="devices">💻 دستگاه‌ها</button>
     </div>
+  </div>
+</section>
+
+<section id="tab-tickets" hidden>
+  <div class="card">
+    <div class="row">
+      <h3 style="flex:1 1 240px;margin:0">تیکت‌های کاربران و گزارش خطا</h3>
+      <button class="btn g sm" id="btnReloadTickets">🔄 بروزرسانی</button>
+      <button class="btn g sm" data-tfilter="open">باز</button>
+      <button class="btn g sm" data-tfilter="closed">بسته</button>
+      <button class="btn g sm" data-tfilter="">همه</button>
+    </div>
+    <div class="hint">پاسخ‌ها از طریق ربات بله به کاربر ارسال می‌شوند (اگر کاربر ربات را استارت کرده باشد) و در برنامه هم دیده می‌شوند.</div>
+    <div id="ticketList" style="margin-top:12px"></div>
   </div>
 </section>
 
@@ -370,8 +403,10 @@ function boot(){$('loginView').hidden=true;$('appView').hidden=false;loadStats()
 
 function setTab(t){
   S.tab=t;
-  ['overview','devices','brand','about','shop'].forEach(function(x){$('tab-'+x).hidden=(x!==t)});
+  ['overview','devices','brand','about','shop','mobile','tickets'].forEach(function(x){var e=$('tab-'+x);if(e)e.hidden=(x!==t)});
   document.querySelectorAll('.tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t)});
+  if(t==='tickets' && typeof loadTickets==='function') loadTickets();
+  if(t==='mobile') loadCfg();
 }
 
 function loadStats(){
@@ -521,6 +556,7 @@ function fillForms(){
   // ---- بخش موبایل ----
   var an=d.android||{}, lg2=d.legal||{}, a2=d.about||{};
   SV('mVer',an.version);SV('mMin',an.minSdk);SV('mUrl',an.url);SV('mArm64',an.arm64);SV('mArm32',an.arm32);SV('mNotes',an.notes);
+  var trl=d.trial||{};SV('mTrialGb',trl.gb);SV('mTrialDays',trl.days);
   var pickLegal=function(k,sub){
     var o=(lg2&&typeof lg2[k]==='object')?lg2[k]:null;
     if(o&&o[sub])return o[sub];
@@ -534,6 +570,9 @@ function fillForms(){
   if(!abf&&typeof a2.body==='string')abf=a2.body;
   SV('mAboutFa',abf);SV('mAboutEn',abe);
   SV('mServers',JSON.stringify(d.servers||[],null,1));
+  var dn=d.donate||{};
+  SV('dEnabled',dn.enabled?'1':'0');SV('dTitle',dn.title);SV('dText',dn.text);
+  SV('dCard',dn.card);SV('dHolder',dn.holder);SV('dLink',dn.link);
   SV('aChange',JSON.stringify(a.changelog||[],null,2));
   SV('aLinks',JSON.stringify(a.links||[],null,2));
   SV('pCard',p.card);SV('pHolder',p.holder);SV('pNote',p.note);
@@ -620,8 +659,60 @@ $('btnSaveAbout').addEventListener('click',function(){
       security:{fa:V('lSecurityFa'),en:V('lSecurityEn')}}},'درباره ما ذخیره شد ✅');
   }catch(e){toast(e.message,'er')}
 });
+$('btnSaveDonate').addEventListener('click',function(){
+  saveCfg({donate:{enabled:V('dEnabled')==='1',title:V('dTitle'),text:V('dText'),card:V('dCard'),holder:V('dHolder'),link:V('dLink')}},'حمایت مالی ذخیره شد ✅');
+});
+var TFILTER='open';
+document.querySelectorAll('[data-tfilter]').forEach(function(b){b.addEventListener('click',function(){TFILTER=b.dataset.tfilter;loadTickets()})});
+$('btnReloadTickets').addEventListener('click',loadTickets);
+function loadTickets(){
+  var box=$('ticketList');
+  if(!box)return;
+  box.innerHTML='<div class="hint">در حال دریافت…</div>';
+  var path='/routes/admin.php?action=tickets'+(TFILTER?'&status='+TFILTER:'');
+  fetch(API+path,{headers:token?{'Authorization':'Bearer '+token}:{},cache:'no-store'}).then(function(r){return r.json()}).then(function(rows){
+    if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="hint">تیکتی در این فهرست نیست.</div>';return}
+    var h='';
+    rows.forEach(function(t){
+      var isErr=t.kind==='error';
+      h+='<div class="card" style="margin-bottom:12px;border-color:'+(isErr?'var(--dg)':'var(--ln)')+'">';
+      h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
+      h+='<b>#'+t.id+'</b>';
+      h+='<span class="tag '+(t.status==='open'?'ok':'')+'">'+(t.status==='open'?'باز':'بسته')+'</span>';
+      h+='<span class="tag">'+(isErr?'🐞 خطا':'💬 تیکت')+'</span>';
+      if(t.serial_key||t.user_serial)h+='<span class="mono" style="font-size:11px">'+E(t.serial_key||t.user_serial)+'</span>';
+      if(t.phone)h+='<span class="mono" style="font-size:11px">'+E(t.phone)+'</span>';
+      if(t.username)h+='<span style="font-size:11px">'+E(t.username)+'</span>';
+      h+='<span style="flex:1"></span><span class="hint" style="margin:0">'+fdt(t.created_at)+'</span></div>';
+      if(t.subject)h+='<div style="margin-top:6px;font-weight:bold">'+E(t.subject)+'</div>';
+      h+='<div style="margin-top:6px;white-space:pre-wrap;font-size:12.5px">'+E(t.message)+'</div>';
+      var reps=t.replies||[];
+      if(reps.length){
+        h+='<div style="margin-top:10px;border-top:1px dashed var(--ln);padding-top:8px">';
+        reps.forEach(function(r){
+          h+='<div style="margin-bottom:6px;font-size:12px"><span class="tag '+(r.admin?'ok':'')+'">'+(r.admin?'مدیر':'کاربر')+'</span> '+E(r.text)+'</div>';
+        });
+        h+='</div>';
+      }
+      h+='<div class="row" style="margin-top:8px"><label class="f" style="flex:1 1 260px"><textarea rows="2" id="treply'+t.id+'" placeholder="پاسخ…"></textarea></label>';
+      h+='<button class="btn p sm" data-treply="'+t.id+'">📤 ارسال پاسخ</button>';
+      h+='<button class="btn d sm" data-tclose="'+t.id+'">🔒 بستن</button></div>';
+      h+='</div>';
+    });
+    box.innerHTML=h;
+    box.querySelectorAll('[data-treply]').forEach(function(b){b.addEventListener('click',function(){
+      var id=b.dataset.treply;var ta=$('treply'+id);var txt=ta?ta.value.trim():'';
+      if(!txt){toast('متن پاسخ خالی است','er');return}
+      req('/routes/admin.php','ticket-reply',{id:Number(id),text:txt}).then(function(r){toast(r.bale?'پاسخ ارسال شد و در بله رفت ✅':'پاسخ ذخیره شد ✅','ok');loadTickets()}).catch(function(e){toast(e.message,'er')});
+    })});
+    box.querySelectorAll('[data-tclose]').forEach(function(b){b.addEventListener('click',function(){
+      req('/routes/admin.php','ticket-close',{id:Number(b.dataset.tclose)}).then(function(){toast('بسته شد','ok');loadTickets()}).catch(function(e){toast(e.message,'er')});
+    })});
+  }).catch(function(e){box.innerHTML='<div class="hint">دریافت ناموفق: '+E(e.message)+'</div>'});
+}
 $('btnSaveMobileVer').addEventListener('click',function(){
-  saveCfg({android:{version:V('mVer'),minSdk:V('mMin'),url:V('mUrl'),arm64:V('mArm64'),arm32:V('mArm32'),notes:V('mNotes')}},'نسخهٔ موبایل ذخیره شد ✅');
+  saveCfg({android:{version:V('mVer'),minSdk:V('mMin'),url:V('mUrl'),arm64:V('mArm64'),arm32:V('mArm32'),notes:V('mNotes')},
+    trial:{gb:V('mTrialGb'),days:V('mTrialDays')}},'نسخهٔ موبایل ذخیره شد ✅');
 });
 $('btnSaveLegal').addEventListener('click',function(){
   var legal={privacy:{fa:V('mPrivacyFa'),en:V('mPrivacyEn')},terms:{fa:V('mTermsFa'),en:V('mTermsEn')},security:{fa:V('mSecurityFa'),en:V('mSecurityEn')}};

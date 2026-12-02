@@ -1251,6 +1251,49 @@ class BaleBotService
      * اطلاع به مدیران دربارهٔ سفارش تازه از سایت (رسید روی سرور ذخیره شده است).
      * از سایت صدا زده می‌شود تا مدیر همان‌جا در بله تأیید کند.
      */
+    /** ارسال یک متن ساده (بدون دکمه) به یک چت */
+    private function sendText($chatId, $text)
+    {
+        return $this->call('sendMessage', array(
+            'chat_id' => $chatId,
+            'text' => $text,
+            'parse_mode' => 'HTML',
+            'disable_web_page_preview' => true,
+        ));
+    }
+
+    /** ارسال یک متن ساده به همهٔ مدیران ثبت‌شده در پنل */
+    public static function notifyAdminsText($text)
+    {
+        try {
+            $ids = trim((string)getSetting('admin_bale_ids', ''));
+            if ($ids === '') return false;
+            $bot = new self();
+            $ok = false;
+            foreach (preg_split('/[,\s]+/', $ids) as $aid) {
+                $aid = trim((string)$aid);
+                if ($aid === '') continue;
+                if ($bot->sendText($aid, $text) !== null) $ok = true;
+            }
+            return $ok;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /** ارسال پیام به یک کاربر بله (پاسخ پشتیبانی) */
+    public static function sendToBaleUser($chatId, $text)
+    {
+        try {
+            $chatId = trim((string)$chatId);
+            if ($chatId === '') return false;
+            $bot = new self();
+            return $bot->sendText($chatId, $text) !== null;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     public static function notifyAdminsSiteOrder($orderId, $source = 'site')
     {
         try {

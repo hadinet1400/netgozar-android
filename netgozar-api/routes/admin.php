@@ -332,7 +332,9 @@ function ngAllowed(): array {
         // نسخه و بروزرسانی مخصوص اندروید — از پنل قابل تنظیم
         'android_version','android_url','android_url_arm64','android_url_arm32','android_notes','android_min_sdk',
         // سرورهای پیش‌فرض و لینک اشتراک عمومی — تا کاربر تازه‌وارد بدون لینک نماند
-        'app_default_servers','app_subscription_url');
+        'app_default_servers','app_subscription_url',
+        // حمایت مالی و متن‌های آن — از تب موبایل پنل
+        'app_donate');
 }
 function ngCacheGet($k, $ttl) {
     $f = ngDir() . '/' . md5($k) . '.json';
@@ -937,6 +939,54 @@ try {
             ngLog($admin['id'],'rules_saved'); ngCacheFlush(); ngJson(array('success'=>true));
         }
 
+        case 'tickets': {
+            require_once __DIR__.'/../services/SupportService.php';
+            SupportService::schema();
+            $status = ngStr($_GET, 'status', '');
+            $where = in_array($status, array('open','closed'), true) ? 'WHERE t.status = ?' : '';
+            $sql = "SELECT t.*, u.username, u.serial_key AS user_serial, u.bale_user_id FROM ng_tickets t LEFT JOIN ng_users u ON u.id = t.user_id $where ORDER BY t.id DESC LIMIT 200";
+            $st = ngDb()->prepare($sql);
+            $st->execute($where ? array($status) : array());
+            $rows = $st->fetchAll();
+            foreach ($rows as &$r) {
+                $r['replies'] = SupportService::replies($r);
+                unset($r['meta']);
+            }
+            unset($r);
+            ngJson($rows);
+        }
+        case 'ticket-detail': {
+            require_once __DIR__.'/../services/SupportService.php';
+            $id = ngInt($_GET['id'] ?? 0);
+            $st = ngDb()->prepare('SELECT * FROM ng_tickets WHERE id = ? LIMIT 1');
+            $st->execute(array($id));
+            $r = $st->fetch();
+            if (!$r) ngJson(array('error' => 'تیکت پیدا نشد.'), 404);
+            $r['replies'] = SupportService::replies($r);
+            ngJson($r);
+        }
+        case 'ticket-reply': {
+            require_once __DIR__.'/../services/SupportService.php';
+            $i = ngBody();
+            $id = ngInt($i['id'] ?? 0);
+            $text = trim((string)($i['text'] ?? ''));
+            if (!$id || $text === '') ngJson(array('error' => 'متن پاسخ لازم است.'), 400);
+            SupportService::addReply($id, $text, true);
+            $st = ngDb()->prepare('SELECT * FROM ng_tickets WHERE id = ? LIMIT 1');
+            $st->execute(array($id));
+            $t = $st->fetch();
+            $sent = false;
+            if ($t) $sent = SupportService::notifyUser($t, $text);
+            ngLog(null, 'ticket_replied', '#' . $id);
+            ngJson(array('success' => true, 'bale' => $sent));
+        }
+        case 'ticket-close': {
+            require_once __DIR__.'/../services/SupportService.php';
+            $id = ngInt(ngBody()['id'] ?? 0);
+            if (!$id) ngJson(array('error' => 'شناسه لازم است.'), 400);
+            ngQ("UPDATE ng_tickets SET status='closed', updated_at=NOW() WHERE id=?", array($id));
+            ngJson(array('success' => true));
+        }
         case 'plans': ngJson(ngTable('ng_plans') ? ngDb()->query('SELECT * FROM ng_plans ORDER BY sort_order ASC,id ASC')->fetchAll() : array());
         case 'create-plan': {
             $i=ngBody(); $n=ngStr($i,'name'); $gb=ngFlt($i['traffic_gb'] ?? 0); $pr=ngInt($i['price_toman'] ?? 0);

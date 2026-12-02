@@ -123,6 +123,45 @@ try {
         ));
     }
 
+    /**
+     * بازیابی سریال با شمارهٔ موبایل — برای کاربری که سریال را فراموش کرده.
+     * فقط روی همان شمارهٔ ثبت‌شده کار می‌کند و سقف درخواست دارد.
+     */
+    if ($action === 'recover') {
+        ngRateLimit('rec-ip:' . ngClientIp(), 10, 3600);
+        $input = srInput();
+        $phoneRaw = preg_replace('/\D+/', '', (string)($input['phone'] ?? ''));
+        if (strlen($phoneRaw) === 10 && $phoneRaw[0] === '9') $phoneRaw = '0' . $phoneRaw;
+        if (strlen($phoneRaw) === 12 && substr($phoneRaw, 0, 2) === '98') $phoneRaw = '0' . substr($phoneRaw, 2);
+        $machineId = trim((string)($input['machine_id'] ?? ''));
+        if (!preg_match('/^09\d{9}$/', $phoneRaw)) {
+            srOut(array('ok' => false, 'error' => 'شمارهٔ موبایل معتبر بزن (۰۹…)', 'code' => 'BAD_INPUT'), 400);
+        }
+        if (!preg_match(MID_RE, $machineId)) {
+            srOut(array('ok' => false, 'error' => 'درخواست نامعتبر است', 'code' => 'BAD_INPUT'), 400);
+        }
+        ngRateLimit('rec-ph:' . $phoneRaw, 8, 3600);
+        try {
+            $st = getDb()->prepare('SELECT serial_key FROM ng_users WHERE phone = ? ORDER BY id ASC LIMIT 1');
+            $st->execute(array($phoneRaw));
+            $key = strtoupper(trim((string)$st->fetchColumn()));
+        } catch (Throwable $e) {
+            $key = '';
+        }
+        if ($key === '' || !preg_match(SERIAL_RE, $key)) {
+            srOut(array('ok' => false, 'error' => 'با این شماره سریالی پیدا نشد. اگر خریدی، از پشتیبانی پیام بده.', 'code' => 'NOT_FOUND'), 404);
+        }
+        $result = validateSerial($key, $machineId);
+        if (empty($result['valid'])) {
+            list($safe, $code) = srReason(isset($result['error']) ? $result['error'] : '', true);
+            srOut(array('ok' => false, 'error' => $safe, 'code' => $code), 403);
+        }
+        logAction(null, 'serial_recovered', 'key=' . substr($key, 0, 7) . '…');
+        $result['ok'] = true;
+        $result['serial'] = $key;
+        srOut($result);
+    }
+
     if ($action === 'status') {
         ngRateLimit('st:' . ngClientIp(), 30, 60);
         $input = srInput();

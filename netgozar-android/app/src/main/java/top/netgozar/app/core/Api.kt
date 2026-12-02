@@ -315,7 +315,17 @@ object Api {
         val aboutEn: String = "",
         val contact: String = "",
         val privacyUrl: String = "",
-        val termsUrl: String = ""
+        val termsUrl: String = "",
+        /** کارت حمایت مالی؛ از پنل مدیریت می‌شود */
+        val donateEnabled: Boolean = false,
+        val donateTitle: String = "",
+        val donateText: String = "",
+        val donateCard: String = "",
+        val donateHolder: String = "",
+        val donateLink: String = "",
+        /** حجم و مدت هدیهٔ نصب */
+        val trialGb: Double = 1.0,
+        val trialDays: Int = 30
     )
 
     fun siteInfo(): SiteInfo {
@@ -327,6 +337,8 @@ object Api {
         // متن‌های حقوقی: هم از بلوک legal و هم از about (کلیدهای fa/en)
         val legal = obj.optJSONObject("legal")
         val about = obj.optJSONObject("about")
+        val donate = obj.optJSONObject("donate")
+        val trial = obj.optJSONObject("trial")
         fun pick(key: String, sub: String): String {
             // ۱) بلوک legal با کلید رشته‌ای
             val v = legal?.optString(key, "").orEmpty()
@@ -359,8 +371,125 @@ object Api {
             aboutEn = pick("about", "en"),
             contact = legal?.optString("contact", "").orEmpty().ifBlank { obj.optString("supportChatLink", "") },
             privacyUrl = legal?.optString("privacyUrl", "").orEmpty(),
-            termsUrl = legal?.optString("termsUrl", "").orEmpty()
+            termsUrl = legal?.optString("termsUrl", "").orEmpty(),
+            donateEnabled = donate?.optBoolean("enabled", false) ?: false,
+            donateTitle = donate?.optString("title", "").orEmpty(),
+            donateText = donate?.optString("text", "").orEmpty(),
+            donateCard = donate?.optString("card", "").orEmpty(),
+            donateHolder = donate?.optString("holder", "").orEmpty(),
+            donateLink = donate?.optString("link", "").orEmpty(),
+            trialGb = trial?.optDouble("gb", 1.0) ?: 1.0,
+            trialDays = trial?.optInt("days", 30) ?: 30
         )
+    }
+
+    /* ---------------- هدیهٔ نصب ---------------- */
+
+    data class Trial(val serial: String, val gb: Double, val days: Int, val existing: Boolean)
+
+    /** هدیهٔ ۱ گیگ برای همین دستگاه؛ اگر قبلاً گرفته باشد همان سریال برمی‌گردد */
+    fun appTrial(): Trial {
+        val body = JSONObject()
+            .put("machine_id", Prefs.machineId)
+            .put("install_id", Prefs.installId)
+            .toString()
+        val (res, obj) = callRoute("app-trial.php", "POST", body, 30000)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null) throw ApiError("پاسخ سرور نامعتبر بود")
+        if (!obj.optBoolean("ok", false)) throw ApiError(obj.optString("error", "دریافت هدیه ناموفق بود"))
+        return Trial(
+            serial = obj.optString("serial", ""),
+            gb = obj.optDouble("gb", 0.0),
+            days = obj.optInt("days", 0),
+            existing = obj.optBoolean("existing", false)
+        )
+    }
+
+    /** بازیابی سریال با شمارهٔ موبایل */
+    fun recoverSerial(phone: String): String {
+        val body = JSONObject()
+            .put("phone", phone)
+            .put("machine_id", Prefs.machineId)
+            .toString()
+        val (res, obj) = callRoute("serial.php?action=recover", "POST", body, 25000)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null) throw ApiError("پاسخ سرور نامعتبر بود")
+        if (!obj.optBoolean("ok", false)) throw ApiError(obj.optString("error", "سریالی با این شماره پیدا نشد"))
+        val serial = obj.optString("serial", "").uppercase()
+        if (!Prefs.SERIAL_RE.matches(serial)) throw ApiError("سرور سریال معتبر برنگرداند")
+        return serial
+    }
+
+    /* ---------------- پشتیبانی و گزارش خطا ---------------- */
+
+    data class TicketReply(val text: String, val admin: Boolean, val at: Long)
+    data class Ticket(
+        val id: Int,
+        val kind: String,
+        val subject: String,
+        val message: String,
+        val status: String,
+        val unread: Boolean,
+        val createdAt: String,
+        val replies: List<TicketReply>
+    )
+
+    private fun supportBody(): JSONObject {
+        val b = JSONObject().put("machine_id", Prefs.machineId)
+        if (Prefs.SERIAL_RE.matches(Prefs.serial)) b.put("serial", Prefs.serial)
+        if (Prefs.phone.isNotBlank()) b.put("phone", Prefs.phone)
+        return b
+    }
+
+    fun sendTicket(subject: String, message: String, kind: String = "support", meta: String = ""): Int {
+        val body = supportBody()
+            .put("kind", kind)
+            .put("subject", subject)
+            .put("message", message)
+        if (meta.isNotBlank()) body.put("meta", meta)
+        val (res, obj) = callRoute("support.php?action=create", "POST", body.toString(), 30000)
+        if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
+        if (obj == null || !obj.optBoolean("ok", false)) {
+            val msg = obj?.optString("error", "").orEmpty()
+            throw ApiError(msg.ifBlank { "ارسال پیام ناموفق بود" })
+        }
+        return obj.optInt("ticket_id", 0)
+    }
+
+    fun replyTicket(id: Int, message: String): Boolean {
+        val body = supportBody().put("ticket_id", id).put("message", message)
+        val (res, obj) = callRoute("support.php?action=reply", "POST", body.toString(), 25000)
+        return res.error.isEmpty() && obj != null && obj.optBoolean("ok", false)
+    }
+
+    fun tickets(): List<Ticket> {
+        val (res, obj) = callRoute("support.php?action=list", "POST", supportBody().toString(), 25000)
+        if (res.error.isNotEmpty() || obj == null || !obj.optBoolean("ok", false)) return emptyList()
+        val arr = obj.optJSONArray("tickets") ?: return emptyList()
+        val out = ArrayList<Ticket>()
+        for (i in 0 until arr.length()) {
+            val t = arr.optJSONObject(i) ?: continue
+            val reps = ArrayList<TicketReply>()
+            t.optJSONArray("replies")?.let { ra ->
+                for (k in 0 until ra.length()) {
+                    val r = ra.optJSONObject(k) ?: continue
+                    reps.add(TicketReply(r.optString("text", ""), r.optBoolean("admin", false), r.optLong("at", 0L)))
+                }
+            }
+            out.add(
+                Ticket(
+                    id = t.optInt("id", 0),
+                    kind = t.optString("kind", "support"),
+                    subject = t.optString("subject", ""),
+                    message = t.optString("message", ""),
+                    status = t.optString("status", "open"),
+                    unread = t.optBoolean("unread", false),
+                    createdAt = t.optString("created_at", ""),
+                    replies = reps
+                )
+            )
+        }
+        return out
     }
 
     private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")

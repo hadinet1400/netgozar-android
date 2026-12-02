@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -68,7 +69,8 @@ fun HomeScreen(
     ui: AppState.Ui,
     vpn: VpnState.Snapshot,
     onToggle: () -> Unit,
-    onGoServers: () -> Unit
+    onGoServers: () -> Unit,
+    onGoAccount: () -> Unit = onGoServers
 ) {
     val en = Lang.isEn()
     val selected = ui.servers.firstOrNull { it.id == ui.selectedId } ?: ui.servers.firstOrNull()
@@ -77,6 +79,14 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
     ) {
         Spacer(Modifier.height(4.dp))
+
+        // ---- بنر هدیهٔ تحریم‌شکن ----
+        if (ui.showTrialBanner) {
+            TrialBanner(gb = ui.trialGb, onClose = { AppState.dismissTrialBanner() })
+        }
+
+        // ---- پایداری اینترنت ----
+        StabilityCard(ui)
 
         // ---- IP فعلی و IP تونل ----
         NgCard(title = tr("آدرس IP", "IP address")) {
@@ -254,7 +264,7 @@ fun HomeScreen(
                         text = stringResource(R.string.buy),
                         icon = Icons.Filled.ShoppingCart,
                         modifier = Modifier.weight(1f)
-                    ) { onGoServers() }
+                    ) { onGoAccount() }
                 }
             }
         }
@@ -487,5 +497,103 @@ private fun SessionTimer(since: Long) {
         Dot(NG.Teal, 6.dp)
         Spacer(Modifier.width(6.dp))
         Text(text, style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal), color = NG.Muted)
+    }
+}
+
+/** بنر خوش‌آمد هدیهٔ ۱ گیگ */
+@Composable
+private fun TrialBanner(gb: Double, onClose: () -> Unit) {
+    val en = Lang.isEn()
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(NG.Teal.copy(alpha = 0.22f), NG.Cyan.copy(alpha = 0.10f), NG.Surface)
+                )
+            )
+            .border(1.dp, NG.Teal.copy(alpha = 0.45f), shape)
+            .padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                    .background(NG.Teal.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.CardGiftcard, null, tint = NG.Teal, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (en) "Your anti-sanction plan is active" else "اشتراک تحریم‌شکن شما فعال شد",
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NG.Text
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    if (en) "${fmtGb(gb)} GB gift is ready — connect and browse freely."
+                    else "${fmtGb(gb)} گیگ هدیه آماده است — وصل شو و راحت استفاده کن.",
+                    fontSize = 11.5.sp, color = NG.Muted
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(28.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("✕", fontSize = 12.sp, color = NG.Muted)
+            }
+        }
+    }
+}
+
+/** کارت کوتاه پایداری اینترنت */
+@Composable
+private fun StabilityCard(ui: AppState.Ui) {
+    val en = Lang.isEn()
+    val score = ui.stabilityScore
+    val tone = when {
+        score < 0 -> NG.Faint
+        score >= 75 -> NG.Ok
+        score >= 45 -> NG.Amber
+        else -> NG.Danger
+    }
+    NgCard(title = tr("پایداری اینترنت این دستگاه", "Connection stability"), icon = Icons.Filled.NetworkCheck) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when {
+                        ui.stabilityRunning -> tr("در حال سنجش…", "Measuring…")
+                        score < 0 -> tr("هنوز سنجیده نشده", "Not measured yet")
+                        score >= 75 -> tr("پایدار", "Stable")
+                        score >= 45 -> tr("نوسان دارد", "Unstable")
+                        else -> tr("ضعیف", "Weak")
+                    },
+                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = tone
+                )
+                val q = ui.stability
+                if (q != null && q.ok) {
+                    Text(
+                        tr("پینگ ${q.avgMs} · جیتر ${q.jitterMs} · افت ${q.lossPct}%",
+                            "Ping ${q.avgMs} · jitter ${q.jitterMs} · loss ${q.lossPct}%"),
+                        fontSize = 10.5.sp, color = NG.Muted
+                    )
+                }
+            }
+            if (score >= 0) {
+                Box(
+                    Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
+                        .background(tone.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) { Text("$score", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = tone) }
+                Spacer(Modifier.width(10.dp))
+            }
+            MiniButton(tr("سنجش", "Check"), Icons.Filled.Refresh) { AppState.checkStability() }
+        }
     }
 }

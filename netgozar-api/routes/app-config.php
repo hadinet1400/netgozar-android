@@ -235,6 +235,24 @@ function acConfig(){
         'payment'=>array('card'=>acGet('card_number',''),'holder'=>acGet('card_holder',''),'note'=>(string)(acJson('app_payment',array())['note'] ?? 'پس از کارت‌به‌کارت، رسید را در ربات بفرستید.'),'pricePerGb'=>(int)acGet('price_per_gb','0'),'minCustomGb'=>(float)acGet('min_custom_gb','1')),
         'buySteps'=>$steps,
         'sanctionSites'=>acJson('app_sanction_sites',array()),
+        // حمایت مالی از برنامه — از پنل مدیریت می‌شود
+        'donate'=>(function(){
+            $d=acJson('app_donate',array());
+            if(!is_array($d))$d=array();
+            return array(
+                'enabled'=>!empty($d['enabled']),
+                'title'=>(string)($d['title'] ?? 'حمایت از NetGozar'),
+                'text'=>(string)($d['text'] ?? ''),
+                'card'=>(string)($d['card'] ?? ''),
+                'holder'=>(string)($d['holder'] ?? ''),
+                'link'=>(string)($d['link'] ?? ''),
+            );
+        })(),
+        'trial'=>array(
+            'gb'=>(float)acGet('trial_traffic_gb', acGet('default_traffic_gb','1')),
+            'days'=>(int)acGet('trial_days', acGet('free_serial_days','30')),
+            'auto'=>acGet('trial_auto_assign','1')==='1',
+        ),
         'servers'=>array_values(array_unique(array_filter($__servers,function($v){return is_string($v)&&$v!=='';}))),
         'subscriptionUrl'=>acGet('app_subscription_url',''),
         'landing'=>$landing,
@@ -283,6 +301,11 @@ if($action==='save'){
     }
     $map=array('brand'=>'app_brand','about'=>'app_about','legal'=>'app_legal','support'=>'app_support','payment'=>'app_payment','buySteps'=>'app_buy_steps','plans'=>'app_plans_override','sanctionSites'=>'app_sanction_sites','servers'=>'app_default_servers');
     foreach($map as $k=>$key) if(array_key_exists($k,$in))acSave($key,$in[$k]);
+    // هدیهٔ نصب: حجم و مدت
+    if(isset($in['trial']) && is_array($in['trial'])){
+        if(isset($in['trial']['gb'])) acSave('trial_traffic_gb',(string)max(0,(float)$in['trial']['gb']));
+        if(isset($in['trial']['days'])) acSave('trial_days',(string)max(1,(int)$in['trial']['days']));
+    }
     // نسخهٔ اندروید: هر فیلد در تنظیمات جدا ذخیره می‌شود
     if(isset($in['android']) && is_array($in['android'])){
         $an=$in['android'];
