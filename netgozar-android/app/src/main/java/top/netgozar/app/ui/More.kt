@@ -36,6 +36,10 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +49,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Prefs
 
 @Composable
 fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
 
-        // ---- حمایت مالی: اول «بیشتر» ----
+        // ---- تم روشن/تیره: بالای «بیشتر» ----
+        ThemeSwitchCard()
+
+        // ---- حمایت مالی ----
         DonateCard(ui)
 
         NgCard(title = tr("تنظیمات اتصال", "Connection settings")) {
@@ -124,6 +132,47 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
         }
 
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** تغییر سریع تم از بالای «بیشتر» */
+@Composable
+private fun ThemeSwitchCard() {
+    var mode by remember { mutableStateOf(Prefs.themeMode) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    NgCard(title = tr("تم برنامه", "App theme"), icon = Icons.Filled.Settings) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("system", tr("سیستم", "System"), "A"),
+                Triple("light", tr("روشن", "Light"), "☀"),
+                Triple("dark", tr("تیره", "Dark"), "☾")
+            ).forEach { (id, label, symbol) ->
+                val on = mode == id
+                val shape = RoundedCornerShape(12.dp)
+                Row(
+                    Modifier.weight(1f)
+                        .clip(shape)
+                        .background(if (on) NG.Teal.copy(alpha = 0.18f) else NG.Glass)
+                        .border(1.dp, if (on) NG.Teal.copy(alpha = 0.45f) else NG.Line2, shape)
+                        .clickable {
+                            mode = id
+                            Prefs.themeMode = id
+                            NgThemeState.mode = id
+                            (ctx as? android.app.Activity)?.recreate()
+                        }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(symbol, fontSize = 13.sp, color = if (on) NG.Teal else NG.Faint)
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        label, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                        color = if (on) NG.Warm else NG.Muted, maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 

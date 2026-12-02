@@ -55,6 +55,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,18 +94,15 @@ fun ShopScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
 
         ToolsStatus(ui, vpn.running)
         NetCheckCard(ui)
-        SitePingCard(ui)
+        AccessCard(ui)
         BestDnsCard(ui)
-        PortCard(ui)
 
         // ---- تحریم‌شکن و دانلود ----
         NgCard(title = tr("تحریم‌شکن و دانلود", "Unblock & download"), icon = Icons.Filled.Download) {
-            HubRow(Icons.Filled.Public, tr("بررسی دامنه", "Domain check"),
-                tr("ببین یک سایت باز است یا تحریم شده", "See whether a site is open or blocked")) { onOpen(Page.DOMAIN) }
             HubRow(Icons.Filled.Download, tr("دانلود از سایت تحریمی", "Download from a blocked site"),
                 tr("اول تحریم‌شکن را روشن کن، بعد لینک را باز کن", "Turn the tunnel on, then open the link")) { onOpen(Page.DOWNLOAD) }
-            HubRow(Icons.Filled.Language, tr("سایت‌های تحریمی", "Blocked sites"),
-                tr("فهرست آماده با وضعیت باز یا بسته", "Built-in list with open/blocked status")) { onOpen(Page.SANCTION) }
+            HubRow(Icons.Filled.Language, tr("سایت‌های تحریمی و سایت‌های من", "Blocked sites & my sites"),
+                tr("فهرست آماده، سایت‌های خودت و وضعیت باز یا بسته", "Built-in list, your own sites and open/blocked status")) { onOpen(Page.SANCTION) }
         }
 
         SecurityCard(ui, vpn.running, onOpen)
@@ -258,183 +259,251 @@ private fun NetCheckCard(ui: AppState.Ui) {
     }
 }
 
-/* ==================== تست پورت ==================== */
+/* ==================== بررسی دسترسی (ادغام دامنه، سایت‌ها و پورت) ==================== */
 
 @Composable
-private fun PortCard(ui: AppState.Ui) {
+private fun AccessCard(ui: AppState.Ui) {
     val en = Lang.isEn()
-    var host by remember { mutableStateOf("") }
-    var portText by remember { mutableStateOf("443") }
-    NgCard(title = tr("تست پورت", "Port test"), icon = Icons.Filled.Language) {
-        Text(
-            tr("بررسی می‌کند یک دامنه روی پورت مشخص از مسیر فعلی باز است یا نه؛ برای پیدا کردن علت باز نشدن سایت مفید است.",
-                "Checks whether a domain opens on a given port from the current route; useful to find why a site fails."),
-            fontSize = 11.5.sp, color = NG.Muted
-        )
-        Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                NgTextField(
-                    value = host,
-                    onValueChange = { host = it },
-                    placeholder = tr("مثلاً example.com", "e.g. example.com"),
-                    mono = true, fontSize = 11.5.sp
-                )
-            }
-            Box(Modifier.width(78.dp)) {
-                NgTextField(
-                    value = portText,
-                    onValueChange = { portText = it.filter(Char::isDigit).take(5) },
-                    placeholder = "443",
-                    mono = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    fontSize = 12.sp
-                )
-            }
-        }
-        Spacer(Modifier.height(9.dp))
-        PrimaryButton(
-            text = if (ui.portRunning) tr("در حال تست…", "Testing…") else tr("تست پورت", "Test port"),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !ui.portRunning && host.isNotBlank()
-        ) {
-            val p = portText.toIntOrNull() ?: 443
-            AppState.runPortTest(host.trim(), p)
-        }
-        ui.portResult?.let { r ->
-            Spacer(Modifier.height(9.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(if (r.open) NG.Ok else NG.Danger, 8.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (r.open) tr("پورت ${r.port} باز است · ${r.ms} ms", "Port ${r.port} is open · ${r.ms} ms")
-                    else tr("پورت ${r.port} بسته است", "Port ${r.port} is closed"),
-                    fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
-                    color = if (r.open) NG.Ok else NG.Danger
-                )
-            }
-        }
-    }
-}
+    var tab by remember { mutableStateOf("sites") }
 
-@Composable
-private fun MiniMetric(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(11.dp)
-    Row(
-        modifier
-            .clip(shape)
-            .background(NG.Void.copy(alpha = 0.35f))
-            .border(1.dp, NG.Line, shape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, fontSize = 10.sp, color = NG.Faint, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = tone, maxLines = 1)
-    }
-}
-
-/* ==================== پینگ سایت‌ها ==================== */
-
-@Composable
-private fun SitePingCard(ui: AppState.Ui) {
-    val en = Lang.isEn()
-    var selected by remember { mutableStateOf(setOf("instagram", "youtube", "telegram", "openai")) }
-    var custom by remember { mutableStateOf(listOf<Pair<String, String>>()) }
-    var input by remember { mutableStateOf("") }
-
-    NgCard(title = tr("تست دسترسی سایت‌ها", "Site reachability"), icon = Icons.Filled.Public) {
-        Text(
-            tr("سایت‌های پرکاربرد را انتخاب کن تا ببینیم از مسیر فعلی باز می‌شوند یا نه.",
-                "Pick common sites to see whether they open on the current route."),
-            fontSize = 11.5.sp, color = NG.Muted
-        )
-        Spacer(Modifier.height(9.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            NetTools.sites.forEach { s ->
-                val on = selected.contains(s.key)
-                Pill(if (en) s.en else s.fa, on) {
-                    selected = if (on) selected - s.key else selected + s.key
-                }
-            }
-        }
-        Spacer(Modifier.height(9.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                NgTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    placeholder = tr("سایت خودت، مثلاً example.com", "Your own site, e.g. example.com"),
-                    fontSize = 11.5.sp
-                )
-            }
-            Spacer(Modifier.width(7.dp))
-            MiniButton(tr("افزودن", "Add"), null, NG.Teal) {
-                val host = input.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
-                if (host.contains('.')) {
-                    custom = custom + (host to host)
-                    input = ""
-                } else {
-                    AppState.toast(tr("آدرس معتبر بزن", "Enter a valid address"))
-                }
-            }
-        }
-        if (custom.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            custom.forEach { (label, host) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, fontSize = 11.sp, color = NG.Muted, modifier = Modifier.weight(1f), maxLines = 1)
-                    MiniButton(tr("حذف", "Remove"), null, NG.Danger) { custom = custom.filter { it.second != host } }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        PrimaryButton(
-            text = if (ui.sitePingRunning) tr("در حال تست…", "Testing…") else tr("تست دسترسی", "Test reachability"),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !ui.sitePingRunning && (selected.isNotEmpty() || custom.isNotEmpty())
-        ) {
-            val list = NetTools.sites.filter { selected.contains(it.key) }
-                .map { (if (en) it.en else it.fa) to it.host } + custom
-            AppState.pingSites(list)
-        }
-
-        if (ui.sitePings.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            ui.sitePings.forEach { r ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(if (r.ok) NG.Ok else NG.Danger, 7.dp)
-                    Spacer(Modifier.width(7.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(r.label, fontSize = 11.5.sp, color = NG.Text, maxLines = 1)
-                        Text(r.host, fontSize = 9.sp, color = NG.Faint, maxLines = 1)
-                    }
+    NgCard(title = tr("بررسی دسترسی", "Access check"), icon = Icons.Filled.Public) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                "sites" to tr("سایت‌ها", "Sites"),
+                "domain" to tr("دامنهٔ دلخواه", "Custom domain"),
+                "port" to tr("پورت", "Port")
+            ).forEach { (id, label) ->
+                val on = tab == id
+                val shape = RoundedCornerShape(10.dp)
+                Box(
+                    Modifier.weight(1f)
+                        .clip(shape)
+                        .background(if (on) NG.Teal.copy(alpha = 0.16f) else NG.Glass)
+                        .border(1.dp, if (on) NG.Teal.copy(alpha = 0.45f) else NG.Line2, shape)
+                        .clickable { tab = id }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        if (r.ok) "${r.ms} ms" else tr("بسته", "blocked"),
-                        fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
-                        color = if (r.ok) NG.Ok else NG.Danger
+                        label, fontSize = 10.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                        color = if (on) NG.Teal else NG.Muted, maxLines = 1
                     )
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+
+        when (tab) {
+            "sites" -> SitePingBody(ui, en)
+            "domain" -> DomainCheckBody(en)
+            else -> PortBody(ui, en)
+        }
     }
 }
 
 @Composable
-private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
-    val shape = CircleShape
-    Box(
-        Modifier
-            .clip(shape)
-            .background(if (on) NG.Teal.copy(alpha = 0.18f) else NG.Glass)
-            .border(1.dp, if (on) NG.Teal.copy(alpha = 0.55f) else NG.Line2, shape)
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+private fun SitePingBody(ui: AppState.Ui, en: Boolean) {
+    var selected by remember { mutableStateOf(setOf("instagram", "youtube", "telegram", "openai")) }
+    var custom by remember { mutableStateOf(listOf<Pair<String, String>>()) }
+    var input by remember { mutableStateOf("") }
+
+    Text(
+        tr("سایت‌های پرکاربرد را انتخاب کن تا ببینیم از مسیر فعلی باز می‌شوند یا نه.",
+            "Pick common sites to see whether they open on the current route."),
+        fontSize = 11.5.sp, color = NG.Muted
+    )
+    Spacer(Modifier.height(9.dp))
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(label, fontSize = 10.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-            color = if (on) NG.Teal else NG.Muted, maxLines = 1)
+        NetTools.sites.forEach { s ->
+            val on = selected.contains(s.key)
+            Pill(if (en) s.en else s.fa, on) {
+                selected = if (on) selected - s.key else selected + s.key
+            }
+        }
+    }
+    Spacer(Modifier.height(9.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            NgTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = tr("سایت خودت، مثلاً example.com", "Your own site, e.g. example.com"),
+                fontSize = 11.5.sp
+            )
+        }
+        Spacer(Modifier.width(7.dp))
+        MiniButton(tr("افزودن", "Add"), null, NG.Teal) {
+            val host = input.trim().removePrefix("https://").removePrefix("http://").substringBefore('/')
+            if (host.contains('.')) {
+                custom = custom + (host to host)
+                input = ""
+            } else {
+                AppState.toast(tr("آدرس معتبر بزن", "Enter a valid address"))
+            }
+        }
+    }
+    if (custom.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        custom.forEach { (label, host) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, fontSize = 11.sp, color = NG.Muted, modifier = Modifier.weight(1f), maxLines = 1)
+                MiniButton(tr("حذف", "Remove"), null, NG.Danger) { custom = custom.filter { it.second != host } }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    PrimaryButton(
+        text = if (ui.sitePingRunning) tr("در حال تست…", "Testing…") else tr("تست دسترسی", "Test reachability"),
+        modifier = Modifier.fillMaxWidth(),
+        enabled = !ui.sitePingRunning && (selected.isNotEmpty() || custom.isNotEmpty())
+    ) {
+        val list = NetTools.sites.filter { selected.contains(it.key) }
+            .map { (if (en) it.en else it.fa) to it.host } + custom
+        AppState.pingSites(list)
+    }
+    if (ui.sitePings.isNotEmpty()) {
+        Spacer(Modifier.height(10.dp))
+        ui.sitePings.forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (r.ok) NG.Ok else NG.Danger, 7.dp)
+                Spacer(Modifier.width(7.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.label, fontSize = 11.5.sp, color = NG.Text, maxLines = 1)
+                    Text(r.host, fontSize = 9.sp, color = NG.Faint, maxLines = 1)
+                }
+                Text(
+                    if (r.ok) "${r.ms} ms" else tr("بسته", "blocked"),
+                    fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                    color = if (r.ok) NG.Ok else NG.Danger
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DomainCheckBody(en: Boolean) {
+    val vpn by VpnState.flow.collectAsState()
+    var input by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<Boolean?>(null) }
+    var domain by remember { mutableStateOf("") }
+    var added by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun check() {
+        val d = top.netgozar.app.core.SiteRules.normalize(input)
+        if (d == null) {
+            AppState.toast(tr("آدرس معتبر بزن", "Enter a valid address"))
+            return
+        }
+        domain = d; added = false; running = true; open = null
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                try { IpInfo.reachable(d, 8000) } catch (_: Exception) { false }
+            }
+            open = r; running = false
+        }
+    }
+
+    Text(
+        tr("نام سایت را بزن تا ببینیم از مسیر فعلی باز می‌شود یا نه.",
+            "Enter a site to see whether it opens on the current route."),
+        fontSize = 11.5.sp, color = NG.Muted
+    )
+    Spacer(Modifier.height(9.dp))
+    NgTextField(value = input, onValueChange = { input = it },
+        placeholder = tr("مثلاً openai.com", "e.g. openai.com"), mono = true)
+    Spacer(Modifier.height(9.dp))
+    PrimaryButton(
+        text = if (running) tr("در حال بررسی…", "Checking…") else tr("بررسی", "Check"),
+        modifier = Modifier.fillMaxWidth(), enabled = !running
+    ) { check() }
+
+    if (domain.isNotBlank() && !running) {
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(domain, fontSize = 12.sp, color = NG.Text, modifier = Modifier.weight(1f), maxLines = 1)
+            when (open) {
+                null -> Text("—", fontSize = 11.sp, color = NG.Faint)
+                true -> Text(tr("باز", "open"), fontSize = 11.sp, color = NG.Ok, fontWeight = FontWeight.Bold)
+                false -> Text(tr("بسته", "blocked"), fontSize = 11.sp, color = NG.Danger, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            when {
+                open == true && vpn.running -> tr("این سایت از تونل باز می‌شود.", "This site opens through the tunnel.")
+                open == true -> tr("این سایت مستقیم باز می‌شود؛ تحریم نیست.", "This site opens directly; it is not blocked.")
+                open == false && !vpn.running -> tr("مستقیم بسته است؛ اول تحریم‌شکن را روشن کن.", "Blocked directly; turn the tunnel on first.")
+                else -> tr("حتی از تونل هم باز نشد؛ سرور یا مسیر را عوض کن.", "It did not open even through the tunnel; try another server.")
+            },
+            fontSize = 10.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (open == false && !added) {
+                GhostButton(
+                    text = tr("همیشه از تونل", "Always via tunnel"),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    AppState.addSite(domain); added = true
+                    AppState.toast(tr("اضافه شد", "Added"))
+                }
+            }
+            GhostButton(
+                text = tr("باز کردن", "Open"), icon = Icons.Filled.OpenInNew,
+                modifier = Modifier.weight(1f)
+            ) { openUrlSafe("https://$domain/") }
+        }
+    }
+}
+
+@Composable
+private fun PortBody(ui: AppState.Ui, en: Boolean) {
+    var host by remember { mutableStateOf("") }
+    var portText by remember { mutableStateOf("443") }
+    Text(
+        tr("باز بودن یک پورت روی دامنه را از مسیر فعلی بررسی می‌کند.",
+            "Checks whether a port on a domain is open on the current route."),
+        fontSize = 11.5.sp, color = NG.Muted
+    )
+    Spacer(Modifier.height(9.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            NgTextField(value = host, onValueChange = { host = it },
+                placeholder = tr("مثلاً example.com", "e.g. example.com"), mono = true, fontSize = 11.5.sp)
+        }
+        Box(Modifier.width(78.dp)) {
+            NgTextField(
+                value = portText, onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                placeholder = "443", mono = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), fontSize = 12.sp
+            )
+        }
+    }
+    Spacer(Modifier.height(9.dp))
+    PrimaryButton(
+        text = if (ui.portRunning) tr("در حال تست…", "Testing…") else tr("تست پورت", "Test port"),
+        modifier = Modifier.fillMaxWidth(), enabled = !ui.portRunning && host.isNotBlank()
+    ) {
+        AppState.runPortTest(host.trim(), portText.toIntOrNull() ?: 443)
+    }
+    ui.portResult?.let { r ->
+        Spacer(Modifier.height(9.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Dot(if (r.open) NG.Ok else NG.Danger, 8.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (r.open) tr("پورت ${r.port} باز است · ${r.ms} ms", "Port ${r.port} is open · ${r.ms} ms")
+                else tr("پورت ${r.port} بسته است", "Port ${r.port} is closed"),
+                fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+                color = if (r.open) NG.Ok else NG.Danger
+            )
+        }
     }
 }
 
@@ -1004,6 +1073,7 @@ fun CheckoutDialog(ui: AppState.Ui) {
     val ctx = LocalContext.current
     val en = Lang.isEn()
     var phone by remember(c) { mutableStateOf(Prefs.phone.ifBlank { "" }) }
+    var email by remember(c) { mutableStateOf(Prefs.recoverEmail) }
     var note by remember(c) { mutableStateOf("") }
     var picked by remember(c) { mutableStateOf<ByteArray?>(null) }
     var pickedName by remember(c) { mutableStateOf("") }
@@ -1078,6 +1148,16 @@ fun CheckoutDialog(ui: AppState.Ui) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     mono = true
                 )
+                Spacer(Modifier.height(9.dp))
+                Text(tr("ایمیل (اختیاری — برای بازیابی سریال)", "Email (optional — for serial recovery)"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
+                Spacer(Modifier.height(5.dp))
+                NgTextField(
+                    value = email,
+                    onValueChange = { email = it.trim() },
+                    placeholder = "name@example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    mono = true
+                )
                 Spacer(Modifier.height(12.dp))
                 Text(tr("عکس رسید پرداخت", "Payment receipt photo"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
                 Spacer(Modifier.height(5.dp))
@@ -1116,7 +1196,7 @@ fun CheckoutDialog(ui: AppState.Ui) {
             PrimaryButton(
                 text = if (ui.checkoutBusy) tr("در حال ثبت…", "Sending…") else tr("ثبت سفارش و ارسال رسید", "Submit & send receipt"),
                 enabled = !ui.checkoutBusy
-            ) { AppState.submitCheckout(phone, picked, note) }
+            ) { AppState.submitCheckout(phone, picked, note, email) }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = { AppState.closeCheckout() }) {

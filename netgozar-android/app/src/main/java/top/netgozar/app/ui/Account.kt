@@ -61,6 +61,7 @@ fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     val en = Lang.isEn()
     var serial by remember { mutableStateOf(Prefs.serial) }
     var phone by remember { mutableStateOf(Prefs.phone) }
+    var email by remember { mutableStateOf(Prefs.recoverEmail) }
     val plan = ui.plan
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
@@ -163,25 +164,34 @@ fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
         // ---- بازیابی سریال با شمارهٔ موبایل ----
         NgCard(title = tr("سریال را فراموش کردی؟", "Forgot your serial?"), icon = Icons.Filled.VpnKey) {
             Text(
-                tr("شمارهٔ موبایلی که با آن خرید کرده‌ای را بزن؛ سریال دوباره روی همین دستگاه فعال می‌شود.",
-                    "Enter the mobile number you bought with; the serial is reactivated on this device."),
+                tr("شمارهٔ موبایل یا ایمیل خرید را بزن؛ سریال دوباره روی همین دستگاه فعال می‌شود. یکی از دو کافی است.",
+                    "Enter the mobile number or email you bought with; the serial is reactivated on this device. Either one is enough."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
             Spacer(Modifier.height(10.dp))
             NgTextField(
                 value = phone,
                 onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' } },
-                placeholder = "09123456789",
+                placeholder = tr("شمارهٔ موبایل (۰۹…)", "Mobile number (09…)"),
                 keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                mono = true
+            )
+            Spacer(Modifier.height(7.dp))
+            NgTextField(
+                value = email,
+                onValueChange = { email = it.trim() },
+                placeholder = tr("ایمیل خرید (اختیاری)", "Purchase email (optional)"),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
                 mono = true
             )
             Spacer(Modifier.height(8.dp))
             PrimaryButton(
                 text = if (ui.recoverBusy) tr("در حال بازیابی…", "Recovering…") else tr("بازیابی سریال", "Recover serial"),
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !ui.recoverBusy
+                enabled = !ui.recoverBusy && (phone.isNotBlank() || email.isNotBlank())
             ) {
-                AppState.recoverSerial(phone)
+                Prefs.recoverEmail = email.trim()
+                AppState.recoverSerial(phone, email)
                 serial = Prefs.serial
             }
         }

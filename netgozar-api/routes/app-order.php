@@ -272,6 +272,12 @@ function aoCreate()
     if ($orderId > 0 && $ph !== '') {
         try { $db->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($ph, $orderId)); } catch (Throwable $e) {}
     }
+    // ایمیل اختیاری: برای بازیابی سریال با ایمیل هم استفاده می‌شود
+    $em = strtolower(trim((string)($in['email'] ?? '')));
+    if ($em !== '' && filter_var($em, FILTER_VALIDATE_EMAIL)) {
+        try { $db->exec('ALTER TABLE ng_users ADD COLUMN `email` VARCHAR(190) NULL'); } catch (Throwable $e) {}
+        try { $db->prepare('UPDATE ng_users SET email = ? WHERE id = ?')->execute(array($em, (int)$u['id'])); } catch (Throwable $e) {}
+    }
     if ($orderId <= 0) aoOut(array('ok' => false, 'error' => 'ثبت سفارش ناموفق بود؛ دوباره تلاش کنید.'), 500);
 
     $code = aoCodeFor($orderId);

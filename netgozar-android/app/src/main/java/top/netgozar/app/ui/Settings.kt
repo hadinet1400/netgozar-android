@@ -390,16 +390,53 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
         // ---- عیب‌یابی ----
         NgCard(title = if (en) "Diagnostics" else "عیب‌یابی", icon = Icons.Filled.Cloud) {
             Text(
-                if (en) "Check whether the app can reach the subscription server."
-                else "بررسی کن که برنامه به سرور اشتراک دسترسی دارد یا نه.",
+                if (en) "Checks DNS, connection, the service, your server and the subscription link, step by step."
+                else "DNS، اتصال، سرویس، سرور و لینک اشتراک را مرحله‌به‌مرحله بررسی می‌کند.",
                 fontSize = 11.5.sp, color = NG.Muted
             )
             Spacer(Modifier.height(10.dp))
             GhostButton(
-                text = stringResource(R.string.check_site),
+                text = if (ui.diagnosing) (if (en) "Checking…" else "در حال بررسی…")
+                       else (if (en) "Run full check" else "شروع بررسی کامل"),
                 icon = Icons.Filled.Cloud,
-                modifier = Modifier.fillMaxWidth()
-            ) { AppState.checkSite() }
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !ui.diagnosing
+            ) { AppState.runDiagnostics() }
+
+            ui.diag?.let { rep ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (rep.ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                        null,
+                        tint = if (rep.ok) NG.Ok else NG.Danger,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        rep.summary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (rep.ok) NG.Ok else NG.Danger
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                rep.steps.forEach { st ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Dot(if (st.ok) NG.Ok else NG.Danger, 6.dp)
+                        Spacer(Modifier.width(7.dp))
+                        Text(st.title, fontSize = 11.5.sp, color = NG.Text, modifier = Modifier.weight(1f))
+                        Text(
+                            st.detail, fontSize = 10.5.sp,
+                            color = if (st.ok) NG.Muted else NG.Danger,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    text = if (en) "Send report to support" else "ارسال گزارش به پشتیبانی",
+                    modifier = Modifier.fillMaxWidth()
+                ) { AppState.sendErrorReport() }
+            }
         }
 
         // ---- نسخهٔ برنامه ----

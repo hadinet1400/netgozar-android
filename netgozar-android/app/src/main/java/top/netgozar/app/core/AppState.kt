@@ -211,6 +211,52 @@ object AppState {
         upd { it.copy(showTrialBanner = false) }
     }
 
+    /**
+     * اعمال فوری DNS روی گوشی.
+     *
+     * DNS گوشی فقط از راه تونل (VpnService) قابل تغییر است؛ پس اگر تونل
+     * روشن باشد یک بار قطع/وصل می‌شود تا آدرس‌های تازه اعمال شوند.
+     * اگر تونل خاموش باشد فقط ذخیره می‌شود و بار بعدی اتصال اثر می‌کند.
+     */
+    fun applyDnsNow() {
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (!st.running && !st.connecting) {
+            toast(if (Lang.isEn()) "Saved — it applies on the next connect" else "ذخیره شد — با اتصال بعدی اعمال می‌شود")
+            return
+        }
+        scope.launch {
+            val ctx = appCtx ?: return@launch
+            val srv = Prefs.selected()
+            val wasDns = st.dnsOnly
+            withContext(Dispatchers.Main) {
+                if (wasDns) top.netgozar.app.vpn.DnsOnlyService.stop(ctx)
+                else top.netgozar.app.vpn.TunnelService.stop(ctx)
+            }
+            kotlinx.coroutines.delay(900)
+            withContext(Dispatchers.Main) {
+                if (wasDns) top.netgozar.app.vpn.DnsOnlyService.start(ctx)
+                else if (srv != null) top.netgozar.app.vpn.TunnelService.start(ctx, srv.id)
+            }
+            toast(if (Lang.isEn()) "DNS applied — reconnecting" else "DNS اعمال شد — اتصال دوباره برقرار می‌شود")
+        }
+    }
+
+    /** DNS فعال روی دستگاه؛ برای نمایش «اعمال شده» در صفحهٔ DNS */
+    fun appliedDnsLabel(): String {
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        val p = DnsCatalog.byId(Prefs.dnsProviderId)
+        val primary = Prefs.dnsPrimary.ifBlank { p?.primary.orEmpty() }
+        val secondary = Prefs.dnsSecondary.ifBlank { p?.secondary.orEmpty() }
+        val name = p?.name ?: primary
+        val addrs = listOf(primary, secondary).filter { it.isNotBlank() }.joinToString(" · ")
+        val suffix = when {
+            st.running && st.dnsOnly -> if (Lang.isEn()) " (server-free mode)" else " (حالت بدون سرور)"
+            st.running -> if (Lang.isEn()) " (tunnel)" else " (تونل)"
+            else -> if (Lang.isEn()) " (not connected)" else " (اتصال برقرار نیست)"
+        }
+        return if (addrs.isBlank()) name + suffix else "$name — $addrs$suffix"
+    }
+
     /* ---------------- ابزارهای شبکه ---------------- */
 
     /** DNSهایی که گوشی همین حالا استفاده می‌کند */
@@ -544,19 +590,24 @@ object AppState {
 
     /* ---------------- بازیابی سریال ---------------- */
 
-    fun recoverSerial(phone: String) {
+    fun recoverSerial(phone: String, email: String = "") {
         if (flow.value.recoverBusy) return
         val p = normalizePhone(phone)
-        if (p.isEmpty()) {
-            toast(if (Lang.isEn()) "Enter a valid mobile number" else "شمارهٔ موبایل معتبر بزن")
+        val em = email.trim().lowercase()
+        if (p.isEmpty() && em.isEmpty()) {
+            toast(if (Lang.isEn()) "Enter your mobile number or email" else "شمارهٔ موبایل یا ایمیل خرید را بزن")
+            return
+        }
+        if (em.isNotEmpty() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(em)) {
+            toast(if (Lang.isEn()) "Enter a valid email" else "ایمیل معتبر نیست")
             return
         }
         upd { it.copy(recoverBusy = true) }
         scope.launch {
             try {
-                val serial = Api.recoverSerial(p)
+                val serial = Api.recoverSerial(p, em)
                 Prefs.serial = serial
-                Prefs.phone = p
+                if (p.isNotEmpty()) Prefs.phone = p
                 upd { it.copy(recoverBusy = false) }
                 toast(if (Lang.isEn()) "Serial recovered" else "سریال بازیابی شد")
                 refreshPlan(quiet = true)
@@ -904,7 +955,7 @@ object AppState {
      * ثبت سفارش + ارسال رسید در یک مرحله.
      * تا تأیید مدیر هیچ حجمی فعال نمی‌شود؛ سریال فقط برای پیگیری ساخته می‌شود.
      */
-    fun submitCheckout(phoneRaw: String, receipt: ByteArray?, note: String = "") {
+    fun submitCheckout(phoneRaw: String, receipt: ByteArray?, note: String = "", emailRaw: String = "") {
         val c = flow.value.checkout ?: return
         if (flow.value.checkoutBusy) return
         val phone = normalizePhone(phoneRaw)
@@ -917,10 +968,16 @@ object AppState {
             return
         }
         Prefs.phone = phone
+        val em = emailRaw.trim().lowercase()
+        if (em.isNotEmpty() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(em)) {
+            upd { it.copy(checkoutError = if (Lang.isEn()) "Enter a valid email" else "ایمیل معتبر نیست") }
+            return
+        }
+        if (em.isNotEmpty()) Prefs.recoverEmail = em
         upd { it.copy(checkoutBusy = true, checkoutError = "") }
         scope.launch {
             try {
-                val o = Orders.create(c.planId, c.gb, phone)
+                val o = Orders.create(c.planId, c.gb, phone, em)
                 if (Prefs.SERIAL_RE.matches(o.serial)) Prefs.serial = o.serial
                 upd { it.copy(checkoutBusy = false, checkout = null, activeOrder = o) }
                 LogBook.info("order created #${o.orderId}")
@@ -1100,6 +1157,59 @@ object AppState {
      * پینگ همهٔ سرورها؛ در پایان کم‌پینگ‌ترین سرور خودکار انتخاب می‌شود
      * تا کاربر لازم نباشد دستی بگردد.
      */
+    /** پینگ یک سرور؛ نتیجه همان‌جا در فهرست به‌روز می‌شود */
+    fun pingOne(id: String) {
+        val s = flow.value.servers.firstOrNull { it.id == id } ?: return
+        scope.launch {
+            val q = try {
+                NetQuality.measure(s.address, s.port.coerceAtLeast(1), 4, 1500)
+            } catch (_: Exception) { null }
+            val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+            upd {
+                it.copy(
+                    pings = it.pings + (s.id to ms),
+                    pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
+                    pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
+                )
+            }
+        }
+    }
+
+    /** پینگ همهٔ سرورهای یک گروه؛ سریع‌ترین همان گروه انتخاب می‌شود */
+    fun pingGroup(name: String) {
+        if (flow.value.pinging) return
+        val list = flow.value.servers.filter { it.group == name }
+        if (list.isEmpty()) return
+        upd { it.copy(pinging = true) }
+        scope.launch {
+            val results = HashMap<String, Long>()
+            list.forEach { s ->
+                val q = try {
+                    NetQuality.measure(s.address, s.port.coerceAtLeast(1), 3, 1500)
+                } catch (_: Exception) { null }
+                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                if (ms > 0) results[s.id] = ms
+                upd {
+                    it.copy(
+                        pings = it.pings + (s.id to ms),
+                        pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
+                        pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
+                    )
+                }
+            }
+            upd { it.copy(pinging = false) }
+            val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
+            if (best != null) {
+                toast(
+                    if (Lang.isEn()) "Fastest in group: ${best.value} ms"
+                    else "سریع‌ترین این گروه: ${best.value} میلی‌ثانیه"
+                )
+            } else {
+                toast(if (Lang.isEn()) "No server in this group answered" else "هیچ سروری در این گروه جواب نداد")
+            }
+        }
+    }
+
     fun pingAll() {
         if (flow.value.pinging) return
         upd { it.copy(pinging = true) }

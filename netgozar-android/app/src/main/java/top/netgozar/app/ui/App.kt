@@ -139,6 +139,8 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
         }
     }
     val snack = remember { SnackbarHostState() }
+    // موقعیت اسکرول هر صفحه جدا نگه داشته می‌شود تا با برگشت، از همان‌جا ادامه پیدا کند
+    val pageStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) { AppState.boot() }
     // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
@@ -210,6 +212,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
             }
         ) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
+                pageStates.SaveableStateProvider(page.name) {
                 when (page) {
                     Page.HOME -> HomeScreen(
                         ui, vpn, onToggleVpn,
@@ -237,6 +240,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
                     Page.HELP -> HelpScreen(ui)
                     Page.DOMAIN -> DomainScreen(ui, onToggleVpn)
                     Page.DOWNLOAD -> DownloadScreen(ui, onToggleVpn)
+                }
                 }
             }
         }

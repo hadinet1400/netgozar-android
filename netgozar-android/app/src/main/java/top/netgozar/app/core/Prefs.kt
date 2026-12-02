@@ -61,6 +61,11 @@ object Prefs {
         get() = s().getLong("usage_other_bytes", 0L)
         set(v) = s().edit().putLong("usage_other_bytes", v).apply()
 
+    /** ایمیل خرید؛ برای بازیابی سریال */
+    var recoverEmail: String
+        get() = s().getString("recover_email", "").orEmpty()
+        set(v) { s().edit().putString("recover_email", v.trim().lowercase()).apply() }
+
     /** شمارهٔ موبایل کاربر؛ برای خرید بدون سریال و پیگیری سفارش */
     var phone: String
         get() = s().getString("user_phone", "").orEmpty()

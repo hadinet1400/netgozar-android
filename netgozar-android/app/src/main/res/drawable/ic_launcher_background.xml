@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- پس‌زمینهٔ آیکون: گرادیان سبزآبی به سرمه‌ای — جای رنگ مشکی قبلی -->
+<!-- پس‌زمینهٔ آیکون: همان آبی لوگو تا لبه‌های آیکونٔ تطبیقی یکدست بماند -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <gradient
-        android:angle="315"
-        android:startColor="#FF0E3A44"
-        android:centerColor="#FF0B2233"
-        android:endColor="#FF07131F"
-        android:type="linear" />
+    <solid android:color="#FF098AFB" />
 </shape>

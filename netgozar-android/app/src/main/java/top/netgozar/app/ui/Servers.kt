@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
@@ -91,7 +92,15 @@ fun ServersScreen(ui: AppState.Ui) {
             it.address.contains(query, true) ||
             it.type.contains(query, true) ||
             it.group.contains(query, true)
-    }
+    }.sortedWith(
+        compareByDescending<Server> { it.favorite }
+            .thenBy { s ->
+                // پس از تست پینگ، سریع‌ترین سرور اول می‌آید
+                val p = ui.pings[s.id]
+                if (p != null && p > 0) p else Long.MAX_VALUE
+            }
+            .thenBy { it.name.lowercase() }
+    )
 
     val pages = if (matches.isEmpty()) 1 else (matches.size + PAGE_SIZE - 1) / PAGE_SIZE
     val cur = page.coerceIn(0, pages - 1)
@@ -175,6 +184,37 @@ fun ServersScreen(ui: AppState.Ui) {
             Spacer(Modifier.weight(1f))
         }
 
+        // ---- ستاره‌دارها: همیشه بالای فهرست ----
+        val favorites = matches.filter { it.favorite }
+        if (favorites.isNotEmpty() && query.isBlank()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Star, null, tint = NG.Amber, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    tr("ستاره‌دارها · ${favorites.size}", "Favorites · ${favorites.size}"),
+                    fontSize = 11.sp, color = NG.Amber, fontWeight = FontWeight.Bold
+                )
+            }
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                favorites.take(3).forEach { s ->
+                    ServerRow(
+                        s,
+                        active = s.id == ui.selectedId,
+                        ping = ui.pings[s.id],
+                        jitter = ui.pingJitter[s.id],
+                        loss = ui.pingLoss[s.id],
+                        groups = ordered,
+                        onPing = { AppState.pingOne(s.id) },
+                        onMove = { g -> AppState.moveToGroup(s.id, g) },
+                        onQr = { qrServer = it }
+                    )
+                }
+            }
+        }
+
         // ---- شمارنده + صفحه‌بندی ----
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
@@ -215,6 +255,7 @@ fun ServersScreen(ui: AppState.Ui) {
                                 count = list.size,
                                 collapsed = ui.collapsed.contains(group),
                                 onToggle = { AppState.toggleGroup(group) },
+                                onPing = { AppState.pingGroup(group) },
                                 onRename = { renameFrom = group },
                                 onDelete = { AppState.deleteGroup(group) }
                             )
@@ -229,6 +270,7 @@ fun ServersScreen(ui: AppState.Ui) {
                                 jitter = ui.pingJitter[s.id],
                                 loss = ui.pingLoss[s.id],
                                 groups = ordered,
+                                onPing = { AppState.pingOne(s.id) },
                                 onMove = { g -> AppState.moveToGroup(s.id, g) },
                                 onQr = { qrServer = it }
                             )
@@ -485,6 +527,7 @@ private fun GroupHeader(
     count: Int,
     collapsed: Boolean,
     onToggle: () -> Unit,
+    onPing: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -507,6 +550,12 @@ private fun GroupHeader(
         Text(name, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         NgTag("$count", NG.Muted)
+        Box(
+            Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onPing() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
+        }
         Box {
             Icon(
                 Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
@@ -537,10 +586,12 @@ private fun ServerRow(
     jitter: Long? = null,
     loss: Int? = null,
     groups: List<String>,
+    onPing: () -> Unit,
     onMove: (String) -> Unit,
     onQr: (Server) -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
+    var pickGroup by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
@@ -593,7 +644,7 @@ private fun ServerRow(
                 NgTag(s.type.uppercase(), NG.Blue)
                 if (s.network != "tcp") NgTag(s.network.uppercase(), NG.Muted)
                 if (s.security != "none") NgTag(s.security.uppercase(), NG.Violet)
-                PingMetric(ping)
+                PingTap(ping, onPing)
                 if (jitter != null && ping != null && ping > 0) {
                     NgTag("±${jitter} · ${loss ?: 0}%", if ((loss ?: 0) == 0) NG.Muted else NG.Amber)
                 }
@@ -607,15 +658,15 @@ private fun ServerRow(
                 SmallIcon(Icons.Filled.MoreVert, NG.Faint) { menu = true }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = NG.Surface3) {
                     DropdownMenuItem(
-                        text = { Text(tr("بدون گروه", "No group"), fontSize = 12.5.sp, color = NG.Text) },
-                        onClick = { menu = false; onMove("") }
+                        text = { Text(tr("تست پینگ این سرور", "Ping this server"), fontSize = 12.5.sp, color = NG.Text) },
+                        leadingIcon = { Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp)) },
+                        onClick = { menu = false; onPing() }
                     )
-                    groups.forEach { g ->
-                        DropdownMenuItem(
-                            text = { Text(g, fontSize = 12.5.sp, color = NG.Text) },
-                            onClick = { menu = false; onMove(g) }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text(tr("انتقال به گروه…", "Move to group…"), fontSize = 12.5.sp, color = NG.Text) },
+                        leadingIcon = { Icon(Icons.Filled.Folder, null, tint = NG.Amber, modifier = Modifier.size(15.dp)) },
+                        onClick = { menu = false; pickGroup = true }
+                    )
                     DropdownMenuItem(
                         text = { Text(tr("کد QR این سرور", "QR code for this server"), fontSize = 12.5.sp, color = NG.Text) },
                         leadingIcon = { Icon(Icons.Filled.QrCode2, null, tint = NG.Teal, modifier = Modifier.size(15.dp)) },
@@ -643,12 +694,72 @@ private fun ServerRow(
             }
         }
     }
+
+    // ---- انتخاب گروه در یک پنجرهٔ مرتب ----
+    if (pickGroup) {
+        AlertDialog(
+            onDismissRequest = { pickGroup = false },
+            containerColor = NG.Surface2,
+            titleContentColor = NG.Text,
+            textContentColor = NG.Muted,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(tr("انتقال «${s.name}» به گروه", "Move \"${s.name}\" to a group"),
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            },
+            text = {
+                Column {
+                    GroupPickRow(tr("بدون گروه", "No group"), s.group.isBlank()) {
+                        onMove(""); pickGroup = false
+                    }
+                    groups.forEach { g ->
+                        GroupPickRow(g, s.group == g) { onMove(g); pickGroup = false }
+                    }
+                    if (groups.isEmpty()) {
+                        Text(
+                            tr("هنوز گروهی نساخته‌ای. از دکمهٔ «گروه» یکی بساز.",
+                                "No groups yet. Create one with the Group button."),
+                            fontSize = 11.sp, color = NG.Faint
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickGroup = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
+            }
+        )
+    }
 }
 
+/** یک ردیف قابل انتخاب در پنجرهٔ انتقال به گروه */
 @Composable
-private fun PingMetric(ping: Long?) {
-    if (ping == null) return
+private fun GroupPickRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(11.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            .clip(shape)
+            .background(if (selected) NG.Teal.copy(alpha = 0.14f) else NG.Glass)
+            .border(1.dp, if (selected) NG.Teal.copy(alpha = 0.45f) else NG.Line2, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            if (selected) Icons.Filled.Check else Icons.Filled.Folder,
+            null, tint = if (selected) NG.Teal else NG.Muted,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(Modifier.width(9.dp))
+        Text(label, fontSize = 12.5.sp, color = NG.Text, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+}
+
+/** پینگ قابل لمس: با زدن، همین سرور تست می‌شود */
+@Composable
+private fun PingTap(ping: Long?, onPing: () -> Unit) {
     val (color, text) = when {
+        ping == null -> NG.Faint to tr("پینگ", "ping")
         ping < 0 -> NG.Faint to "—"
         ping < 200 -> NG.Ok to "$ping ms"
         ping < 500 -> NG.Amber to "$ping ms"
@@ -659,6 +770,7 @@ private fun PingMetric(ping: Long?) {
             .clip(RoundedCornerShape(9.dp))
             .background(NG.Void.copy(alpha = 0.55f))
             .border(1.dp, color.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
+            .clickable { onPing() }
             .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(text, style = Mono.copy(fontSize = 10.sp), color = color)

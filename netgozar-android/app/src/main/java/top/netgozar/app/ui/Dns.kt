@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,39 @@ fun DnsScreen(ui: AppState.Ui) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
 
+        // ---- وضعیت اعمال روی گوشی ----
+        val vpnNow by top.netgozar.app.vpn.VpnState.flow.collectAsState()
+        NgCard(title = tr("وضعیت DNS روی گوشی", "DNS status on this phone"), icon = Icons.Filled.Dns) {
+            Text(
+                AppState.appliedDnsLabel(),
+                fontSize = 12.sp, color = NG.Text, fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (vpnNow.running)
+                    tr("DNS گوشی فقط وقتی تونل روشن است تغییر می‌کند. با «اعمال فوری» اتصال یک بار تازه می‌شود.",
+                        "The phone DNS only changes while the tunnel is on. Apply now reconnects once.")
+                else tr("تونل خاموش است؛ با اتصال بعدی همین DNS روی گوشی اعمال می‌شود.",
+                        "The tunnel is off; this DNS applies on the next connection."),
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(
+                    tr("اعمال فوری", "Apply now"),
+                    modifier = Modifier.weight(1f)
+                ) { AppState.applyDnsNow() }
+                GhostButton(
+                    tr("DNS فعال دستگاه", "Device DNS"),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    AppState.loadActiveDns()
+                    val a = ui.activeDns.joinToString(", ").ifBlank { "—" }
+                    AppState.toast(tr("DNS فعلی گوشی: $a", "Phone DNS: $a"))
+                }
+            }
+        }
+
         // ---- حالت استفاده ----
         NgCard(title = tr("نوع استفاده", "Mode"), icon = Icons.Filled.Dns) {
             ModeRow(
@@ -112,10 +146,11 @@ fun DnsScreen(ui: AppState.Ui) {
                     mono = true
                 )
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton(tr("ذخیره", "Save"), modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(tr("ذخیره و اعمال", "Save & apply"), modifier = Modifier.fillMaxWidth()) {
                     if (customP.isNotBlank()) Prefs.dnsPrimary = customP
                     if (customS.isNotBlank()) Prefs.dnsSecondary = customS
-                    AppState.toast(tr("ذخیره شد — برای اعمال، دوباره وصل شو", "Saved — reconnect to apply"))
+                    Prefs.dnsMode = "custom"
+                    AppState.applyDnsNow()
                 }
             }
         }
@@ -174,7 +209,7 @@ fun DnsScreen(ui: AppState.Ui) {
                         Prefs.dnsPrimary = editP
                         Prefs.dnsSecondary = editS
                         editId = null; editName = ""; editP = ""; editS = ""
-                        AppState.toast(tr("ذخیره شد — برای اعمال، دوباره وصل شو", "Saved — reconnect to apply"))
+                        AppState.applyDnsNow()
                     }
                 }
                 if (editId != null) {
@@ -282,8 +317,7 @@ fun DnsScreen(ui: AppState.Ui) {
                         Prefs.dnsPrimary = p.primary
                         Prefs.dnsSecondary = p.secondary
                     }
-                    AppState.toast(tr("اعمال شد — برای اثر، اتصال را دوباره برقرار کن",
-                        "Applied — reconnect for it to take effect"))
+                    AppState.applyDnsNow()
                 }
             }
         ) {
@@ -345,6 +379,10 @@ fun DnsScreen(ui: AppState.Ui) {
                             Prefs.dnsPrimary = p.primary
                             Prefs.dnsSecondary = p.secondary
                             if (mode == "off") { mode = "tunnel"; Prefs.dnsMode = "tunnel" }
+                            val st = top.netgozar.app.vpn.VpnState.flow.value
+                            if (st.running || st.connecting) AppState.applyDnsNow()
+                            else AppState.toast(tr("${p.name} انتخاب شد — با اتصال اعمال می‌شود",
+                                "${p.name} selected — applies on connect"))
                         }
                     )
                 }

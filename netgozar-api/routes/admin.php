@@ -807,6 +807,18 @@ try {
         case 'user-rename': { $i=ngBody(); ngQ('UPDATE ng_users SET username=? WHERE id=?', array(ngStr($i,'name'),ngInt($i['id'] ?? 0))); ngJson(array('success'=>true)); }
         case 'user-reset-machine': { $id=ngInt(ngBody()['id'] ?? 0); if(ngCol('ng_users','machine_id')) ngQ('UPDATE ng_users SET machine_id=NULL WHERE id=?', array($id)); ngLog($id,'machine_reset'); ngJson(array('success'=>true)); }
         case 'user-new-serial': { $id=ngInt(ngBody()['id'] ?? 0); $k=ngSerialKey(); ngQ('UPDATE ng_users SET serial_key=?,machine_id=NULL WHERE id=?', array($k,$id)); ngLog($id,'serial_regenerated',$k); ngCacheFlush(); ngJson(array('serial'=>$k,'success'=>true)); }
+        case 'user-clear-serial': {
+            // حذف سریال از پنل: رکورد کاربر می‌ماند ولی سریال باطل و آزاد می‌شود
+            $id = ngInt(ngBody()['id'] ?? 0);
+            if ($id <= 0) ngJson(array('error' => 'شناسه لازم است.'), 400);
+            $u = ngQ('SELECT serial_key FROM ng_users WHERE id=? LIMIT 1', array($id))->fetch();
+            if (!$u) ngJson(array('error' => 'کاربر یافت نشد.'), 404);
+            $void = 'DEL-' . strtoupper(bin2hex(random_bytes(6)));
+            ngQ("UPDATE ng_users SET serial_key=?, machine_id=NULL, devices=NULL, status='disabled' WHERE id=?", array($void, $id));
+            ngLog($id, 'serial_cleared', 'old=' . substr((string)$u['serial_key'], 0, 9) . '…');
+            ngCacheFlush();
+            ngJson(array('success' => true, 'void' => $void));
+        }
         case 'user-delete': { $id=ngInt(ngBody()['id'] ?? 0); if(ngTable('ng_user_servers')) ngQ('DELETE FROM ng_user_servers WHERE user_id=?', array($id)); ngQ('DELETE FROM ng_users WHERE id=?', array($id)); ngLog(null,'user_deleted','id='.$id); ngCacheFlush(); ngJson(array('success'=>true)); }
         case 'user-assign-server': {
             ngEnsureSchema();
