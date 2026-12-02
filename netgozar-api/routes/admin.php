@@ -950,7 +950,8 @@ try {
             $rows = $st->fetchAll();
             foreach ($rows as &$r) {
                 $r['replies'] = SupportService::replies($r);
-                unset($r['meta']);
+                // متن فنی گزارش خطا (نسخه، دستگاه، لاگ‌ها) برای مدیر
+                $r['meta'] = (string)($r['meta'] ?? '');
             }
             unset($r);
             ngJson($rows);
