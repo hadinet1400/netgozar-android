@@ -54,25 +54,51 @@ fun LockScreen(onUnlocked: () -> Unit) {
     var error by remember { mutableStateOf("") }
     val bioOk = remember { AppLock.biometricOn() && AppLock.biometricAvailable(ctx) }
 
-    // روش قفل: pin یا pattern
-    val method = remember { if (AppLock.hasPattern() && !AppLock.hasPin()) "pattern" else AppLock.method() }
+    // روش قفل واقعی (روشی که رمزش تنظیم شده است)
+    val method = remember { AppLock.activeMethod() }
+    // قفل موقت بعد از تلاش‌های ناموفق
+    var blocked by remember { mutableStateOf(AppLock.blockedForSeconds()) }
+    LaunchedEffect(blocked) {
+        if (blocked > 0) {
+            while (AppLock.blockedForSeconds() > 0) {
+                kotlinx.coroutines.delay(1000)
+                blocked = AppLock.blockedForSeconds()
+            }
+            blocked = 0
+            error = ""
+        }
+    }
 
     fun submit() {
+        if (blocked > 0) {
+            error = if (en) "Too many attempts. Wait $blocked s." else "تلاش زیاد؛ $blocked ثانیه صبر کن"
+            pin = ""
+            return
+        }
         if (pin.length < 4) return
         if (AppLock.checkPin(pin)) {
             onUnlocked()
         } else {
-            error = if (en) "Wrong PIN" else "پین اشتباه است"
+            blocked = AppLock.blockedForSeconds()
+            error = if (blocked > 0)
+                (if (en) "Too many attempts. Wait $blocked s." else "تلاش زیاد؛ $blocked ثانیه صبر کن")
+            else (if (en) "Wrong PIN" else "پین اشتباه است")
             pin = ""
         }
     }
 
+    // اثر انگشت خودکار باز می‌شود؛ اگر گوشی پشتیبانی نکند یا لغو شود،
+    // کاربر با پین یا الگو وارد می‌شود.
     LaunchedEffect(Unit) {
-        if (bioOk) {
+        if (bioOk && android.os.Build.VERSION.SDK_INT >= 28) {
+            kotlinx.coroutines.delay(350)
             try {
-                if (android.os.Build.VERSION.SDK_INT >= 28) {
-                    AppLock.promptBiometric(ctx, if (en) "Unlock NetGozar" else "باز کردن NetGozar") { onUnlocked() }
-                }
+                AppLock.promptBiometric(
+                    ctx,
+                    if (en) "Unlock NetGozar" else "باز کردن NetGozar",
+                    onOk = { onUnlocked() },
+                    onFail = { }
+                )
             } catch (_: Throwable) { }
         }
     }
@@ -122,8 +148,16 @@ fun LockScreen(onUnlocked: () -> Unit) {
             PatternLock(
                 error = error.isNotEmpty(),
                 onDone = { seq ->
-                    if (AppLock.checkPattern(seq)) onUnlocked()
-                    else error = if (en) "Wrong pattern" else "الگو اشتباه است"
+                    if (blocked > 0) {
+                        error = if (en) "Too many attempts. Wait $blocked s." else "تلاش زیاد؛ $blocked ثانیه صبر کن"
+                    } else if (AppLock.checkPattern(seq)) {
+                        onUnlocked()
+                    } else {
+                        blocked = AppLock.blockedForSeconds()
+                        error = if (blocked > 0)
+                            (if (en) "Too many attempts. Wait $blocked s." else "تلاش زیاد؛ $blocked ثانیه صبر کن")
+                        else (if (en) "Wrong pattern" else "الگو اشتباه است")
+                    }
                 }
             )
             Spacer(Modifier.height(6.dp))
@@ -240,7 +274,11 @@ fun PatternLock(
                     },
                     onDragEnd = {
                         drag = null
-                        if (selected.size >= 4) onDone(selected.joinToString("-")) else selected = emptyList()
+                        if (selected.size >= 4) {
+                            val seq = selected.joinToString("-")
+                            selected = emptyList()
+                            onDone(seq)
+                        } else selected = emptyList()
                     },
                     onDragCancel = { drag = null; selected = emptyList() }
                 )

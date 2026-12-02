@@ -126,6 +126,7 @@ tbody tr:last-child td{border-bottom:0}
   <button data-tab="brand">🏷 برند و پشتیبانی</button>
   <button data-tab="about">ℹ️ درباره ما</button>
   <button data-tab="shop">🛒 فروشگاه و خرید</button>
+  <button data-tab="mobile">📱 اپلیکیشن موبایل</button>
 </div>
 
 <section id="tab-overview">
@@ -264,6 +265,63 @@ tbody tr:last-child td{border-bottom:0}
 </div>
 
 <div class="toasts" id="toasts"></div>
+
+<section id="tab-mobile" hidden>
+  <div class="card">
+    <h3>نسخهٔ اندروید و بروزرسانی</h3>
+    <div class="hint">این مقادیر در صفحهٔ «درباره و بروزرسانی» برنامه نشان داده می‌شوند و برنامه از همین‌جا بروزرسانی می‌شود.</div>
+    <div class="row">
+      <label class="f"><span>آخرین نسخه</span><input type="text" id="mVer" dir="ltr" placeholder="2.6.0"></label>
+      <label class="f"><span>حداقل نسخهٔ اندروید (API)</span><input type="text" id="mMin" dir="ltr" placeholder="24"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>لینک دانلود (نسخهٔ اصلی)</span><input type="text" id="mUrl" dir="ltr"></label>
+    <div class="row">
+      <label class="f"><span>لینک arm64</span><input type="text" id="mArm64" dir="ltr"></label>
+      <label class="f"><span>لینک arm32</span><input type="text" id="mArm32" dir="ltr"></label>
+    </div>
+    <label class="f" style="margin-bottom:12px"><span>تغییرات این نسخه</span><textarea id="mNotes" rows="4"></textarea></label>
+    <button class="btn p" id="btnSaveMobileVer">💾 ذخیره نسخه و بروزرسانی</button>
+  </div>
+
+  <div class="card">
+    <h3>متن‌های حقوقی برنامه</h3>
+    <div class="hint">همین متن‌ها داخل برنامه در صفحهٔ «اطلاعات حقوقی» باز می‌شوند و برای بازار و مایکت هم قابل استفاده‌اند.</div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>حریم خصوصی (فارسی)</span><textarea id="mPrivacyFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Privacy (English)</span><textarea id="mPrivacyEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>شرایط استفاده (فارسی)</span><textarea id="mTermsFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Terms of use (English)</span><textarea id="mTermsEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>امنیت (فارسی)</span><textarea id="mSecurityFa" rows="8"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>Security (English)</span><textarea id="mSecurityEn" rows="8" dir="ltr"></textarea></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1 1 320px"><span>دربارهٔ ما (فارسی)</span><textarea id="mAboutFa" rows="7"></textarea></label>
+      <label class="f" style="flex:1 1 320px"><span>About us (English)</span><textarea id="mAboutEn" rows="7" dir="ltr"></textarea></label>
+    </div>
+    <button class="btn p" id="btnSaveLegal">💾 ذخیره متن‌های حقوقی</button>
+  </div>
+
+  <div class="card">
+    <h3>سرورهای پیش‌فرض برنامه</h3>
+    <div class="hint">اگر کاربر سهمیهٔ اختصاصی نداشت، برنامه همین لینک‌ها را به‌عنوان آخرین راه‌حل اضافه می‌کند. هر آیتم یک لینک کامل است.</div>
+    <label class="f" style="margin-bottom:12px"><span>لینک‌ها — JSON آرایه</span><textarea id="mServers" rows="8" dir="ltr" placeholder='["vless://...","vmess://..."]'></textarea></label>
+    <button class="btn p" id="btnSaveMobileServers">💾 ذخیره سرورهای پیش‌فرض</button>
+  </div>
+
+  <div class="card">
+    <h3>میان‌بر</h3>
+    <div class="row">
+      <button class="btn g sm" data-jump="brand">🏷 برند و پشتیبانی</button>
+      <button class="btn g sm" data-jump="about">ℹ️ درباره ما</button>
+      <button class="btn g sm" data-jump="shop">🛒 فروشگاه و خرید</button>
+      <button class="btn g sm" data-jump="devices">💻 دستگاه‌ها</button>
+    </div>
+  </div>
+</section>
 
 <script>
 'use strict';
@@ -460,6 +518,22 @@ function fillForms(){
   SV('lTermsFa',lg('terms','fa'));SV('lTermsEn',lg('terms','en'));
   SV('lSecurityFa',lg('security','fa'));SV('lSecurityEn',lg('security','en'));
   SV('pServers',JSON.stringify(d.servers||[],null,1));
+  // ---- بخش موبایل ----
+  var an=d.android||{}, lg2=d.legal||{}, a2=d.about||{};
+  SV('mVer',an.version);SV('mMin',an.minSdk);SV('mUrl',an.url);SV('mArm64',an.arm64);SV('mArm32',an.arm32);SV('mNotes',an.notes);
+  var pickLegal=function(k,sub){
+    var o=(lg2&&typeof lg2[k]==='object')?lg2[k]:null;
+    if(o&&o[sub])return o[sub];
+    var o2=(typeof a2[k]==='object')?a2[k]:null;
+    return o2?(o2[sub]||''):'';
+  };
+  SV('mPrivacyFa',pickLegal('privacy','fa'));SV('mPrivacyEn',pickLegal('privacy','en'));
+  SV('mTermsFa',pickLegal('terms','fa'));SV('mTermsEn',pickLegal('terms','en'));
+  SV('mSecurityFa',pickLegal('security','fa'));SV('mSecurityEn',pickLegal('security','en'));
+  var abf=(typeof a2.fa==='string'?a2.fa:''),abe=(typeof a2.en==='string'?a2.en:'');
+  if(!abf&&typeof a2.body==='string')abf=a2.body;
+  SV('mAboutFa',abf);SV('mAboutEn',abe);
+  SV('mServers',JSON.stringify(d.servers||[],null,1));
   SV('aChange',JSON.stringify(a.changelog||[],null,2));
   SV('aLinks',JSON.stringify(a.links||[],null,2));
   SV('pCard',p.card);SV('pHolder',p.holder);SV('pNote',p.note);
@@ -546,6 +620,24 @@ $('btnSaveAbout').addEventListener('click',function(){
       security:{fa:V('lSecurityFa'),en:V('lSecurityEn')}}},'درباره ما ذخیره شد ✅');
   }catch(e){toast(e.message,'er')}
 });
+$('btnSaveMobileVer').addEventListener('click',function(){
+  saveCfg({android:{version:V('mVer'),minSdk:V('mMin'),url:V('mUrl'),arm64:V('mArm64'),arm32:V('mArm32'),notes:V('mNotes')}},'نسخهٔ موبایل ذخیره شد ✅');
+});
+$('btnSaveLegal').addEventListener('click',function(){
+  var legal={privacy:{fa:V('mPrivacyFa'),en:V('mPrivacyEn')},terms:{fa:V('mTermsFa'),en:V('mTermsEn')},security:{fa:V('mSecurityFa'),en:V('mSecurityEn')}};
+  var about=JSON.parse(JSON.stringify((S.cfg&&S.cfg.about)||{}));
+  about.fa=V('mAboutFa');about.en=V('mAboutEn');
+  about.privacy=legal.privacy;about.terms=legal.terms;about.security=legal.security;
+  saveCfg({legal:legal,about:about},'متن‌های حقوقی ذخیره شد ✅');
+});
+$('btnSaveMobileServers').addEventListener('click',function(){
+  try{
+    var arr=jparse(V('mServers'),[]);
+    if(!Array.isArray(arr))throw new Error('باید یک آرایهٔ JSON باشد');
+    saveCfg({servers:arr.filter(function(x){return typeof x==='string'&&x.trim()})},'سرورهای پیش‌فرض ذخیره شد ✅');
+  }catch(e){toast(e.message,'er')}
+});
+document.querySelectorAll('[data-jump]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.jump)})});
 $('btnSavePay').addEventListener('click',function(){saveCfg({payment:{card:V('pCard'),holder:V('pHolder'),note:V('pNote')}},'پرداخت ذخیره شد ✅')});
 $('btnSaveServers').addEventListener('click',function(){
   try{

@@ -82,6 +82,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     LOGS("LOGS", "گزارش‌ها", "Logs"),
     SETTINGS("SETTINGS", "تنظیمات", "Settings"),
     ABOUT("ABOUT", "درباره", "About"),
+    LEGAL("LEGAL", "اطلاعات حقوقی", "Legal"),
     GROUPS("GROUPS", "گروه‌ها", "Groups"),
     SANCTION("SANCTION", "سایت‌های تحریمی", "Blocked sites"),
     APPS("APPS", "برنامه‌ها", "Apps");
@@ -161,11 +162,13 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
 
-    // قفل برنامه: تا کاربر باز نکند، رابط نمایش داده نمی‌شود
-    var locked by remember { mutableStateOf(AppLock.enabled() && AppLock.hasPin()) }
-    if (locked) {
+    // قفل برنامه: تا کاربر باز نکند، رابط نمایش داده نمی‌شود.
+    // پین، الگو و اثر انگشت هر سه پشتیبانی می‌شوند و با برگشت از پس‌زمینه
+    // دوباره قفل اعمال می‌شود.
+    val lockedState by top.netgozar.app.core.LockState.locked.collectAsState()
+    if (lockedState) {
         AuroraBackdrop()
-        LockScreen(onUnlocked = { locked = false })
+        LockScreen(onUnlocked = { top.netgozar.app.core.LockState.unlock() })
         return
     }
 
@@ -214,7 +217,8 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
                     Page.TOOLS -> ToolsScreen(ui)
                     Page.LOGS -> LogsScreen(ui)
                     Page.SETTINGS -> SettingsScreen(ui)
-                    Page.ABOUT -> AboutScreen(ui)
+                    Page.ABOUT -> AboutScreen(ui, onOpen = { go(it) })
+                    Page.LEGAL -> LegalScreen(ui)
                     Page.GROUPS -> GroupsScreen(ui)
                     Page.SANCTION -> SanctionScreen(ui)
                     Page.APPS -> AppsScreen()

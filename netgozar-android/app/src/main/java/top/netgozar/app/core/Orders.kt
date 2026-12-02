@@ -85,7 +85,8 @@ object Orders {
         val title: String,
         val card: String,
         val holder: String,
-        val message: String
+        val message: String,
+        val serial: String = ""
     )
 
     /**
@@ -96,6 +97,7 @@ object Orders {
         val serial = Prefs.serial
         val body = JSONObject().put("machine_id", Prefs.machineId)
         if (Prefs.SERIAL_RE.matches(serial)) body.put("serial", serial)
+        if (Prefs.phone.isNotBlank()) body.put("phone", Prefs.phone)
         return body
     }
 
@@ -141,8 +143,9 @@ object Orders {
         return serial
     }
 
-    fun create(planId: Int = 0, gb: Double = 0.0): Created {
+    fun create(planId: Int = 0, gb: Double = 0.0, phone: String = ""): Created {
         val body = auth()
+        if (phone.isNotBlank()) body.put("phone", phone.trim())
         if (planId > 0) body.put("plan_id", planId) else body.put("gb", gb)
         val o = try {
             post("create", body)
@@ -164,7 +167,8 @@ object Orders {
             title = o.optString("title", ""),
             card = o.optString("card", ""),
             holder = o.optString("holder", ""),
-            message = o.optString("message", "")
+            message = o.optString("message", ""),
+            serial = o.optString("serial", "")
         )
     }
 
@@ -201,9 +205,11 @@ object Orders {
 
     fun list(): List<Order> {
         val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) return emptyList()
+        // خرید بدون سریال هم ممکن است؛ در آن حالت شمارهٔ موبایل کافی است
+        if (!Prefs.SERIAL_RE.matches(serial) && Prefs.phone.isBlank()) return emptyList()
         val path = "app-order.php?action=list&serial=" + java.net.URLEncoder.encode(serial, "UTF-8") +
-            "&machine_id=" + java.net.URLEncoder.encode(Prefs.machineId, "UTF-8")
+            "&machine_id=" + java.net.URLEncoder.encode(Prefs.machineId, "UTF-8") +
+            "&phone=" + java.net.URLEncoder.encode(Prefs.phone, "UTF-8")
         val (res, obj) = Api.callRoute(path, "GET", null, 15000)
         if (res.error.isNotEmpty() || obj == null || obj.optBoolean("ok", false) == false) return emptyList()
         val out = mutableListOf<Order>()

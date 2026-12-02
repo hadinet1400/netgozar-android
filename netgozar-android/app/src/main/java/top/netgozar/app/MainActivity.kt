@@ -38,6 +38,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         AppState.attach(this)
         askNotificationPermission()
+        // اگر قفل روشن است، برنامه با صفحهٔ قفل شروع شود
+        if (top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()) {
+            top.netgozar.app.core.LockState.locked.value = true
+        }
 
         setContent {
             NgTheme {
@@ -80,8 +84,32 @@ class MainActivity : ComponentActivity() {
         TunnelService.start(this, s.id)
     }
 
+    override fun onStart() {
+        super.onStart()
+        top.netgozar.app.core.LockState.onForeground()
+        applySecureFlag()
+    }
+
     override fun onResume() {
         super.onResume()
         AppState.refreshPlan(quiet = true)
+        applySecureFlag()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // رفتن به پس‌زمینه = قفل دوباره (اگر قفل روشن باشد)
+        top.netgozar.app.core.LockState.onBackground()
+        applySecureFlag()
+    }
+
+    /** جلوگیری از عکس‌برداری و پیش‌نمایش در فهرست برنامه‌ها وقتی قفل روشن است */
+    private fun applySecureFlag() {
+        val secure = top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()
+        if (secure) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 }

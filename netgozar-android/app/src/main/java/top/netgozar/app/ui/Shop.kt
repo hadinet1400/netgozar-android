@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -66,34 +67,12 @@ fun ShopScreen(ui: AppState.Ui) {
         Spacer(Modifier.height(4.dp))
 
         if (!Prefs.hasSerial) {
-            // ---- ساخت سریال در همین صفحه ----
-            var phone by remember { mutableStateOf("") }
-            NgCard(title = tr("سریال نداری؟ همین‌جا بساز", "No serial? Create one here"), icon = Icons.Filled.VpnKey) {
+            // خرید بدون سریال: شمارهٔ موبایل در فرم خرید کافی است
+            NgCard(title = tr("خرید بدون سریال", "Buy without a serial"), icon = Icons.Filled.VpnKey) {
                 Text(
-                    tr("شمارهٔ موبایلت را وارد کن تا یک سریال رایگان برای همین دستگاه ساخته و فعال شود.",
-                        "Enter your mobile number and a free serial is created and activated for this device."),
+                    tr("برای خرید لازم نیست اول سریال بسازی. پلن را انتخاب کن، شمارهٔ موبایلت را بزن و عکس رسید را بفرست؛ پس از تأیید مدیر، حجم روی همان شماره فعال می‌شود.",
+                        "You don't need a serial first. Pick a plan, enter your mobile number and send the receipt; after admin approval the traffic is added to that number."),
                     fontSize = 11.5.sp, color = NG.Muted
-                )
-                Spacer(Modifier.height(10.dp))
-                NgTextField(
-                    value = phone,
-                    onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' } },
-                    placeholder = tr("۰۹۱۲۳۴۵۶۷۸۹", "09123456789"),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    mono = true
-                )
-                Spacer(Modifier.height(8.dp))
-                PrimaryButton(
-                    text = if (ui.loadingPlan) tr("در حال ساخت…", "Creating…") else tr("ساخت و فعال‌سازی سریال", "Create and activate serial"),
-                    icon = Icons.Filled.VpnKey,
-                    enabled = !ui.loadingPlan,
-                    modifier = Modifier.fillMaxWidth()
-                ) { AppState.createSerial(phone) }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("سریال را می‌توانی بعداً هم از ربات بله بگیری؛ هر شماره فقط یک سریال رایگان می‌گیرد.",
-                        "You can also get a serial from the Bale bot; each number gets one free serial."),
-                    fontSize = 10.5.sp, color = NG.Faint
                 )
             }
         }
@@ -263,6 +242,137 @@ fun ShopScreen(ui: AppState.Ui) {
 
         Spacer(Modifier.height(18.dp))
     }
+
+    CheckoutDialog(ui)
+}
+
+/** فرم خرید: شمارهٔ موبایل + کارت + رسید. هیچ چیزی پیش از تأیید مدیر فعال نمی‌شود. */
+@Composable
+private fun CheckoutDialog(ui: AppState.Ui) {
+    val c = ui.checkout ?: return
+    val ctx = LocalContext.current
+    val en = Lang.isEn()
+    var phone by remember(c) { mutableStateOf(Prefs.phone.ifBlank { "" }) }
+    var note by remember(c) { mutableStateOf("") }
+    var picked by remember(c) { mutableStateOf<ByteArray?>(null) }
+    var pickedName by remember(c) { mutableStateOf("") }
+    var localError by remember(c) { mutableStateOf("") }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+            when {
+                bytes.size < 200 -> localError = tr("فایل معتبر نیست", "Invalid file")
+                bytes.size > 8 * 1024 * 1024 -> localError = tr("حجم عکس باید کمتر از ۸ مگابایت باشد", "Image must be under 8 MB")
+                !isImage(bytes) -> localError = tr("فقط تصویر JPG، PNG یا WEBP", "Only JPG, PNG or WEBP")
+                else -> {
+                    picked = bytes
+                    pickedName = "${bytes.size / 1024} KB"
+                    localError = ""
+                }
+            }
+        } catch (_: Exception) {
+            localError = tr("خواندن فایل ناموفق بود", "Could not read the file")
+        }
+    }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!ui.checkoutBusy) AppState.closeCheckout() },
+        containerColor = NG.Surface2,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Text(
+                tr("خرید ${c.title}", "Buy ${c.title}"),
+                color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                LabelValue(tr("حجم", "Traffic"), if (c.gb > 0) "${fmtGb(c.gb)} GB" else "—", NG.Text)
+                LabelValue(tr("مدت", "Duration"), tr("${c.days} روز", "${c.days} days"), NG.Text)
+                LabelValue(tr("مبلغ", "Amount"), "${Orders.money(c.amount)} ${tr("تومان", "Toman")}", NG.Acid)
+
+                val card = ui.catalog.card
+                val holder = ui.catalog.holder
+                if (card.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                            .background(NG.Void.copy(alpha = 0.60f))
+                            .border(1.dp, NG.Line2, RoundedCornerShape(11.dp)).padding(11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("شماره کارت", "Card number"), fontSize = 10.5.sp, color = NG.Faint)
+                            Text(card, style = Mono.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = NG.Cyan)
+                            if (holder.isNotBlank()) Text(holder, fontSize = 11.sp, color = NG.Muted)
+                        }
+                        Icon(
+                            Icons.Filled.ContentCopy, null, tint = NG.Teal,
+                            modifier = Modifier.size(18.dp).clickable {
+                                AppState.copyText(ctx, card, tr("شماره کارت کپی شد", "Card number copied"))
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text(tr("شمارهٔ موبایل", "Mobile number"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
+                Spacer(Modifier.height(5.dp))
+                NgTextField(
+                    value = phone,
+                    onValueChange = { phone = it.filter { ch -> ch.isDigit() || ch == '+' } },
+                    placeholder = "09123456789",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    mono = true
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(tr("عکس رسید پرداخت", "Payment receipt photo"), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
+                Spacer(Modifier.height(5.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(
+                        text = if (picked == null) tr("انتخاب عکس", "Choose image") else tr("تغییر عکس", "Change image"),
+                        icon = Icons.Filled.Upload,
+                        modifier = Modifier.weight(1f),
+                        enabled = !ui.checkoutBusy
+                    ) { picker.launch("image/*") }
+                    if (picked != null) {
+                        Text(pickedName, fontSize = 11.sp, color = NG.Ok, modifier = Modifier.align(Alignment.CenterVertically))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                NgTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    placeholder = tr("توضیح (اختیاری)", "Note (optional)")
+                )
+
+                val err = ui.checkoutError.ifBlank { localError }
+                if (err.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(err, fontSize = 11.5.sp, color = NG.Danger)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tr("پس از تأیید مدیر، حجم به اشتراک همین شماره اضافه می‌شود.",
+                        "After admin approval, the traffic is added to this number's subscription."),
+                    fontSize = 10.5.sp, color = NG.Faint
+                )
+            }
+        },
+        confirmButton = {
+            PrimaryButton(
+                text = if (ui.checkoutBusy) tr("در حال ثبت…", "Sending…") else tr("ثبت سفارش و ارسال رسید", "Submit & send receipt"),
+                enabled = !ui.checkoutBusy
+            ) { AppState.submitCheckout(phone, picked, note) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { AppState.closeCheckout() }) {
+                Text(tr("انصراف", "Cancel"), color = NG.Muted)
+            }
+        }
+    )
 }
 
 @Composable

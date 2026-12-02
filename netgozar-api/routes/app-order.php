@@ -95,15 +95,74 @@ function aoCol($col)
     } catch (Throwable $e) { return false; }
 }
 
-/** کاربر را از سریال + شناسهٔ دستگاه پیدا می‌کند؛ در صورت خطا خودش پاسخ می‌دهد */
-function aoUser($in, $bodyRequired = true)
+/** شمارهٔ موبایل ایران را به شکل یکسان درمی‌آورد؛ نامعتبر → '' */
+function aoPhone($raw)
+{
+    $d = preg_replace('/\D+/', '', (string)$raw);
+    if (strlen($d) === 10 && $d[0] === '9') $d = '0' . $d;
+    if (strlen($d) === 12 && substr($d, 0, 2) === '98') $d = '0' . substr($d, 2);
+    if (!preg_match('/^09\d{9}$/', $d)) return '';
+    return $d;
+}
+
+/**
+ * خرید بدون سریال: کاربر با شمارهٔ موبایل پیدا یا ساخته می‌شود.
+ * سریالِ ساخته‌شده عمداً حجم صفر دارد؛ هیچ چیزی پیش از تأیید مدیر فعال نمی‌شود.
+ */
+function aoGuestUser($phone, $machine)
+{
+    // جلوگیری از ساخت بی‌رویه حساب با شماره‌های مختلف
+    ngRateLimit('ao-guest-ip:' . ngClientIp(), 6, 900);
+    ngRateLimit('ao-guest-ph:' . $phone, 6, 3600);
+    $db = getDb();
+    $st = $db->prepare('SELECT * FROM ng_users WHERE phone = ? ORDER BY id ASC LIMIT 1');
+    $st->execute(array($phone));
+    $u = $st->fetch();
+    if ($u) {
+        // سریال منقضی/غیرفعال را برای خرید دوباره فعال می‌کنیم
+        if (($u['status'] ?? '') !== 'active') {
+            try { $db->prepare("UPDATE ng_users SET status='active' WHERE id=?")->execute(array((int)$u['id'])); } catch (Throwable $e) {}
+            $u['status'] = 'active';
+        }
+        $u['_guest'] = true;
+        return $u;
+    }
+    require_once __DIR__ . '/../services/SerialService.php';
+    $key = SerialService::generate('trial', 30, 0);   // صفر گیگ؛ فقط پس از تأیید شارژ می‌شود
+    try {
+        $db->prepare('UPDATE ng_users SET phone = ? WHERE serial_key = ?')->execute(array($phone, $key));
+    } catch (Throwable $e) {}
+    $st = $db->prepare('SELECT * FROM ng_users WHERE serial_key = ? LIMIT 1');
+    $st->execute(array($key));
+    $u = $st->fetch();
+    if (!$u) aoOut(array('ok' => false, 'error' => 'ساخت حساب ناموفق بود؛ دوباره تلاش کنید.'), 500);
+    logAction((int)$u['id'], 'guest_account_created', 'phone=' . substr($phone, 0, 4) . '***');
+    $u['_guest'] = true;
+    return $u;
+}
+
+/**
+ * کاربر را از سریال + شناسهٔ دستگاه پیدا می‌کند؛ در صورت خطا خودش پاسخ می‌دهد.
+ * اگر سریال نبود و allowGuest روشن باشد، شمارهٔ موبایل کافی است (خرید بدون سریال).
+ */
+function aoUser($in, $allowGuest = false)
 {
     ngRateLimit('ao-ip:' . ngClientIp(), 40, 60);
 
     $serial = strtoupper(trim((string)($in['serial'] ?? '')));
     $machine = trim((string)($in['machine_id'] ?? ''));
+    $phone = aoPhone($in['phone'] ?? '');
 
-    if (!preg_match(AO_SERIAL_RE, $serial) || !preg_match('/^[a-f0-9]{16,64}$/i', $machine)) {
+    if (!preg_match(AO_SERIAL_RE, $serial)) {
+        if ($allowGuest && $phone !== '') {
+            return aoGuestUser($phone, $machine);
+        }
+        if ($phone !== '') {
+            aoOut(array('ok' => false, 'error' => 'این درخواست به سریال نیاز دارد.', 'code' => 'NO_SERIAL'), 404);
+        }
+        aoOut(array('ok' => false, 'error' => 'درخواست نامعتبر است.', 'code' => 'BAD_AUTH'), 400);
+    }
+    if (!preg_match('/^[a-f0-9]{16,64}$/i', $machine)) {
         aoOut(array('ok' => false, 'error' => 'درخواست نامعتبر است.', 'code' => 'BAD_AUTH'), 400);
     }
     ngRateLimit('ao-s:' . $serial, 60, 600);
@@ -155,7 +214,7 @@ function aoCreate()
 {
     ngRateLimit('ao-create:' . ngClientIp(), 10, 300);
     $in = aoBody();
-    $u = aoUser($in);
+    $u = aoUser($in, true);
     ngRateLimit('ao-create-u:' . (int)$u['id'], 6, 600);
 
     $planId = (int)($in['plan_id'] ?? 0);
@@ -208,6 +267,11 @@ function aoCreate()
     $st = $db->prepare('INSERT INTO ng_orders (user_id, plan_id, type, amount_toman, traffic_gb, days) VALUES (?,?,?,?,?,?)');
     $st->execute(array((int)$u['id'], $planId > 0 ? $planId : null, $type, $amount, $gb, $days));
     $orderId = (int)$db->lastInsertId();
+    // شمارهٔ موبایل روی خود سفارش هم ذخیره می‌شود تا در پنل دیده شود
+    $ph = aoPhone($in['phone'] ?? ($u['phone'] ?? ''));
+    if ($orderId > 0 && $ph !== '') {
+        try { $db->prepare('UPDATE ng_orders SET phone = ? WHERE id = ?')->execute(array($ph, $orderId)); } catch (Throwable $e) {}
+    }
     if ($orderId <= 0) aoOut(array('ok' => false, 'error' => 'ثبت سفارش ناموفق بود؛ دوباره تلاش کنید.'), 500);
 
     $code = aoCodeFor($orderId);
@@ -230,6 +294,7 @@ function aoCreate()
         'title' => $title,
         'card' => (string)getSetting('card_number', ''),
         'holder' => (string)getSetting('card_holder', ''),
+        'serial' => (string)($u['serial_key'] ?? ''),
         'message' => 'سفارش ثبت شد. مبلغ را کارت‌به‌کارت کنید و عکس رسید را همین‌جا بفرستید.',
     ));
 }
@@ -239,7 +304,7 @@ function aoReceipt()
 {
     ngRateLimit('ao-receipt:' . ngClientIp(), 12, 600);
     $in = aoBody();
-    $u = aoUser($in);
+    $u = aoUser($in, true);
     ngRateLimit('ao-receipt-u:' . (int)$u['id'], 8, 600);
 
     $orderId = (int)($in['order_id'] ?? 0);
@@ -317,7 +382,16 @@ function aoList()
     ngRateLimit('ao-list:' . ngClientIp(), 60, 60);
     $in = $_GET;
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') $in = aoBody();
-    $u = aoUser($in);
+    $u = aoUser($in, true);
+
+    // خرید مهمان: فهرست سفارش‌ها فقط روی همان دستگاهی که خرید کرده نمایش داده می‌شود
+    if (!empty($u['_guest'])) {
+        $machine = trim((string)($in['machine_id'] ?? ''));
+        $bound = trim((string)($u['machine_id'] ?? ''));
+        if ($bound !== '' && $machine !== '' && !hash_equals($bound, $machine)) {
+            aoOut(array('ok' => true, 'orders' => array()));
+        }
+    }
 
     $db = getDb();
     $st = $db->prepare('SELECT * FROM ng_orders WHERE user_id = ? ORDER BY id DESC LIMIT 10');

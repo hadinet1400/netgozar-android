@@ -51,7 +51,7 @@ import top.netgozar.app.core.AppState
 import top.netgozar.app.vpn.XrayEngine
 
 @Composable
-fun AboutScreen(ui: AppState.Ui) {
+fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     val ctx = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -108,7 +108,7 @@ fun AboutScreen(ui: AppState.Ui) {
 
         // ---- شناسهٔ دستگاه و اطلاعات فنی ----
         // ---- متن‌های حقوقی و امنیتی (قابل تنظیم از سایت) ----
-        LegalCard(ui.siteInfo)
+        LegalCard(ui.siteInfo, onOpen)
 
         NgCard(title = tr("دستگاه و هسته", "Device and core")) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -208,7 +208,7 @@ private fun openUrl(ctx: android.content.Context, url: String) {
 }
 
 /** متن‌های حقوقی: از سایت می‌آیند و اگر نبودند، متن پیش‌فرض آماده برای استورها */
-private object LegalTexts {
+internal object LegalTexts {
     const val PRIVACY_FA = """حریم خصوصی
 
 NetGozar برای ارائهٔ سرویس فقط این اطلاعات را جمع می‌کند:
@@ -275,7 +275,7 @@ Features: smart routing, direct routing for Iranian sites, blocked-site list, cu
 }
 
 @Composable
-private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo) {
+private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo, onOpen: (Page) -> Unit) {
     val en = Lang.isEn()
     var open by remember { mutableStateOf("") }
 
@@ -287,6 +287,12 @@ private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo) {
     }
 
     NgCard(title = tr("اطلاعات حقوقی", "Legal information")) {
+        Text(
+            tr("این متن‌ها از پنل مدیریت سایت قابل ویرایش‌اند.",
+                "These texts can be edited from the site admin panel."),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+        Spacer(Modifier.height(6.dp))
         listOf(
             "about" to tr("دربارهٔ ما", "About us"),
             "privacy" to tr("حریم خصوصی", "Privacy policy"),
@@ -311,5 +317,10 @@ private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo) {
             Spacer(Modifier.height(6.dp))
             LabelValue(tr("پشتیبانی", "Support"), info.contact)
         }
+        Spacer(Modifier.height(8.dp))
+        GhostButton(
+            text = tr("نمایش صفحهٔ کامل", "Open full page"),
+            modifier = Modifier.fillMaxWidth()
+        ) { onOpen(Page.LEGAL) }
     }
 }

@@ -81,7 +81,9 @@ if ($assigned) {
     // کاربر بدون سهمیهٔ اختصاصی: سرورهای فعال عمومی داده می‌شوند تا
     // کاربری که تازه سریال/اشتراک خریده بدون هیچ لینکی نماند.
     // (قبلاً این مسیر فقط با تنظیم دستی allow_public_fallback کار می‌کرد)
-    $allowPublic = getSetting('allow_public_fallback', '1') === '1';
+    // فقط حسابی که حجم خریده (یا آزمایشی گرفته) سرور عمومی می‌گیرد؛
+    // سریالِ تازه‌ساخته‌شده با حجم صفر نباید بدون پرداخت وصل شود.
+    $allowPublic = getSetting('allow_public_fallback', '1') === '1' && (int)$u['total_traffic'] > 0;
     // اول سرورهای پیش‌فرض پنل (اگر مدیر تعیین کرده باشد)
     $defaults = getSetting('app_default_servers', '');
     if ($defaults !== '') {
