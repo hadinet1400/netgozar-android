@@ -1,7 +1,7 @@
 project: /home/runner/work/netgozar-android/netgozar-android/netgozar-android
 core: already present
 total 51M
--rw-r--r-- 1 runner runner 51M Dec  2 06:44 libxray.aar
+-rw-r--r-- 1 runner runner 51M Dec  2 06:50 libxray.aar
 sdk: /usr/local/lib/android/sdk
 build: assembleRelease
 Downloading https://services.gradle.org/distributions/gradle-8.7-bin.zip
@@ -37,9 +37,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:generateReleaseResources
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:packageReleaseResources
-> Task :app:mergeReleaseResources
 > Task :app:createReleaseCompatibleScreenManifests
 > Task :app:extractDeepLinksRelease
+> Task :app:mergeReleaseResources
 > Task :app:parseReleaseLocalResources
 > Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
@@ -64,9 +64,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:30 'getter for isHardwareDetected: Boolean' is deprecated. Deprecated in Java
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppLock.kt:211:55 'hasEnrolledFingerprints(): Boolean' is deprecated. Deprecated in Java
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:240:21 Variable 'groupByKey' is never used
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:689:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:691:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
-w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:692:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:691:72 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:693:74 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
+w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/AppState.kt:694:64 Unnecessary non-null assertion (!!) on a non-null receiver of type MutableMap.MutableEntry<String, Long>
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/DnsPing.kt:129:57 Condition 'InetAddress.getByName(h) != null' is always 'true'
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:152:24 Variable 'password' initializer is redundant
 w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/app/src/main/java/top/netgozar/app/core/Links.kt:154:20 Variable 'port' initializer is redundant
@@ -96,9 +96,9 @@ w: file:///home/runner/work/netgozar-android/netgozar-android/netgozar-android/a
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 47s
+BUILD SUCCESSFUL in 3m 21s
 46 actionable tasks: 46 executed
 
 ===== APK =====
--rw-r--r-- 1 runner runner 35M Dec  2 06:47 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
--rw-r--r-- 1 runner runner 35M Dec  2 06:47 app/build/outputs/apk/release/app-arm64-v8a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 06:53 app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+-rw-r--r-- 1 runner runner 35M Dec  2 06:53 app/build/outputs/apk/release/app-arm64-v8a-release.apk
