@@ -431,6 +431,14 @@ fun HelpScreen(ui: AppState.Ui) {
             "در «بیشتر» می‌توانی DNS را عوض کنی، سایت‌های ایرانی را مستقیم بفرستی و سایت‌های خودت را اضافه کنی. «سایت‌های من» هر دامنه‌ای را که باز نمی‌شود از تونل عبور می‌دهد.",
             "In More you can change DNS, send Iranian sites direct and add your own sites. My sites routes any site that doesn't open through the tunnel."
         ),
+        tr("ویجت و وصل سریع", "Widget & quick toggle") to tr(
+            "از صفحهٔ خانه، ویجت NetGozar را اضافه کن تا با یک ضربه وصل یا قطع شوی. در تنظیمات سریع گوشی هم کاشی NetGozar را اضافه کن؛ بدون باز کردن برنامه کار می‌کند.",
+            "Add the NetGozar widget to your home screen to connect or disconnect with one tap. Also add the NetGozar tile to Quick Settings; it works without opening the app."
+        ),
+        tr("حالت بدون سرور", "Server-free mode") to tr(
+            "در خانه کارت «بدون سرور» را روشن کن؛ فقط DNS از مسیر تحریم‌شکن می‌رود و سایت‌هایی که با DNS باز می‌شوند بدون خرید سرور کار می‌کنند. برای همهٔ سایت‌ها و سرعت ثابت، همان اتصال معمولی بهتر است.",
+            "Turn on the Server-free card on Home; only DNS goes through the anti-sanction route, so sites that open with DNS work without a server. For all sites and steady speed, the normal connection is better."
+        ),
         tr("قفل و امنیت", "Lock & security") to tr(
             "در تنظیمات پین یا الگو بگذار؛ با اثر انگشت هم باز می‌شود. با رفتن به پس‌زمینه دوباره قفل می‌شود.",
             "Set a PIN or pattern in Settings; fingerprint also unlocks. It re-locks when the app goes to the background."

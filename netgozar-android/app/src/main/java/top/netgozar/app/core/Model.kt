@@ -100,7 +100,9 @@ data class Notice(
     val expiresAt: Long,
     val createdAt: Long,
     /** سرورهایی که با همین اعلان فرستاده شده‌اند (payload.links) */
-    val links: List<String> = emptyList()
+    val links: List<String> = emptyList(),
+    /** برای اعلان «دستگاه خاص»: شناسهٔ دستگاه، سریال یا شناسهٔ نصب */
+    val target: String = ""
 ) {
     fun title(en: Boolean): String {
         val v = if (en) titleEn.ifBlank { titleFa } else titleFa.ifBlank { titleEn }
@@ -109,14 +111,15 @@ data class Notice(
 
     fun body(en: Boolean): String = if (en) bodyEn.ifBlank { bodyFa } else bodyFa.ifBlank { bodyEn }
 
-    fun visible(nowMs: Long, licensed: Boolean): Boolean {
+    fun visible(nowMs: Long, licensed: Boolean, ids: List<String> = emptyList()): Boolean {
         val now = nowMs / 1000L
         if (startsAt > 0 && startsAt > now) return false
         if (expiresAt > 0 && expiresAt <= now) return false
         return when (audience) {
             "all" -> true
             "licensed" -> licensed
-            "trial" -> !licensed
+            "trial", "guest" -> !licensed
+            "device" -> target.isNotBlank() && ids.any { it.equals(target, true) }
             else -> true
         }
     }
@@ -143,6 +146,7 @@ data class Notice(
                 startsAt = o.optLong("startsAt", 0L),
                 expiresAt = o.optLong("expiresAt", 0L),
                 createdAt = o.optLong("createdAt", 0L),
+                target = o.optJSONObject("payload")?.optString("target", "")?.trim().orEmpty(),
                 links = run {
                     val p = o.optJSONObject("payload")
                     val arr = p?.optJSONArray("links")

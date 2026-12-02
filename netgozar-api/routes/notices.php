@@ -102,6 +102,30 @@ function ntRow(array $r)
     );
 }
 
+
+/** شناسه‌های دستگاه درخواست‌دهنده (برای اعلان «دستگاه خاص») */
+function ntDeviceIds()
+{
+    $ids = array();
+    foreach (array('_m', '_s', '_i', 'machine', 'serial', 'install') as $k) {
+        $v = trim((string)(isset($_GET[$k]) ? $_GET[$k] : (isset($_POST[$k]) ? $_POST[$k] : '')));
+        if ($v !== '') $ids[] = strtolower($v);
+    }
+    return $ids;
+}
+
+/** اعلان‌های «دستگاه خاص» فقط برای همان دستگاه برگردانده می‌شوند */
+function ntFilterForDevice(array $list, array $ids)
+{
+    $out = array();
+    foreach ($list as $n) {
+        if ((string)(isset($n['audience']) ? $n['audience'] : '') !== 'device') { $out[] = $n; continue; }
+        $t = strtolower(trim((string)(isset($n['payload']['target']) ? $n['payload']['target'] : '')));
+        if ($t !== '' && in_array($t, $ids, true)) $out[] = $n;
+    }
+    return $out;
+}
+
 $action = (string)(isset($_GET['action']) ? $_GET['action'] : 'list');
 
 try {
@@ -122,6 +146,8 @@ try {
 
     $out = array();
     foreach ($st->fetchAll() as $r) $out[] = ntRow($r);
+    // اعلان «دستگاه خاص» فقط به همان دستگاه داده می‌شود
+    $out = ntFilterForDevice($out, ntDeviceIds());
 
     // شمارش بازدید (سبک و بی‌اثر روی سرعت)
     try {

@@ -79,6 +79,10 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
                 tr("فقط برنامه‌های دلخواه از تونل عبور کنند", "Only chosen apps use the tunnel")) {
                 onOpen(Page.APPS)
             }
+            MoreRow(Icons.Filled.Public, tr("سایت‌های من", "My sites"),
+                tr("افزودن سایت با عنوان و دستهٔ دلخواه", "Add sites with your own title and category")) {
+                onOpen(Page.SANCTION)
+            }
         }
 
         NgCard(title = tr("ابزارها", "Tools")) {

@@ -29,6 +29,10 @@ class MainActivity : ComponentActivity() {
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    private val dnsPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) startDnsNow()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
     }
@@ -48,7 +52,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NgTheme {
-                NetGozarApp(onToggleVpn = { toggleVpn() })
+                NetGozarApp(
+                    onToggleVpn = { toggleVpn() },
+                    onToggleDnsOnly = { toggleDnsOnly() }
+                )
             }
         }
 
@@ -77,10 +84,32 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { }
     }
 
+    /** روشن/خاموش کردن حالت بدون سرور (فقط DNS) */
+    private fun toggleDnsOnly() {
+        val st = VpnState.flow.value
+        // اگر حالت بدون سرور روشن است، خاموش می‌شود
+        if (st.running && st.dnsOnly) {
+            top.netgozar.app.widget.VpnToggle.stopAll(this)
+            return
+        }
+        // اگر تونل معمولی روشن است، اول قطع و بعد حالت DNS روشن می‌شود
+        if (st.running || st.connecting) {
+            top.netgozar.app.widget.VpnToggle.stopAll(this)
+            Handler(Looper.getMainLooper()).postDelayed({ startDnsNow() }, 700)
+            return
+        }
+        val prep = try { VpnService.prepare(this) } catch (_: Exception) { null }
+        if (prep == null) startDnsNow() else dnsPermission.launch(prep)
+    }
+
+    private fun startDnsNow() {
+        top.netgozar.app.widget.VpnToggle.startDnsOnly(this)
+    }
+
     private fun toggleVpn() {
         val st = VpnState.flow.value
         if (st.running || st.connecting) {
-            TunnelService.stop(this)
+            top.netgozar.app.widget.VpnToggle.stopAll(this)
             return
         }
         if (AppState.selected() == null) {

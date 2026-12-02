@@ -141,10 +141,10 @@ bash ci-build.sh bundleRelease
 
 ```json
 "android": {
-  "version": "2.9.0",
+  "version": "3.0.0",
   "url": "...",
-  "arm64": "https://.../NetGozar-2.9.0-arm64.apk",
-  "arm32": "https://.../NetGozar-2.9.0-arm32.apk",
+  "arm64": "https://.../NetGozar-3.0.0-arm64.apk",
+  "arm32": "https://.../NetGozar-3.0.0-arm32.apk",
   "notes": "...",
   "minSdk": 24
 }

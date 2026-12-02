@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/wgTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="NetGozar"
+        android:textColor="#EAF4FF"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/wgStatus"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:text="قطع"
+        android:textColor="#93AEC8"
+        android:textSize="11sp"
+        android:maxLines="2" />
+
+    <TextView
+        android:id="@+id/wgBtn"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="center"
+        android:background="@drawable/widget_btn_off"
+        android:text="وصل"
+        android:textColor="#2DD4BF"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+</LinearLayout>

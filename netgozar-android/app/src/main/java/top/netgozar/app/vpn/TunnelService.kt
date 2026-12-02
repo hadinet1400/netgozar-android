@@ -22,6 +22,7 @@ import top.netgozar.app.core.DnsCatalog
 import top.netgozar.app.core.LogBook
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
+import top.netgozar.app.widget.NgWidgetProvider
 import java.io.File
 import java.net.NetworkInterface
 
@@ -101,6 +102,14 @@ class TunnelService : VpnService() {
             }
             else -> {
                 if (active) return START_STICKY
+                // سیستم سرویس را پس از کرش/کشته‌شدن برگردانده است؛ اگر کاربر
+                // قبلاً وصل بوده، دوباره وصل می‌شود تا اتصال قطع نماند.
+                if (Prefs.vpnWasRunning && Prefs.selected() != null) {
+                    serverId = Prefs.selectedId
+                    startForegroundSafe(getString(R.string.vpn_preparing))
+                    connect(serverId)
+                    return START_STICKY
+                }
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -240,8 +249,7 @@ class TunnelService : VpnService() {
                         t.message ?: "کانفیگ ساخته نشد"
                     }
                     if (err == null) {
-                        VpnState.setRunning()
-                        notifyText(getString(R.string.vpn_running))
+                        onConnected()
                         LogBook.add("VPN", "connected with the simple config")
                         loop()
                         return@Thread
@@ -249,8 +257,7 @@ class TunnelService : VpnService() {
                 }
                 if (err != null) throw IllegalStateException(err)
 
-                VpnState.setRunning()
-                notifyText(getString(R.string.vpn_running))
+                onConnected()
                 LogBook.add("VPN", "connected to ${server.name} (${server.address}:${server.port})")
                 loop()
             } catch (t: Throwable) {
@@ -260,6 +267,32 @@ class TunnelService : VpnService() {
                 }
             }
         }, "ng-tunnel").apply { isDaemon = true; start() }
+    }
+
+    /** پس از موفقیت اتصال: وضعیت، اعلان، ویجت و پرچم وصل‌بودن ذخیره می‌شوند */
+    private fun onConnected() {
+        Prefs.vpnWasRunning = true
+        Prefs.dnsOnlyMode = false
+        VpnState.setRunning()
+        notifyText(getString(R.string.vpn_running))
+        NgWidgetProvider.refresh(this)
+    }
+
+    /**
+     * تلاش دوباره پس از قطع شدن هسته یا خطای موقت. تونل و هستهٔ قبلی
+     * بسته می‌شوند و اتصال از نو ساخته می‌شود؛ حلقهٔ فعلی برمی‌گردد.
+     */
+    private fun reconnect() {
+        if (!active) return
+        LogBook.warn("connection lost; reconnecting")
+        try { XrayEngine.stop() } catch (_: Exception) { }
+        try { tun?.close() } catch (_: Exception) { }
+        tun = null
+        VpnState.setConnecting(serverId, VpnState.flow.value.serverName)
+        notifyText(getString(R.string.vpn_preparing))
+        NgWidgetProvider.refresh(this)
+        val id = serverId.ifBlank { Prefs.selectedId }
+        connect(id)
     }
 
     /** متن اعلان: سرعت لحظه‌ای دانلود و آپلود، و در حالت بی‌کاری مقدار کل */
@@ -294,23 +327,58 @@ class TunnelService : VpnService() {
         var prevUp = 0L
         var prevDown = 0L
         var prevAt = System.currentTimeMillis()
+        var lastNotify = 0L
+        var lastWatchdog = System.currentTimeMillis()
+        var failures = 0
         while (active) {
-            Thread.sleep(2000)
-            val (up, down) = traffic()
+            try {
+                Thread.sleep(2000)
+            } catch (_: InterruptedException) {
+                if (!active) break
+            }
+            try {
+                val (up, down) = traffic()
+                val now = System.currentTimeMillis()
+                val dt = ((now - prevAt).coerceAtLeast(1)) / 1000.0
+                // سرعت فقط وقتی معنا دارد که شمارنده‌ها جلو رفته باشند
+                lastSpeedUp = ((up - prevUp).coerceAtLeast(0) / dt).toLong()
+                lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
+                prevUp = up; prevDown = down; prevAt = now
+
+                VpnState.traffic(up, down)
+                VpnState.speeds(lastSpeedUp, lastSpeedDown)
+
+                // اعلان هر ۵ ثانیه حداکثر تازه می‌شود؛ فشار کمتر روی سیستم
+                if (now - lastNotify >= 5000) {
+                    lastNotify = now
+                    if (Prefs.notifySpeed) notifyText(liveText(up, down))
+                    else if (++ticks % 6 == 0) notifyText(getString(R.string.vpn_running))
+                }
+
+                if (now - lastReportAt >= REPORT_MS) reportUsage(up, down)
+                failures = 0
+            } catch (t: Throwable) {
+                failures++
+                Log.w(TAG, "loop error: ${t.message}")
+                LogBook.add("VPN", "loop error: ${t.message}")
+                if (failures >= 5 && active) {
+                    reconnect()
+                    return
+                }
+            }
+
+            // نگهبان: اگر هسته بی‌صدا از کار افتاده باشد، دوباره وصل می‌شود
             val now = System.currentTimeMillis()
-            val dt = ((now - prevAt).coerceAtLeast(1)) / 1000.0
-            // سرعت فقط وقتی معنا دارد که شمارنده‌ها جلو رفته باشند
-            lastSpeedUp = ((up - prevUp).coerceAtLeast(0) / dt).toLong()
-            lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
-            prevUp = up; prevDown = down; prevAt = now
-
-            VpnState.traffic(up, down)
-            VpnState.speeds(lastSpeedUp, lastSpeedDown)
-
-            if (Prefs.notifySpeed) notifyText(liveText(up, down))
-            else if (++ticks % 30 == 0) notifyText(getString(R.string.vpn_running))
-
-            if (System.currentTimeMillis() - lastReportAt >= REPORT_MS) reportUsage(up, down)
+            if (now - lastWatchdog >= 30_000) {
+                lastWatchdog = now
+                if (active) {
+                    val alive = try { XrayEngine.running() } catch (_: Throwable) { true }
+                    if (!alive) {
+                        reconnect()
+                        return
+                    }
+                }
+            }
         }
     }
 
@@ -420,7 +488,9 @@ class TunnelService : VpnService() {
         }
         try {
             runBlocking {
-                val r = Api.reportUsage(serial, Prefs.machineId, dUp, dDown)
+                val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                    Api.reportUsage(serial, Prefs.machineId, dUp, dDown)
+                }
                 if (r != null) {
                     Prefs.usageSubBytes = Prefs.usageSubBytes + dUp + dDown
                     lastSentUp = up
@@ -440,7 +510,9 @@ class TunnelService : VpnService() {
         }
         XrayEngine.stop()
         active = false
+        Prefs.vpnWasRunning = false
         notifyText(message)
+        NgWidgetProvider.refresh(this)
         if (!kill) {
             stopForegroundCompat()
             stopSelf()
@@ -476,11 +548,13 @@ class TunnelService : VpnService() {
 
     private fun shutdown() {
         active = false
+        Prefs.vpnWasRunning = false
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         tun = null
         try { worker?.interrupt() } catch (_: Exception) { }
         VpnState.setStopped()
+        NgWidgetProvider.refresh(this)
         stopForegroundCompat()
         stopSelf()
     }
@@ -500,6 +574,7 @@ class TunnelService : VpnService() {
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         VpnState.setStopped()
+        NgWidgetProvider.refresh(this)
         super.onDestroy()
     }
 }

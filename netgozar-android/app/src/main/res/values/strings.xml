@@ -78,5 +78,8 @@
     <!-- اعلان سرویس -->
     <string name="vpn_channel">وضعیت اتصال</string>
     <string name="vpn_running">نت‌گذر متصل است</string>
+    <string name="dns_only_running">حالت بدون سرور روشن است — DNS تحریم‌شکن فعال</string>
+    <string name="dns_only_channel">حالت بدون سرور</string>
+    <string name="dns_only_failed">حالت بدون سرور برقرار نشد</string>
     <string name="vpn_preparing">در حال آماده‌سازی تونل…</string>
 </resources>

@@ -1295,7 +1295,8 @@ object AppState {
 
     /** فقط IP خروجی تونل را تازه می‌کند (برای بروزرسانی خودکار دوره‌ای) */
     fun refreshTunnelIp() {
-        if (!top.netgozar.app.vpn.VpnState.flow.value.running) return
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (!st.running || st.dnsOnly) return
         scope.launch {
             val tunnel = try { IpInfo.fetch(8000) } catch (_: Exception) { null }
             if (tunnel != null) upd { it.copy(ipTunnel = tunnel) }
@@ -1390,7 +1391,8 @@ object AppState {
 
     private fun visibleNotices(list: List<Notice>, licensed: Boolean): List<Notice> {
         val now = System.currentTimeMillis()
-        return list.filter { it.visible(now, licensed) }
+        val ids = listOf(Prefs.machineId, Prefs.serial, Prefs.installId).filter { it.isNotBlank() }
+        return list.filter { it.visible(now, licensed, ids) }
             .sortedWith(compareByDescending<Notice> { if (it.pinned) 1 else 0 }.thenByDescending { it.createdAt })
     }
 

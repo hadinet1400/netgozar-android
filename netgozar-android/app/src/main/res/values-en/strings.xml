@@ -70,5 +70,8 @@
 
     <string name="vpn_channel">Connection status</string>
     <string name="vpn_running">NetGozar is connected</string>
+    <string name="dns_only_running">Server-free mode is on — anti-sanction DNS active</string>
+    <string name="dns_only_channel">Server-free mode</string>
+    <string name="dns_only_failed">Server-free mode could not start</string>
     <string name="vpn_preparing">Preparing the tunnel…</string>
 </resources>

@@ -135,6 +135,18 @@ function siteCatalog()
         }
     } catch (Throwable $e) {}
 
+    // اعلان «دستگاه خاص» فقط برای همان دستگاه
+    $devIds = array();
+    foreach (array('_m', '_s', '_i', 'machine', 'serial', 'install') as $k) {
+        $v = trim((string)(isset($_GET[$k]) ? $_GET[$k] : ''));
+        if ($v !== '') $devIds[] = strtolower($v);
+    }
+    $notices = array_values(array_filter($notices, function ($n) use ($devIds) {
+        if ((string)$n['audience'] !== 'device') return true;
+        $t = strtolower(trim((string)(isset($n['payload']['target']) ? $n['payload']['target'] : '')));
+        return $t !== '' && in_array($t, $devIds, true);
+    }));
+
     return array(
         'ok'      => true,
         'notices' => $notices,
