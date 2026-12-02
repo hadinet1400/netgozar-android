@@ -573,6 +573,8 @@ private fun MaintenanceCard(ui: AppState.Ui, onOpen: (Page) -> Unit) {
             tr("مرحله‌به‌مرحله بررسی کن کجا مشکل دارد", "Step-by-step check of what fails")) { onOpen(Page.TOOLS) }
         HubRow(Icons.Filled.Language, tr("گزارش‌ها", "Logs"),
             tr("آخرین رویدادهای برنامه", "Recent app events")) { onOpen(Page.LOGS) }
+        HubRow(Icons.Filled.SupportAgent, tr("راهنما و عیب‌یابی سریع", "Guide & quick fixes"),
+            tr("هر دکمه و مسیر حل مشکل‌های رایج", "Every button and fixes for common issues")) { onOpen(Page.HELP) }
 
         Spacer(Modifier.height(8.dp))
         PrimaryButton(

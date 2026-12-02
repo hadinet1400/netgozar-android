@@ -435,6 +435,10 @@ fun HelpScreen(ui: AppState.Ui) {
             "در تنظیمات پین یا الگو بگذار؛ با اثر انگشت هم باز می‌شود. با رفتن به پس‌زمینه دوباره قفل می‌شود.",
             "Set a PIN or pattern in Settings; fingerprint also unlocks. It re-locks when the app goes to the background."
         ),
+        tr("عیب‌یابی سریع", "Quick fixes") to tr(
+            "اینترنت قطع است: اول سرور دیگری را انتخاب کن و «تست همه» را بزن؛ اگر همه قرمز بودند، شبکهٔ خودت را عوض کن. وصل می‌شود ولی سایت باز نمی‌شود: در «ابزارها» سنجش شبکه را بزن و اگر DNS کند بود «بهترین DNS» را انتخاب کن. کند است: سرور نزدیک‌تر انتخاب کن و جیتر را در «کیفیت اتصال» ببین.",
+            "No internet: pick another server and tap Test all; if every server fails, switch your network. Connects but sites do not open: run the network check in Tools and pick the best DNS if DNS is slow. Slow: choose a closer server and check jitter in Connection quality."
+        ),
         tr("پشتیبانی و گزارش خطا", "Support & error report") to tr(
             "در تب «ابزارها» تیکت بفرست. در تنظیمات هم «ارسال گزارش خطا» هست که مشخصات دستگاه و آخرین لاگ‌ها را برای مدیر می‌فرستد.",
             "Send a ticket from Tools. Settings also has Send error report which sends device details and recent logs to the admin."
