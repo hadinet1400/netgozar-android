@@ -521,6 +521,8 @@ td .bar{flex:1 1 100%}
     <div class="nsec">اپلیکیشن</div>
     <button class="nitem" data-nav="core" type="button"><svg class="ic"><use href="#i-cpu"/></svg><span>هستهٔ Xray</span><em class="nbadge g" id="nbCore">—</em></button>
     <button class="nitem" data-nav="content" type="button"><svg class="ic"><use href="#i-palette"/></svg><span>محتوای اپ</span></button>
+    <button class="nitem" data-nav="mobile" type="button"><svg class="ic"><use href="#i-phone"/></svg><span>اپلیکیشن موبایل</span></button>
+    <button class="nitem" data-nav="tickets" type="button"><svg class="ic"><use href="#i-send"/></svg><span>پشتیبانی و تیکت</span><em class="nbadge b" id="nbTk" hidden>0</em></button>
     <button class="nitem" data-nav="rules" type="button"><svg class="ic"><use href="#i-route"/></svg><span>قوانین</span></button>
     <button class="nitem" data-nav="bot" type="button"><svg class="ic"><use href="#i-bot"/></svg><span>ربات بله</span></button>
     <button class="nitem" data-nav="notices" type="button"><svg class="ic"><use href="#i-send"/></svg><span>اعلان‌ها</span><em class="nbadge b" id="nbNt" hidden>0</em></button>
@@ -736,12 +738,21 @@ function landBadge(){var e=$("nbLand");if(!e||!LD.data)return;var n=0;Object.key
 function viewCtl(k){return '<label class="f"><span>نما</span><select data-vw="'+k+'"><option value="">— ذخیره‌شده —</option></select></label><button class="btn sm" data-act="vw-save" data-k="'+k+'" type="button">'+I("save")+'</button>'}
 function fillViews(){qa("[data-vw]").forEach(function(s){var k=s.getAttribute("data-vw"),l=VWS[k]||[];s.innerHTML='<option value="">— ذخیره‌شده —</option>'+l.map(function(v,i){return '<option value="'+i+'">'+E(v.name)+"</option>"}).join("")})}
 
-var W={},T={dashboard:["داشبورد","OVERVIEW"],devices:["دستگاه‌ها","DEVICES"],users:["کاربران","USERS"],servers:["سرورها","SERVERS"],serials:["سریال‌ها","SERIALS"],shop:["فروشگاه","SHOP"],landing:["صفحهٔ سایت","LANDING STUDIO"],core:["هستهٔ Xray","XRAY CORE"],content:["محتوای اپ","CONTENT"],rules:["قوانین","ROUTING"],bot:["ربات بله","BALE BOT"],settings:["تنظیمات","SETTINGS"],logs:["گزارش‌ها","LOGS"],notices:["اعلان‌ها","NOTICES"]};
+var W={},T={dashboard:["داشبورد","OVERVIEW"],devices:["دستگاه‌ها","DEVICES"],users:["کاربران","USERS"],servers:["سرورها","SERVERS"],serials:["سریال‌ها","SERIALS"],shop:["فروشگاه","SHOP"],landing:["صفحهٔ سایت","LANDING STUDIO"],core:["هستهٔ Xray","XRAY CORE"],content:["محتوای اپ","CONTENT"],mobile:["اپلیکیشن موبایل","MOBILE APP"],tickets:["پشتیبانی و تیکت","SUPPORT"],rules:["قوانین","ROUTING"],bot:["ربات بله","BALE BOT"],settings:["تنظیمات","SETTINGS"],logs:["گزارش‌ها","LOGS"],notices:["اعلان‌ها","NOTICES"]};
 
 W.dashboard={
- shell:function(){return '<div data-slot="health"></div><div class="grid" data-slot="k">'+skl(4)+'</div><div data-slot="cap"></div><div class="card"><div class="chead"><h3>'+I("bolt")+' نصب‌های ۳۰ روز</h3><button class="mini" data-nav="devices" type="button">دستگاه‌ها</button></div><div data-slot="daily">'+skl(2)+'</div></div><div class="cols"><div class="card"><div class="chead"><h3>نسخه‌ها</h3></div><div data-slot="ver">'+skl(2)+'</div></div><div class="card"><div class="chead"><h3>سیستم‌عامل</h3></div><div data-slot="os">'+skl(2)+'</div></div></div><div class="card ac"><div class="chead"><h3>'+I("layout")+' صفحهٔ سایت</h3><button class="mini a" data-nav="landing" type="button">'+I("sliders")+' ویرایش صفحه</button></div><div class="note">هدر، فوتر، بخش دانلود، قابلیت‌ها، تعرفه‌ها و پرسش‌ها را با پیش‌نمایش زنده ویرایش کنید.</div></div><div class="card"><div class="chead"><h3>دسترسی سریع</h3></div><div class="brow">'+[["landing","layout","صفحهٔ سایت"],["core","cpu","هسته"],["serials","key","سریال"],["shop","cart","فروشگاه"],["servers","server","سرور"],["users","users","کاربران"],["content","palette","محتوا"],["settings","cog","تنظیمات"]].map(function(p){return '<button class="btn" data-nav="'+p[0]+'" type="button">'+I(p[1])+" "+p[2]+"</button>"}).join("")+'</div></div>'},
+ shell:function(){return '<div data-slot="health"></div><div data-slot="appstat"></div><div class="grid" data-slot="k">'+skl(4)+'</div><div data-slot="cap"></div><div class="card"><div class="chead"><h3>'+I("bolt")+' نصب‌های ۳۰ روز</h3><button class="mini" data-nav="devices" type="button">دستگاه‌ها</button></div><div data-slot="daily">'+skl(2)+'</div></div><div class="cols"><div class="card"><div class="chead"><h3>نسخه‌ها</h3></div><div data-slot="ver">'+skl(2)+'</div></div><div class="card"><div class="chead"><h3>سیستم‌عامل</h3></div><div data-slot="os">'+skl(2)+'</div></div></div><div class="card ac"><div class="chead"><h3>'+I("layout")+' صفحهٔ سایت</h3><button class="mini a" data-nav="landing" type="button">'+I("sliders")+' ویرایش صفحه</button></div><div class="note">هدر، فوتر، بخش دانلود، قابلیت‌ها، تعرفه‌ها و پرسش‌ها را با پیش‌نمایش زنده ویرایش کنید.</div></div><div class="card"><div class="chead"><h3>دسترسی سریع</h3></div><div class="brow">'+[["landing","layout","صفحهٔ سایت"],["core","cpu","هسته"],["serials","key","سریال"],["shop","cart","فروشگاه"],["servers","server","سرور"],["users","users","کاربران"],["content","palette","محتوا"],["mobile","phone","اپلیکیشن"],["tickets","send","پشتیبانی"],["settings","cog","تنظیمات"]].map(function(p){return '<button class="btn" data-nav="'+p[0]+'" type="button">'+I(p[1])+" "+p[2]+"</button>"}).join("")+'</div></div>'},
  health:function(){var h=HEALTH||{},s=q('[data-slot="health"]');if(!s)return;if(h.settingsUnique===false||(h.settingsDupes||0)>0)s.innerHTML='<div class="note wn" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+I("warn")+'<span style="flex:1;min-width:170px">ایندکس یکتای تنظیمات نیست</span><button class="btn p sm" data-act="optimize" type="button">'+I("sparkle")+" رفع خودکار</button></div>";else s.innerHTML='<div class="note ok" style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">'+I("check")+'<span style="flex:1">سالم · PHP '+E(h.php||"—")+" · DB "+E(h.dbMs||"—")+' ms</span><button class="mini" data-act="optimize" type="button">'+I("sparkle")+'</button><button class="mini" data-act="flush" type="button">'+I("refresh")+"</button></div>"},
- load:function(){var s=this;return Promise.all([req("stats",{method:"GET"}),req("stats",{file:"devices.php",method:"GET"}).catch(function(e){return{_err:e.message}})]).then(function(res){var st=res[0],d=res[1]||{};badges(st);s.health();var k=q('[data-slot="k"]');if(!k)return;k.innerHTML=kpi("users","کاربران",num(st.totalUsers),"#4d8dff","#22d3ee","rgba(77,141,255,.18)",num(st.activeUsers)+" فعال")+kpi("monitor","نصب‌ها",num(d.total||st.totalDevices),"#22d3ee","#2dd4bf","rgba(34,211,238,.18)",num(d.today||st.todayDevices)+" امروز")+kpi("shield","آنلاین",num(d.online||st.onlineDevices),"#a3e635","#31d68a","rgba(163,230,53,.2)")+kpi("server","سرورها",num(st.totalServers),"#ffb020","#ff4fa3","rgba(255,176,32,.18)")+kpi("cart","سفارش باز",num(st.pendingOrders),"#ff4fa3","#ffb020","rgba(255,79,163,.18)")+kpi("gauge","درآمد امروز",money(st.todayRevenue),"#31d68a","#a3e635","rgba(49,214,138,.18)");var cap=Number(st.totalCapacityGb||0),al=Number(st.allocatedGb||0),p=pct(al,cap);q('[data-slot="cap"]').innerHTML=cap>0?('<div class="card hl"><div class="chead"><h3>ظرفیت</h3><span class="tag '+(p>90?"dg":p>75?"wn":"ok")+'">'+p+'٪</span></div><div class="kv"><div><span>کل</span><b>'+cap+' GB</b></div><div><span>تخصیص</span><b>'+al+' GB</b></div><div><span>باقی</span><b style="color:var(--ac)">'+Math.max(0,cap-al).toFixed(2)+' GB</b></div></div><div class="bar" style="height:11px"><i style="width:'+p+'%"></i></div></div>'):"";if(d._err){q('[data-slot="daily"]').innerHTML='<div class="note wn">'+E(d._err)+'</div>';["ver","os"].forEach(function(x){var e=q('[data-slot="'+x+'"]');if(e)e.innerHTML='<div class="empty">—</div>'});return}q('[data-slot="daily"]').innerHTML=barChart(d.daily,"d","c");q('[data-slot="ver"]').innerHTML=donut(d.versions);q('[data-slot="os"]').innerHTML=donut(d.osList)})}};
+ load:function(){var s=this;return Promise.all([req("stats",{method:"GET"}),req("stats",{file:"devices.php",method:"GET"}).catch(function(e){return{_err:e.message}})]).then(function(res){var st=res[0],d=res[1]||{};badges(st);s.health();var k=q('[data-slot="k"]');if(!k)return;k.innerHTML=kpi("users","کاربران",num(st.totalUsers),"#4d8dff","#22d3ee","rgba(77,141,255,.18)",num(st.activeUsers)+" فعال")+kpi("monitor","نصب‌ها",num(d.total||st.totalDevices),"#22d3ee","#2dd4bf","rgba(34,211,238,.18)",num(d.today||st.todayDevices)+" امروز")+kpi("shield","آنلاین",num(d.online||st.onlineDevices),"#a3e635","#31d68a","rgba(163,230,53,.2)")+kpi("server","سرورها",num(st.totalServers),"#ffb020","#ff4fa3","rgba(255,176,32,.18)")+kpi("cart","سفارش باز",num(st.pendingOrders),"#ff4fa3","#ffb020","rgba(255,79,163,.18)")+kpi("gauge","درآمد امروز",money(st.todayRevenue),"#31d68a","#a3e635","rgba(49,214,138,.18)");var cap=Number(st.totalCapacityGb||0),al=Number(st.allocatedGb||0),p=pct(al,cap);q('[data-slot="cap"]').innerHTML=cap>0?('<div class="card hl"><div class="chead"><h3>ظرفیت</h3><span class="tag '+(p>90?"dg":p>75?"wn":"ok")+'">'+p+'٪</span></div><div class="kv"><div><span>کل</span><b>'+cap+' GB</b></div><div><span>تخصیص</span><b>'+al+' GB</b></div><div><span>باقی</span><b style="color:var(--ac)">'+Math.max(0,cap-al).toFixed(2)+' GB</b></div></div><div class="bar" style="height:11px"><i style="width:'+p+'%"></i></div></div>'):"";if(d._err){q('[data-slot="daily"]').innerHTML='<div class="note wn">'+E(d._err)+'</div>';["ver","os"].forEach(function(x){var e=q('[data-slot="'+x+'"]');if(e)e.innerHTML='<div class="empty">—</div>'});return}q('[data-slot="daily"]').innerHTML=barChart(d.daily,"d","c");q('[data-slot="ver"]').innerHTML=donut(d.versions);q('[data-slot="os"]').innerHTML=donut(d.osList);req("tickets",{method:"GET",body:{status:"open"}}).then(function(r){tkBadge((r||[]).length);appStat((r||[]).length)}).catch(function(){appStat(0)});req("settings",{method:"GET"}).then(function(r){var v=(r&&r.values)||{};APPV=v;appStat()}).catch(function(){})})}};
+var APPV={},APPTK=0;
+function appStat(tk){
+ if(typeof tk==="number")APPTK=tk;
+ var box=q('[data-slot="appstat"]');if(!box)return;
+ var ver=APPV.android_version||APPV.app_version||"—";
+ var gb=APPV.trial_traffic_gb||APPV.default_traffic_gb||"1";
+ var srv=0;try{var a=JSON.parse(APPV.app_default_servers||"[]");srv=Array.isArray(a)?a.length:0}catch(e){srv=0}
+ box.innerHTML='<div class="card ac"><div class="chead"><h3>'+I("phone")+' اپلیکیشن موبایل</h3><div class="htools"><button class="mini" data-nav="tickets" type="button">'+I("send")+' تیکت‌ها'+(APPTK?' ('+num(APPTK)+')':'')+'</button><button class="mini a" data-nav="mobile" type="button">'+I("sliders")+' مدیریت</button></div></div><div class="note">نسخهٔ فعلی: <b>'+E(ver)+'</b> · هدیهٔ نصب: <b>'+E(gb)+' گیگ</b> · سرور پیش‌فرض: <b>'+num(srv)+'</b> · تیکت باز: <b>'+num(APPTK)+'</b></div></div>';
+}
 
 /* ================= LANDING STUDIO ================= */
 W.landing={
@@ -1206,13 +1217,105 @@ function confirmDlg(o){return new Promise(function(res){$("mTitle").textContent=
 function bindDrag(sel,key,cb){qa(sel).forEach(function(el){if(el._dg)return;el._dg=1;el.addEventListener("dragstart",function(e){DRAG=el.getAttribute("data-"+key);el.classList.add("drag");try{e.dataTransfer.setData("text/plain",DRAG)}catch(x){}});el.addEventListener("dragend",function(){el.classList.remove("drag");qa(".over").forEach(function(x){x.classList.remove("over")});DRAG=null});el.addEventListener("dragover",function(e){if(!DRAG||DRAG===el.getAttribute("data-"+key))return;e.preventDefault();el.classList.add("over")});el.addEventListener("dragleave",function(){el.classList.remove("over")});el.addEventListener("drop",function(e){e.preventDefault();el.classList.remove("over");var t=el.getAttribute("data-"+key);if(DRAG&&DRAG!==t)cb(DRAG,t)})})}
 function bindDrop(){var d=$("coDrop");if(!d||d._drop)return;d._drop=1;["dragenter","dragover"].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();e.stopPropagation();d.classList.add("hot")})});["dragleave","dragend"].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.remove("hot")})});d.addEventListener("drop",function(e){e.preventDefault();e.stopPropagation();d.classList.remove("hot");var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)coReadFile(f)})}
 
-var PAL=[{i:"dash",t:"داشبورد",k:"dashboard",f:function(){go("dashboard")}},{i:"layout",t:"صفحهٔ سایت",k:"landing site",f:function(){go("landing")}},{i:"monitor",t:"دستگاه‌ها",k:"devices",f:function(){go("devices")}},{i:"users",t:"کاربران",k:"users",f:function(){go("users")}},{i:"server",t:"سرورها",k:"servers",f:function(){go("servers")}},{i:"key",t:"سریال‌ها",k:"serials",f:function(){go("serials")}},{i:"cart",t:"فروشگاه",k:"shop",f:function(){go("shop")}},{i:"cpu",t:"هستهٔ Xray",k:"core",f:function(){go("core")}},{i:"palette",t:"محتوای اپ",k:"content",f:function(){go("content")}},{i:"route",t:"قوانین",k:"rules",f:function(){go("rules")}},{i:"bot",t:"ربات",k:"bot",f:function(){go("bot")}},{i:"send",t:"اعلان‌ها",k:"notices",f:function(){go("notices")}},{i:"cog",t:"تنظیمات",k:"settings",f:function(){go("settings")}},{i:"logs",t:"گزارش‌ها",k:"logs",f:function(){go("logs")}},{i:"save",t:"ذخیره",k:"save",f:function(){ACT["set-save"]()}},{i:"refresh",t:"بروزرسانی",k:"refresh",f:function(){reload()}},{i:"out",t:"خروج",k:"logout",f:function(){ACT.logout()}}];
+var PAL=[{i:"dash",t:"داشبورد",k:"dashboard",f:function(){go("dashboard")}},{i:"layout",t:"صفحهٔ سایت",k:"landing site",f:function(){go("landing")}},{i:"monitor",t:"دستگاه‌ها",k:"devices",f:function(){go("devices")}},{i:"users",t:"کاربران",k:"users",f:function(){go("users")}},{i:"server",t:"سرورها",k:"servers",f:function(){go("servers")}},{i:"key",t:"سریال‌ها",k:"serials",f:function(){go("serials")}},{i:"cart",t:"فروشگاه",k:"shop",f:function(){go("shop")}},{i:"cpu",t:"هستهٔ Xray",k:"core",f:function(){go("core")}},{i:"palette",t:"محتوای اپ",k:"content",f:function(){go("content")}},{i:"phone",t:"اپلیکیشن موبایل",k:"mobile app",f:function(){go("mobile")}},{i:"send",t:"پشتیبانی و تیکت",k:"support tickets",f:function(){go("tickets")}},{i:"route",t:"قوانین",k:"rules",f:function(){go("rules")}},{i:"bot",t:"ربات",k:"bot",f:function(){go("bot")}},{i:"send",t:"اعلان‌ها",k:"notices",f:function(){go("notices")}},{i:"cog",t:"تنظیمات",k:"settings",f:function(){go("settings")}},{i:"logs",t:"گزارش‌ها",k:"logs",f:function(){go("logs")}},{i:"save",t:"ذخیره",k:"save",f:function(){ACT["set-save"]()}},{i:"refresh",t:"بروزرسانی",k:"refresh",f:function(){reload()}},{i:"out",t:"خروج",k:"logout",f:function(){ACT.logout()}}];
 var pIdx=0,pRows=PAL;
 function openPal(){$("pal").classList.add("on");SV("palInput","");pRows=PAL;pIdx=0;paintPal();setTimeout(function(){$("palInput").focus()},30)}
 function closePal(){$("pal").classList.remove("on")}
 function paintPal(){$("palList").innerHTML=pRows.length?pRows.map(function(r,i){return '<div class="pitem'+(i===pIdx?" cur":"")+'" data-pi="'+i+'">'+I(r.i)+"<span>"+E(r.t)+'</span><span class="pk">'+E(r.k)+"</span></div>"}).join(""):'<div class="empty">—</div>'}
 
+
+/* ================= APP / MOBILE ================= */
+W.mobile={
+ shell:function(){
+  var h="";
+  h+='<div class="card hl"><div class="chead"><h3>'+I("phone")+' نسخه و بروزرسانی اندروید</h3></div><div class="note">این مقادیر در صفحهٔ «درباره و بروزرسانی» برنامه نشان داده می‌شوند و برنامه از همین‌جا لینک مناسب گوشی را پیشنهاد می‌دهد.</div><div class="row"><label class="f"><span>آخرین نسخه</span><input data-set="android_version" dir="ltr" placeholder="2.8.0"></label><label class="f"><span>حداقل نسخهٔ اندروید (API)</span><input data-set="android_min_sdk" dir="ltr" placeholder="24"></label></div><label class="f all"><span>لینک دانلود (نسخهٔ اصلی)</span><input data-set="android_url" dir="ltr" placeholder="https://netgozar.top/download/NetGozar.apk"></label><div class="row"><label class="f"><span>لینک arm64</span><input data-set="android_url_arm64" dir="ltr"></label><label class="f"><span>لینک arm32</span><input data-set="android_url_arm32" dir="ltr"></label></div><label class="f all"><span>تغییرات این نسخه</span><textarea data-set="android_notes" rows="4"></textarea></label>'+saveBar("نسخه")+'</div>';
+  h+='<div class="card mg"><div class="chead"><h3>'+I("sparkle")+' هدیهٔ نصب تازه</h3><span class="tag ok">هر دستگاه یک بار</span></div><div class="note">هر گوشی که برنامه را نصب کند، خودکار این حجم را می‌گیرد و بنر «اشتراک تحریم‌شکن فعال شد» در صفحهٔ خانه نمایش داده می‌شود. اگر سرور پنل‌دار باشد، سهمیه روی همان سرور صادر می‌شود.</div><div class="row"><label class="f"><span>حجم هدیه (گیگ)</span><input type="number" data-set="trial_traffic_gb" dir="ltr" min="0" step="0.5"></label><label class="f"><span>مدت (روز)</span><input type="number" data-set="trial_days" dir="ltr" min="1"></label><label class="sw"><input type="checkbox" data-set="trial_auto_assign"><span>تخصیص خودکار روی سرور پنل‌دار</span></label></div>'+saveBar("هدیه")+'</div>';
+  h+='<div class="card"><div class="chead"><h3>'+I("server")+' سرورهای پیش‌فرض برنامه</h3></div><div class="note">اگر کاربر سهمیهٔ اختصاصی نداشت، برنامه همین لینک‌ها را به‌عنوان آخرین راه‌حل اضافه می‌کند تا بدون سرور نماند. هر خط یک لینک کامل vless / vmess / trojan / ss یا یک آرایهٔ JSON از رشته‌ها.</div><textarea data-set="app_default_servers" rows="7" dir="ltr" placeholder=\'["vless://...","vmess://..."]\'></textarea>'+saveBar("سرورها")+'</div>';
+  h+='<div class="card"><div class="chead"><h3>'+I("link")+' لینک اشتراک عمومی</h3></div><div class="note">اگر پر باشد، برنامه می‌تواند آن را به‌عنوان اشتراک پیش‌فرض نمایش دهد (اختیاری).</div><label class="f all"><span>آدرس</span><input data-set="app_subscription_url" dir="ltr" placeholder="https://netgozar.top/api/routes/subscription.php?..."></label>'+saveBar("لینک اشتراک")+'</div>';
+  h+='<div class="card vi"><div class="chead"><h3>'+I("shield")+' متن‌های حقوقی برنامه</h3></div><div class="note">همین متن‌ها داخل برنامه در صفحهٔ «اطلاعات حقوقی» باز می‌شوند و برای بازار و مایکت هم قابل استفاده‌اند. اگر خالی بمانند، متن پیش‌فرض برنامه نمایش داده می‌شود.</div>'+
+   '<div class="row"><label class="f"><span>حریم خصوصی (فارسی)</span><textarea id="mobLPrivacyFa" rows="8"></textarea></label><label class="f"><span>Privacy (English)</span><textarea id="mobLPrivacyEn" rows="8" dir="ltr"></textarea></label></div>'+
+   '<div class="row"><label class="f"><span>شرایط استفاده (فارسی)</span><textarea id="mobLTermsFa" rows="8"></textarea></label><label class="f"><span>Terms of use (English)</span><textarea id="mobLTermsEn" rows="8" dir="ltr"></textarea></label></div>'+
+   '<div class="row"><label class="f"><span>امنیت (فارسی)</span><textarea id="mobLSecurityFa" rows="8"></textarea></label><label class="f"><span>Security (English)</span><textarea id="mobLSecurityEn" rows="8" dir="ltr"></textarea></label></div>'+
+   '<div class="row"><label class="f"><span>دربارهٔ ما (فارسی)</span><textarea id="mobLAboutFa" rows="6"></textarea></label><label class="f"><span>About us (English)</span><textarea id="mobLAboutEn" rows="6" dir="ltr"></textarea></label></div>'+
+   '<div class="brow" style="margin-top:11px"><button class="btn p" data-act="mob-legal-save" type="button">'+I("save")+' ذخیرهٔ متن‌های حقوقی</button><button class="btn" data-act="mob-legal-load" type="button">'+I("refresh")+' بازخوانی</button></div></div>';
+  h+='<div class="card am"><div class="chead"><h3>'+I("cart")+' حمایت مالی از برنامه</h3></div><div class="note">این کارت در «اشتراک من» و تنظیمات برنامه نمایش داده می‌شود.</div><div class="row" style="align-items:center"><label class="sw"><input type="checkbox" id="mobDEnabled"><span>نمایش دکمهٔ حمایت</span></label><label class="f"><span>عنوان</span><input id="mobDTitle" placeholder="حمایت از NetGozar"></label></div><label class="f all"><span>متن</span><textarea id="mobDText" rows="3"></textarea></label><div class="row"><label class="f"><span>شماره کارت</span><input id="mobDCard" dir="ltr"></label><label class="f"><span>نام صاحب حساب</span><input id="mobDHolder"></label></div><label class="f all"><span>لینک (اختیاری)</span><input id="mobDLink" dir="ltr" placeholder="https://..."></label><div class="brow" style="margin-top:11px"><button class="btn p" data-act="mob-donate-save" type="button">'+I("save")+' ذخیرهٔ حمایت مالی</button></div></div>';
+  h+='<div class="card"><div class="chead"><h3>'+I("info")+' راهنمای سریع</h3></div><div class="note">۱) فایل‌های سرور (netgozar-server-update.zip) را روی سایت جایگزین کنید. ۲) نسخه و لینک‌ها را همین‌جا بگذارید. ۳) متن‌های حقوقی را پر کنید. ۴) سرورهای پیش‌فرض را بگذارید تا کاربر تازه بدون سرور نماند.</div></div>';
+  return h;
+ },
+ load:function(){return loadSet().then(function(){setPaint();mobFillLegal()})}
+};
+function mobLegalObj(){var o={};try{o=JSON.parse(SET.data.app_legal||"{}")||{}}catch(e){o={}}return o}
+function mobFillLegal(){
+ var L=mobLegalObj();
+ function g(k,sub){var v=L[k];if(v&&typeof v==="object")return v[sub]||"";return ""}
+ SV("mobLPrivacyFa",g("privacy","fa"));SV("mobLPrivacyEn",g("privacy","en"));
+ SV("mobLTermsFa",g("terms","fa"));SV("mobLTermsEn",g("terms","en"));
+ SV("mobLSecurityFa",g("security","fa"));SV("mobLSecurityEn",g("security","en"));
+ SV("mobLAboutFa",g("about","fa"));SV("mobLAboutEn",g("about","en"));
+ var D={};try{D=JSON.parse(SET.data.app_donate||"{}")||{}}catch(e){D={}}
+ var e=$("mobDEnabled");if(e)e.checked=!!D.enabled;
+ SV("mobDTitle",D.title||"");SV("mobDText",D.text||"");SV("mobDCard",D.card||"");SV("mobDHolder",D.holder||"");SV("mobDLink",D.link||"");
+}
+
+/* ================= SUPPORT TICKETS ================= */
+var TK={f:"open",rows:[]};
+W.tickets={
+ shell:function(){return '<div class="card hl"><div class="chead"><h3>'+I("send")+' تیکت‌های کاربران و گزارش خطا</h3><div class="htools"><button class="mini" data-act="tk-filter" data-f="open" type="button">باز</button><button class="mini" data-act="tk-filter" data-f="closed" type="button">بسته</button><button class="mini" data-act="tk-filter" data-f="" type="button">همه</button><button class="mini a" data-act="tk-refresh" type="button">'+I("refresh")+' بروزرسانی</button></div></div><div class="note">پاسخ از این‌جا هم در برنامه دیده می‌شود و هم اگر کاربر ربات را استارت کرده باشد در بله برایش می‌رود. برای دیدن مشخصات فنی گزارش خطا، روی «مشخصات فنی و لاگ‌ها» بزنید.</div><div data-slot="tkList"><div class="empty">در حال دریافت…</div></div></div>'},
+ load:function(){return tkLoad()}
+};
+function tkBadge(n){var e=$("nbTk");if(e){e.hidden=!n;e.textContent=num(n)}}
+function tkLoad(){
+ var box=q('[data-slot="tkList"]');if(box)box.innerHTML='<div class="empty">در حال دریافت…</div>';
+ return req("tickets",{method:"GET",body:TK.f?{status:TK.f}:{}}).then(function(rows){
+   TK.rows=Array.isArray(rows)?rows:[];
+   if(TK.f==="open")tkBadge(TK.rows.length);
+   if(!box)return;
+   if(!TK.rows.length){box.innerHTML='<div class="empty">تیکتی در این فهرست نیست.</div>';return}
+   box.innerHTML=TK.rows.map(function(t){
+     var isErr=t.kind==="error";
+     var h='<div class="card" style="margin-bottom:12px;border-color:'+(isErr?"rgba(255,84,112,.45)":"var(--ln)")+'">';
+     h+='<div class="row" style="align-items:center;gap:8px;margin-bottom:6px"><b>#'+t.id+'</b>';
+     h+='<span class="tag '+(t.status==="open"?"ok":"")+'">'+(t.status==="open"?"باز":"بسته")+'</span>';
+     h+='<span class="tag '+(isErr?"dg":"")+'">'+(isErr?"🐞 گزارش خطا":"💬 تیکت")+'</span>';
+     if(t.serial_key||t.user_serial)h+='<span class="mono" style="font-size:11px">'+E(t.serial_key||t.user_serial)+'</span>';
+     if(t.phone)h+='<span class="mono" style="font-size:11px">'+E(t.phone)+'</span>';
+     if(t.username)h+='<span style="font-size:11px">'+E(t.username)+'</span>';
+     h+='<span style="flex:1"></span><span class="muted" style="font-size:11px">'+E(t.created_at||"")+'</span></div>';
+     if(t.subject)h+='<div style="font-weight:bold;margin-bottom:4px">'+E(t.subject)+'</div>';
+     h+='<div style="white-space:pre-wrap;font-size:12.5px">'+E(t.message||"")+'</div>';
+     if(t.meta){
+       var mt=t.meta;
+       try{var mj=JSON.parse(t.meta);mt=(mj.logs||"")+"\n\nنسخه: "+(mj.version||"")+" | اندروید: "+(mj.android||"")+" | دستگاه: "+(mj.device||"")+" | سریال: "+(mj.serial||"")}catch(e){}
+       h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:11.5px;color:var(--cy)">مشخصات فنی و لاگ‌ها</summary><pre style="white-space:pre-wrap;font-size:10.5px;max-height:260px;overflow:auto;background:rgba(0,0,0,.25);padding:8px;border-radius:8px;direction:ltr;text-align:left">'+E(mt)+'</pre></details>';
+     }
+     var reps=t.replies||[];
+     if(reps.length){
+       h+='<div style="margin-top:10px;border-top:1px dashed var(--ln);padding-top:8px">';
+       reps.forEach(function(r){h+='<div style="margin-bottom:6px;font-size:12px"><span class="tag '+(r.admin?"ok":"")+'">'+(r.admin?"مدیر":"کاربر")+'</span> '+E(r.text)+'</div>'});
+       h+='</div>';
+     }
+     if(t.status==="open"){
+       h+='<div class="row" style="margin-top:9px;align-items:flex-end"><label class="f" style="flex:1 1 260px"><span>پاسخ شما</span><textarea id="tkR'+t.id+'" rows="2" placeholder="پاسخ…"></textarea></label><button class="btn p sm" data-act="tk-reply" data-id="'+t.id+'" type="button">'+I("send")+' ارسال پاسخ</button><button class="btn d sm" data-act="tk-close" data-id="'+t.id+'" type="button">'+I("check")+' بستن</button></div>';
+     }
+     h+='</div>';
+     return h;
+   }).join("");
+ }).catch(function(e){if(box)box.innerHTML='<div class="note wn">دریافت ناموفق: '+E(e.message)+'</div>'});
+}
+
 var ACT={
+ "mob-legal-save":function(){
+   var L={privacy:{fa:V("mobLPrivacyFa"),en:V("mobLPrivacyEn")},terms:{fa:V("mobLTermsFa"),en:V("mobLTermsEn")},security:{fa:V("mobLSecurityFa"),en:V("mobLSecurityEn")},about:{fa:V("mobLAboutFa"),en:V("mobLAboutEn")}};
+   req("save-settings",{body:{app_legal:JSON.stringify(L)}}).then(function(r){setApply(r.values||{});toast("متن‌های حقوقی ذخیره شد ✅","ok")}).catch(function(e){toast(e.message,"dg")})},
+ "mob-legal-load":function(){SET.dirty={};return loadSet().then(function(){setPaint();mobFillLegal();toast("بازخوانی شد","ok")})},
+ "mob-donate-save":function(){
+   var e=$("mobDEnabled");
+   var D={enabled:!!(e&&e.checked),title:V("mobDTitle"),text:V("mobDText"),card:V("mobDCard"),holder:V("mobDHolder"),link:V("mobDLink")};
+   req("save-settings",{body:{app_donate:JSON.stringify(D)}}).then(function(r){setApply(r.values||{});toast("حمایت مالی ذخیره شد ✅","ok")}).catch(function(x){toast(x.message,"dg")})},
+ "tk-filter":function(el){TK.f=el.getAttribute("data-f")||"";qa('[data-act="tk-filter"]').forEach(function(b){b.classList.toggle("a",b===el)});tkLoad()},
+ "tk-refresh":function(){tkLoad()},
+ "tk-reply":function(el){var id=parseInt(el.getAttribute("data-id"))||0,ta=$("tkR"+id),txt=ta?ta.value.trim():"";if(!txt){toast("متن پاسخ خالی است","wn");return}el.disabled=true;req("ticket-reply",{body:{id:id,text:txt}}).then(function(r){toast(r&&r.bale?"پاسخ ارسال شد و در بله رفت ✅":"پاسخ ذخیره شد ✅","ok");return tkLoad()}).catch(function(x){toast(x.message,"dg")}).then(function(){el.disabled=false})},
+ "tk-close":function(el){var id=parseInt(el.getAttribute("data-id"))||0;confirmDlg({title:"بستن تیکت",text:"تیکت #"+id+" بسته شود؟",ok:"بستن"}).then(function(o){if(!o)return;req("ticket-close",{body:{id:id}}).then(function(){toast("بسته شد","ok");tkLoad()}).catch(function(x){toast(x.message,"dg")})})},
  "sup-chat-save":function(){var el=q("#supChat");if(!el)return;var v=el.value.trim();req("save-settings",{body:{support_chat:v}}).then(function(r){setApply(r.values||{});toast("آیدی پشتیبانی ذخیره شد — سایت و ربات با هم هماهنگ شدند","ok")}).catch(function(e){toast(e.message,"dg")})},
  "bot-build":function(){var el=q('[data-slot="botBuild"]');if(el)el.textContent="…";req("build",{file:"app-config.php",method:"GET"}).then(function(d){
    var t="server build: "+(d.build||"?")+"\nsupport chat: "+(d.supportChat||"(empty)")+"\nlink: "+(d.supportChatLink||"(none)")+"\nnumeric: "+(d.supportNumeric?"yes":"no");
