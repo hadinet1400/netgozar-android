@@ -82,6 +82,26 @@ object Prefs {
             return hex
         }
 
+    /**
+     * شناسهٔ پایدار دستگاه (بدون نمک تصادفی) — برای اینکه هدیهٔ نصب با
+     * پاک‌کردن دادهٔ برنامه دوباره گرفته نشود. روی همان گوشی ثابت می‌ماند.
+     */
+    val deviceHint: String
+        get() {
+            val raw = buildString {
+                append(s().getString("android_id", "").orEmpty())
+                append('|'); append(android.os.Build.MANUFACTURER)
+                append('|'); append(android.os.Build.MODEL)
+                append("|ng-hint")
+            }
+            return try {
+                java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(raw.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                    .take(32)
+            } catch (_: Exception) { machineId }
+        }
+
     /** شناسهٔ نصب پایدار برای ثبت دستگاه در پنل سایت */
     val installId: String
         get() {

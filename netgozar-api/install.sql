@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   `total_traffic` BIGINT       NOT NULL DEFAULT 0,
   `balance_bytes` BIGINT       NOT NULL DEFAULT 0,
   `machine_id`    VARCHAR(64)  NULL,
+  `device_hint`   VARCHAR(64)  NULL,
   `max_devices`   INT          NOT NULL DEFAULT 0,
   `devices`       TEXT         NULL,
   `phone`         VARCHAR(20)  NULL,
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS `ng_users` (
   KEY `idx_status`  (`status`),
   KEY `idx_created` (`created_at`),
   KEY `idx_bale`    (`bale_user_id`),
+  KEY `idx_device_hint` (`device_hint`),
   KEY `idx_phone`   (`phone`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

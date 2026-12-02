@@ -392,6 +392,7 @@ object Api {
         val body = JSONObject()
             .put("machine_id", Prefs.machineId)
             .put("install_id", Prefs.installId)
+            .put("device_hint", Prefs.deviceHint)
             .toString()
         val (res, obj) = callRoute("app-trial.php", "POST", body, 30000)
         if (res.error.isNotEmpty() && obj == null) throw ApiError(res.error)
