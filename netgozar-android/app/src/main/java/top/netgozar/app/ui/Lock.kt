@@ -166,7 +166,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                     Icons.Filled.Fingerprint, null, tint = NG.Teal,
                     modifier = Modifier.size(34.dp).clickable {
                         if (android.os.Build.VERSION.SDK_INT >= 28) {
-                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن") { onUnlocked() }
+                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
                         }
                     }
                 )
@@ -191,7 +191,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                                     Icons.Filled.Fingerprint, null, tint = NG.Teal,
                                     modifier = Modifier.size(30.dp).clickable {
                                         if (android.os.Build.VERSION.SDK_INT >= 28) {
-                                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن") { onUnlocked() }
+                                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
                                         }
                                     }
                                 )

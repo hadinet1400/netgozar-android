@@ -12,7 +12,6 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import com.journeyapps.barcodescanner.CaptureActivity
-import com.journeyapps.barcodescanner.Intents
 
 /**
  * صفحهٔ دوربین اسکنر:
@@ -89,7 +88,7 @@ class CapturePortraitActivity : CaptureActivity() {
             top.netgozar.app.core.AppState.toast("در این عکس کد QR پیدا نشد")
             return
         }
-        val out = Intent().apply { putExtra(Intents.Scan.RESULT, text) }
+        val out = Intent().apply { putExtra("SCAN_RESULT", text) }
         setResult(Activity.RESULT_OK, out)
         finish()
     }
