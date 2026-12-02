@@ -23,6 +23,9 @@ object Prefs {
 
     private fun s(): SharedPreferences = sp
 
+    /** دسترسی خام برای ماژول‌هایی مثل قفل برنامه */
+    fun raw(): SharedPreferences = sp
+
     /* ---------------- سریال و دستگاه ---------------- */
     var serial: String
         get() = s().getString("serial", "").orEmpty()

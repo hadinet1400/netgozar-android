@@ -145,6 +145,33 @@ object AppState {
         }
     }
 
+    /** ساخت سریال رایگان با شمارهٔ موبایل و فعال‌سازی خودکار */
+    fun createSerial(phone: String, name: String = "") {
+        if (flow.value.busy.isNotEmpty()) return
+        val clean = phone.filter(Char::isDigit)
+        if (clean.length < 10) {
+            toast(if (Lang.isEn()) "Enter a valid phone number" else "شمارهٔ موبایل را درست وارد کن")
+            return
+        }
+        upd { it.copy(loadingPlan = true) }
+        scope.launch {
+            try {
+                val serial = Orders.createSerial(clean, name)
+                Prefs.serial = serial
+                val plan = try { Api.status(serial, Prefs.machineId) } catch (_: Exception) {
+                    PlanState(active = true, serial = serial)
+                }
+                upd { it.copy(plan = plan, loadingPlan = false) }
+                LogBook.info("serial created: ${serial.take(7)}…")
+                toast(if (Lang.isEn()) "Serial created and activated" else "سریال ساخته و فعال شد")
+                refreshSub()
+            } catch (e: Exception) {
+                upd { it.copy(loadingPlan = false) }
+                toast(e.message ?: "ساخت سریال ناموفق بود")
+            }
+        }
+    }
+
     fun refreshPlan(quiet: Boolean = false) {
         val serial = Prefs.serial
         if (!Prefs.SERIAL_RE.matches(serial)) {
@@ -306,6 +333,16 @@ object AppState {
                 upd { it.copy(loadingSub = false) }
             }
         }
+    }
+
+    /**
+     * سرورهای یک اعلان را در گروهی به نام همان اعلان اضافه می‌کند
+     * تا کاربر بفهمد از کجا آمده‌اند. برگشت: تعداد اضافه‌شده.
+     */
+    fun addNoticeServers(notice: Notice): Int {
+        val group = "اعلان · " + notice.title(Lang.isEn()).take(24)
+        addLinks(notice.links.joinToString("\n"), group)
+        return flow.value.servers.count { it.group == group }
     }
 
     /* ---------------- گروه‌ها ---------------- */
@@ -497,6 +534,10 @@ object AppState {
 
     /* ---------------- پینگ ---------------- */
 
+    /**
+     * پینگ همهٔ سرورها؛ در پایان کم‌پینگ‌ترین سرور خودکار انتخاب می‌شود
+     * تا کاربر لازم نباشد دستی بگردد.
+     */
     fun pingAll() {
         if (flow.value.pinging) return
         upd { it.copy(pinging = true) }
@@ -508,7 +549,20 @@ object AppState {
                 if (ms != null) results[s.id] = ms
                 upd { it.copy(pings = it.pings + (s.id to (ms ?: -1L))) }
             }
-            upd { it.copy(pinging = false) }
+            val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
+            val bestServer = best?.let { e -> list.firstOrNull { it.id == e.key } }
+            if (bestServer != null) {
+                Prefs.selectedId = bestServer.id
+                upd { it.copy(pinging = false, selectedId = bestServer.id) }
+                LogBook.info("fastest server: ${bestServer.name} ${best!!.value}ms")
+                toast(
+                    if (Lang.isEn()) "Fastest: ${bestServer.name} (${best!!.value} ms)"
+                    else "سریع‌ترین: ${bestServer.name} (${best!!.value} میلی‌ثانیه)"
+                )
+            } else {
+                upd { it.copy(pinging = false) }
+                toast(if (Lang.isEn()) "No server answered" else "هیچ سروری جواب نداد")
+            }
         }
     }
 

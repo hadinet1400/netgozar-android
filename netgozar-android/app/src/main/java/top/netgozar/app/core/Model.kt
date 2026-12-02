@@ -140,7 +140,17 @@ data class Notice(
                 pinned = o.optBoolean("pinned", false),
                 startsAt = o.optLong("startsAt", 0L),
                 expiresAt = o.optLong("expiresAt", 0L),
-                createdAt = o.optLong("createdAt", 0L)
+                createdAt = o.optLong("createdAt", 0L),
+                links = run {
+                    val p = o.optJSONObject("payload")
+                    val arr = p?.optJSONArray("links")
+                    val out = mutableListOf<String>()
+                    if (arr != null) for (i in 0 until arr.length()) {
+                        val v = arr.optString(i, "").trim()
+                        if (v.isNotEmpty()) out.add(v)
+                    }
+                    out
+                }
             )
         }
     }

@@ -338,7 +338,7 @@ private fun ConnectOrbit(running: Boolean, connecting: Boolean, enabled: Boolean
         label = "halo"
     )
 
-    Box(Modifier.size(152.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -433,17 +433,17 @@ private fun ConnectOrbit(running: Boolean, connecting: Boolean, enabled: Boolean
         // هسته
         Box(
             Modifier
-                .size(88.dp)
+                .size(116.dp)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
                         listOf(
-                            if (running) NG.Ok.copy(alpha = 0.22f) else NG.Surface3,
+                            if (running) NG.Ok.copy(alpha = 0.26f) else NG.Cyan.copy(alpha = 0.12f),
                             NG.Void
                         )
                     )
                 )
-                .border(2.dp, if (running) NG.Ok.copy(alpha = 0.65f) else NG.Line2, CircleShape)
+                .border(2.5.dp, if (running) NG.Ok.copy(alpha = 0.75f) else accent.copy(alpha = 0.55f), CircleShape)
                 .clickable(enabled = enabled) { onClick() },
             contentAlignment = Alignment.Center
         ) {
@@ -452,13 +452,13 @@ private fun ConnectOrbit(running: Boolean, connecting: Boolean, enabled: Boolean
                     Icons.Filled.PowerSettingsNew,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(44.dp)
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     if (running) "ON" else if (connecting) "…" else "OFF",
-                    style = Mono.copy(fontSize = 9.5.sp, letterSpacing = 1.sp),
-                    color = if (running) NG.Ok else NG.Faint
+                    style = Mono.copy(fontSize = 12.sp, letterSpacing = 1.2.sp),
+                    color = if (running) NG.Ok else NG.Muted
                 )
             }
         }

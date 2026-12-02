@@ -42,6 +42,15 @@
             </intent-filter>
         </activity>
 
+        <!-- اسکنر QR: دوربین عمودی -->
+        <activity
+            android:name=".ui.CapturePortraitActivity"
+            android:screenOrientation="portrait"
+            android:stateNotNeeded="true"
+            android:theme="@style/zxing_CaptureTheme"
+            android:windowSoftInputMode="stateAlwaysHidden"
+            android:exported="false" />
+
         <!-- سرویس تونل: کل ترافیک دستگاه از آن عبور می‌کند -->
         <service
             android:name=".vpn.TunnelService"

@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.BuildConfig
 import top.netgozar.app.R
+import top.netgozar.app.core.AppLock
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Lang
 import top.netgozar.app.vpn.VpnState
@@ -159,6 +160,14 @@ fun NetGozarApp(onToggleVpn: () -> Unit) {
         Tab(Page.ACCOUNT, Icons.Filled.VpnKey, R.string.nav_account),
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
+
+    // قفل برنامه: تا کاربر باز نکند، رابط نمایش داده نمی‌شود
+    var locked by remember { mutableStateOf(AppLock.enabled() && AppLock.hasPin()) }
+    if (locked) {
+        AuroraBackdrop()
+        LockScreen(onUnlocked = { locked = false })
+        return
+    }
 
     Box(Modifier.fillMaxSize()) {
         AuroraBackdrop()

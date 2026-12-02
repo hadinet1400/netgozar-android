@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
@@ -142,6 +143,23 @@ private fun NoticeCard(n: Notice, read: Boolean, en: Boolean) {
             if (body.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(body, fontSize = 12.5.sp, color = NG.Muted)
+            }
+            // سرورهایی که همراه این اعلان آمده‌اند: با یک دکمه اضافه و وصل می‌شوند
+            if (n.links.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = tr("افزودن ${n.links.size} سرور و اتصال", "Add ${n.links.size} servers and connect"),
+                        icon = Icons.Filled.PowerSettingsNew,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        val added = AppState.addNoticeServers(n)
+                        AppState.toast(
+                            if (en) "$added servers added from this notice"
+                            else "$added سرور از این اعلان اضافه شد"
+                        )
+                    }
+                }
             }
             if (n.createdAt > 0) {
                 Spacer(Modifier.height(8.dp))
