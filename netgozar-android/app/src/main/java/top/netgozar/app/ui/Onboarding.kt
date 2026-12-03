@@ -302,8 +302,8 @@ private fun TourStep(en: Boolean) {
         TourItem(
             Icons.Filled.Fingerprint,
             "۶) قفل و امنیت", "6) Lock & security",
-            "در تنظیمات می‌توانی قفل را فقط با اثر انگشت روشن کنی، یا پین و الگو بگذاری. با رفتن به پس‌زمینه دوباره قفل می‌شود.",
-            "In Settings you can lock with fingerprint only, or set a PIN or pattern. It re-locks when the app goes to the background."
+            "در تنظیمات اول پین یا الگو بگذار، بعد دکمهٔ اثر انگشت را بزن تا فعال شود. با رفتن به پس‌زمینه دوباره قفل می‌شود.",
+            "In Settings set a PIN or pattern first, then tap Fingerprint to turn it on. It re-locks when the app goes to the background."
         )
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

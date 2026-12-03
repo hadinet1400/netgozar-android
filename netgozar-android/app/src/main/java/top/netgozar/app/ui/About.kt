@@ -466,7 +466,7 @@ The service is for personal and lawful access only. The following are prohibited
 • در حالت هوشمند، سایت‌های ایرانی مستقیم و بقیه از تونل عبور می‌کنند؛ می‌توانید همه را از تونل بفرستید.
 
 ۴) قفل برنامه
-• قفل با اثر انگشت به‌تنهایی، یا پین چهاررقمی/الگوی ۹نقطه‌ای به‌همراه اثر انگشت.
+• پین چهاررقمی یا الگوی ۹نقطه‌ای، و اثر انگشت به‌عنوان روش سریع باز کردن؛ اثر انگشت بعد از تنظیم پین یا الگو فعال می‌شود.
 • پین و الگو با الگوریتم PBKDF2 و نمک تصادفی ذخیره می‌شوند؛ متن خام رمز هیچ‌جا نگه داشته نمی‌شود.
 • بعد از چند تلاش اشتباه، ورود برای مدتی قفل می‌شود تا حدس زدن رمز ممکن نباشد.
 • با رفتن برنامه به پس‌زمینه دوباره قفل می‌شود و از عکس‌برداری از صفحه جلوگیری می‌شود.
@@ -505,7 +505,7 @@ The service is for personal and lawful access only. The following are prohibited
 • In smart mode, Iranian sites go direct and everything else uses the tunnel; you can also send everything through the tunnel.
 
 4) App lock
-• Lock with fingerprint only, or a 4-digit PIN / 9-dot pattern plus fingerprint.
+• A 4-digit PIN or 9-dot pattern, with fingerprint as the quick way in; fingerprint turns on after a PIN or pattern is set.
 • PIN and pattern are stored with PBKDF2 and a random salt; the raw secret is never stored.
 • After several wrong attempts, unlocking is blocked for a while so the code cannot be guessed.
 • The app re-locks when it goes to the background and blocks screenshots.

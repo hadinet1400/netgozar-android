@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AppState.attach(this)
+        // قفل قدیمی «فقط اثر انگشت» بدون رمز جایگزین برداشته می‌شود
+        top.netgozar.app.core.AppLock.migrateLegacyBioOnly()
         // اگر قفل هست و گوشی اثر انگشت دارد، گزینهٔ اثر انگشت را یک‌بار روشن کن
         top.netgozar.app.core.AppLock.migrateBiometricDefault(this)
         // تم انتخاب‌شده پیش از اولین ترکیب اعمال می‌شود تا صفحهٔ روشن/تیره درست باز شود

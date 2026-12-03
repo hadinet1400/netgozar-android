@@ -50,8 +50,14 @@ object AppLock {
     fun hasPin(): Boolean = s().getString(KEY_PIN_HASH, "").orEmpty().isNotEmpty()
     fun hasPattern(): Boolean = s().getString(KEY_PATTERN_HASH, "").orEmpty().isNotEmpty()
 
-    /** قفل فقط با اثر انگشت (بدون پین یا الگو) */
-    fun bioOnly(): Boolean = s().getString(KEY_METHOD, "").orEmpty() == "bio" && biometricOn()
+    /**
+     * اثر انگشت به‌تنهایی و بدون رمز جایگزین خطرناک است: اگر حسگر از کار
+     * بیفتد یا انگشت ثبت‌شده پاک شود، کاربر قفل نمی‌شود یا دسترسی‌اش را
+     * از دست می‌دهد. پس اثر انگشت فقط وقتی روش قفل اصلی است که پین یا
+     * الگو هم تنظیم شده باشد.
+     */
+    fun bioOnly(): Boolean =
+        s().getString(KEY_METHOD, "").orEmpty() == "bio" && biometricOn() && (hasPin() || hasPattern())
 
     /** روشی که واقعاً رمزش تنظیم شده؛ اگر روش انتخابی خالی بود، دیگری برگردانده می‌شود */
     fun activeMethod(): String {
@@ -83,6 +89,8 @@ object AppLock {
      * حسگر گوشی انجام می‌شود. برای این کار باید حسگر واقعاً در دسترس باشد.
      */
     fun setBioOnly(ctx: Context, force: Boolean = false): Boolean {
+        // پیش‌نیاز: پین یا الگو باید از قبل تنظیم شده باشد
+        if (!hasPin() && !hasPattern()) return false
         if (!force && !biometricAvailable(ctx)) return false
         s().edit()
             .putString(KEY_METHOD, "bio")
@@ -306,6 +314,21 @@ object AppLock {
      * اشتباه «حسگر ندارد» می‌گفتند و گزینهٔ اثر انگشت خاموش می‌ماند.
      * اگر کاربر قفل دارد و قبلاً هرگز انتخابی ثبت نشده، اثر انگشت را روشن کن.
      */
+    /**
+     * نسخه‌های ۳٫۲ و ۳٫۳ اجازه می‌دادند قفل فقط با اثر انگشت و بدون هیچ
+     * رمز جایگزینی روشن شود. از این نسخه، اثر انگشت بدون پین یا الگو
+     * معتبر نیست؛ برای اینکه آن کاربران بیرون از برنامه قفل نشوند، قفلشان
+     * یک‌بار برداشته می‌شود تا خودشان با پین/الگو از نو تنظیم کنند.
+     */
+    fun migrateLegacyBioOnly() {
+        try {
+            val m = s().getString(KEY_METHOD, "").orEmpty()
+            if (m == "bio" && !hasPin() && !hasPattern()) {
+                clearAll()
+            }
+        } catch (_: Throwable) { }
+    }
+
     fun migrateBiometricDefault(ctx: Context) {
         try {
             if (!s().contains(KEY_BIO) && enabled() && hasAnyLock() && biometricAvailable(ctx)) {

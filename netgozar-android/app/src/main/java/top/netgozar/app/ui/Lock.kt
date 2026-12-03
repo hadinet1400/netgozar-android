@@ -56,6 +56,14 @@ fun LockScreen(onUnlocked: () -> Unit) {
 
     // روش قفل واقعی (روشی که رمزش تنظیم شده است)
     val method = remember { AppLock.activeMethod() }
+    // اگر اثر انگشت کار نکرد، پین یا الگو همیشه راه جایگزین است
+    val codeMethod = when {
+        AppLock.hasPin() -> "pin"
+        AppLock.hasPattern() -> "pattern"
+        else -> "pin"
+    }
+    var useCode by remember { mutableStateOf(false) }
+    val shown = if (method == "bio" && useCode) codeMethod else method
     // قفل موقت بعد از تلاش‌های ناموفق
     var blocked by remember { mutableStateOf(AppLock.blockedForSeconds()) }
     LaunchedEffect(blocked) {
@@ -103,8 +111,8 @@ fun LockScreen(onUnlocked: () -> Unit) {
         }
     }
 
-    // ---- حالت اثر انگشت تنها: بدون پین و الگو ----
-    if (method == "bio") {
+    // ---- حالت اثر انگشت: پین یا الگو به‌عنوان راه جایگزین باقی می‌ماند ----
+    if (shown == "bio") {
         Column(
             Modifier.fillMaxSize().background(NG.Void).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -143,7 +151,15 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text(error, fontSize = 11.5.sp, color = NG.Danger)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            if (AppLock.hasPin() || AppLock.hasPattern()) {
+                GhostButton(
+                    if (en) "Use PIN or pattern instead" else "ورود با پین یا الگو",
+                    modifier = Modifier.fillMaxWidth()
+                ) { useCode = true }
+                Spacer(Modifier.height(6.dp))
+            }
+            Spacer(Modifier.height(4.dp))
             Text(
                 if (!bioOk) {
                     // حسگر حذف شده یا در دسترس نیست؛ راه بازیابی باید روشن باشد
@@ -177,7 +193,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            if (method == "pattern") (if (en) "Draw your pattern" else "الگو را بکش")
+            if (shown == "pattern") (if (en) "Draw your pattern" else "الگو را بکش")
             else if (en) "Enter your PIN" else "پین چهاررقمی را بزن",
             fontSize = 12.sp, color = NG.Muted
         )
@@ -198,7 +214,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
             Text(error, fontSize = 11.5.sp, color = NG.Danger)
         }
 
-        if (method == "pattern") {
+        if (shown == "pattern") {
             Spacer(Modifier.height(18.dp))
             PatternLock(
                 error = error.isNotEmpty(),
