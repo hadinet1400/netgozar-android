@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -47,9 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,8 +64,8 @@ import top.netgozar.app.R
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Server
 
-/** تعداد سرور در هر صفحه؛ بیشتر از این صفحه‌بندی می‌شود */
-private const val PAGE_SIZE = 10
+/** کلید گروه «بدون گروه» برای جمع/باز کردن؛ خود گروه نام ندارد */
+private const val NO_GROUP_KEY = "__ungrouped__"
 
 @Composable
 fun ServersScreen(ui: AppState.Ui) {
@@ -84,7 +80,6 @@ fun ServersScreen(ui: AppState.Ui) {
     var qrServer by remember { mutableStateOf<Server?>(null) }
     // links = افزودن لینک سرور، sub = افزودن لینک اشتراک
     var addMode by remember { mutableStateOf("links") }
-    var page by remember { mutableIntStateOf(0) }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -102,29 +97,16 @@ fun ServersScreen(ui: AppState.Ui) {
             .thenBy { it.name.lowercase() }
     )
 
-    val pages = if (matches.isEmpty()) 1 else (matches.size + PAGE_SIZE - 1) / PAGE_SIZE
-    val cur = page.coerceIn(0, pages - 1)
-    // با تغییر جستجو یا کم شدن سرورها، صفحه از محدوده بیرون نزند
-    LaunchedEffect(query, matches.size) {
-        if (page > pages - 1) page = (pages - 1).coerceAtLeast(0)
-    }
-    val slice = matches.drop(cur * PAGE_SIZE).take(PAGE_SIZE)
-
-    // گروه‌بندی همان صفحه؛ سرورهای بی‌گروه اول می‌آیند
+    // همهٔ گروه‌ها و سرورهای بدون گروه یک‌جا و بدون صفحه‌بندی دیده می‌شوند.
+    // «بدون گروه» همیشه اول می‌آید و سرتیتر خودش را دارد تا کاربر بداند
+    // سرورهایش کجا رفته‌اند؛ گروه‌های خالی هم پنهان نمی‌شوند.
     val known = ui.groups
-    val usedGroups = slice.map { it.group }.filter { it.isNotBlank() }.distinct()
+    val usedGroups = matches.map { it.group }.filter { it.isNotBlank() }.distinct()
     val ordered = (known + usedGroups.filter { !known.contains(it) }).distinct()
-    val sections = buildList {
-        if (known.isEmpty() && usedGroups.isEmpty()) {
-            add(null to slice)
-        } else {
-            add(null to slice.filter { it.group.isBlank() })
-            ordered.forEach { g ->
-                val list = slice.filter { it.group == g }
-                // گروه‌های خالی فقط وقتی صفحه‌بندی نیست نمایش داده می‌شوند
-                if (list.isNotEmpty() || (pages <= 1 && known.contains(g))) add(g to list)
-            }
-        }
+    val noGroup = matches.filter { it.group.isBlank() }
+    val sections: List<Pair<String?, List<Server>>> = buildList {
+        add(null to noGroup)
+        ordered.forEach { g -> add(g to matches.filter { it.group == g }) }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -180,8 +162,6 @@ fun ServersScreen(ui: AppState.Ui) {
             CompactBtn(Icons.Filled.Folder, tr("گروه", "Group"), Modifier.weight(1f)) { groupDraft = ""; newGroup = true }
             CompactBtn(Icons.Filled.QrCode2, tr("ارسال QR", "Share QR"), Modifier.weight(1f)) { showShare = true }
             CompactBtn(Icons.Filled.DeleteSweep, tr("حذف همه", "Clear all"), Modifier.weight(1f)) { showClear = true }
-            // جای خالی تا ردیف هم‌اندازه بماند
-            Spacer(Modifier.weight(1f))
         }
 
         // ---- ستاره‌دارها: همیشه بالای فهرست ----
@@ -215,20 +195,20 @@ fun ServersScreen(ui: AppState.Ui) {
             }
         }
 
-        // ---- شمارنده + صفحه‌بندی ----
+        // ---- شمارنده ----
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                tr("${ui.servers.size} سرور · ${ordered.size} گروه", "${ui.servers.size} servers · ${ordered.size} groups"),
-                fontSize = 11.sp, color = NG.Muted, fontWeight = FontWeight.Bold
+                tr(
+                    "${matches.size} سرور · ${ordered.size} گروه" + if (noGroup.isNotEmpty()) " · ${noGroup.size} بدون گروه" else "",
+                    "${matches.size} servers · ${ordered.size} groups" + if (noGroup.isNotEmpty()) " · ${noGroup.size} ungrouped" else ""
+                ),
+                fontSize = 11.sp, color = NG.Muted, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.weight(1f))
-            if (pages > 1) {
-                Pager(cur + 1, pages, onPrev = { if (cur > 0) page = cur - 1 }, onNext = { if (cur < pages - 1) page = cur + 1 })
-                Spacer(Modifier.width(6.dp))
-            }
             if (ui.loadingSub) {
                 CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
             }
@@ -248,20 +228,26 @@ fun ServersScreen(ui: AppState.Ui) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 sections.forEach { (group, list) ->
-                    if (group != null) {
-                        item(key = "g-$group") {
+                    val key = group ?: NO_GROUP_KEY
+                    val collapsed = ui.collapsed.contains(key)
+                    // سرتیتر «بدون گروه» فقط وقتی نمایش داده می‌شود که گروه‌بندی
+                    // معنا داشته باشد؛ اگر همهٔ سرورها بی‌گروه باشند فهرست ساده است.
+                    if (group != null || noGroup.isNotEmpty()) {
+                        item(key = "h-$key") {
                             GroupHeader(
-                                name = group,
+                                name = group ?: tr("بدون گروه", "No group"),
                                 count = list.size,
-                                collapsed = ui.collapsed.contains(group),
-                                onToggle = { AppState.toggleGroup(group) },
-                                onPing = { AppState.pingGroup(group) },
-                                onRename = { renameFrom = group },
-                                onDelete = { AppState.deleteGroup(group) }
+                                collapsed = collapsed,
+                                muted = group == null,
+                                bestPing = list.mapNotNull { ui.pings[it.id] }.filter { it > 0 }.minOrNull(),
+                                onToggle = { AppState.toggleGroup(key) },
+                                onPing = if (group != null) ({ AppState.pingGroup(group) }) else null,
+                                onRename = if (group != null) ({ renameFrom = group }) else null,
+                                onDelete = if (group != null) ({ AppState.deleteGroup(group) }) else null
                             )
                         }
                     }
-                    if (group == null || !ui.collapsed.contains(group)) {
+                    if (!collapsed) {
                         items(list, key = { it.id }) { s ->
                             ServerRow(
                                 s,
@@ -274,17 +260,6 @@ fun ServersScreen(ui: AppState.Ui) {
                                 onMove = { g -> AppState.moveToGroup(s.id, g) },
                                 onQr = { qrServer = it }
                             )
-                        }
-                    }
-                }
-                if (pages > 1) {
-                    item(key = "pager-bottom") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Pager(cur + 1, pages, onPrev = { if (cur > 0) page = cur - 1 }, onNext = { if (cur < pages - 1) page = cur + 1 })
                         }
                     }
                 }
@@ -489,54 +464,24 @@ private fun CompactBtn(
     }
 }
 
-/** صفحه‌بندی کوچک: قبلی، شمارهٔ صفحه، بعدی */
-@Composable
-private fun Pager(current: Int, total: Int, onPrev: () -> Unit, onNext: () -> Unit) {
-    val shape = RoundedCornerShape(9.dp)
-    Row(
-        Modifier.clip(shape).background(NG.Glass).border(1.dp, NG.Line2, shape),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(width = 28.dp, height = 26.dp)
-                .clickable(enabled = current > 1) { onPrev() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.ChevronLeft, null, tint = if (current > 1) NG.Teal else NG.Faint,
-                modifier = Modifier.size(16.dp))
-        }
-        Text(
-            "$current/$total",
-            fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted,
-            style = Mono.copy(fontSize = 10.5.sp)
-        )
-        Box(
-            Modifier.size(width = 28.dp, height = 26.dp)
-                .clickable(enabled = current < total) { onNext() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.ChevronRight, null, tint = if (current < total) NG.Teal else NG.Faint,
-                modifier = Modifier.size(16.dp))
-        }
-    }
-}
-
 @Composable
 private fun GroupHeader(
     name: String,
     count: Int,
     collapsed: Boolean,
+    muted: Boolean = false,
+    bestPing: Long? = null,
     onToggle: () -> Unit,
-    onPing: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit
+    onPing: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(NG.Surface2.copy(alpha = 0.55f))
+            .background(NG.Surface2.copy(alpha = if (muted) 0.35f else 0.55f))
             .border(1.dp, NG.Line, RoundedCornerShape(12.dp))
             .clickable { onToggle() }
             .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -544,35 +489,48 @@ private fun GroupHeader(
     ) {
         Icon(
             if (collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
-            contentDescription = null, tint = NG.Teal, modifier = Modifier.size(18.dp)
+            contentDescription = null, tint = if (muted) NG.Muted else NG.Teal,
+            modifier = Modifier.size(18.dp)
         )
         Spacer(Modifier.width(6.dp))
-        Text(name, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = NG.Text,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        NgTag("$count", NG.Muted)
-        Box(
-            Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onPing() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
+        Text(
+            name, fontWeight = FontWeight.Bold, fontSize = 12.5.sp,
+            color = if (muted) NG.Muted else NG.Text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+        )
+        // بهترین پینگ گروه: کاربر بدون باز کردن گروه می‌بیند کدام گروه سریع‌تر است
+        if (bestPing != null && bestPing > 0) {
+            NgTag("$bestPing ms", if (bestPing < 200) NG.Ok else if (bestPing < 500) NG.Amber else NG.Danger)
+            Spacer(Modifier.width(4.dp))
         }
-        Box {
-            Icon(
-                Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
-                modifier = Modifier.size(20.dp).clickable { menu = true }
-            )
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
-                containerColor = NG.Surface3) {
-                DropdownMenuItem(
-                    text = { Text(tr("تغییر نام", "Rename"), color = NG.Text, fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Filled.Edit, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
-                    onClick = { menu = false; onRename() }
+        NgTag("$count", NG.Muted)
+        if (onPing != null) {
+            Box(
+                Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onPing() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
+            }
+        }
+        if (onRename != null && onDelete != null) {
+            Box {
+                Icon(
+                    Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
+                    modifier = Modifier.size(20.dp).clickable { menu = true }
                 )
-                DropdownMenuItem(
-                    text = { Text(tr("حذف گروه", "Delete group"), color = NG.Danger, fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(16.dp)) },
-                    onClick = { menu = false; onDelete() }
-                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                    containerColor = NG.Surface3) {
+                    DropdownMenuItem(
+                        text = { Text(tr("تغییر نام", "Rename"), color = NG.Text, fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Filled.Edit, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
+                        onClick = { menu = false; onRename() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(tr("حذف گروه", "Delete group"), color = NG.Danger, fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(16.dp)) },
+                        onClick = { menu = false; onDelete() }
+                    )
+                }
             }
         }
     }

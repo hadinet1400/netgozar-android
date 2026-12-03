@@ -221,7 +221,9 @@ class TunnelService : VpnService() {
                 }
                 // قبل از بالا آمدن تونل، IP واقعی خوانده می‌شود تا با IP تونل مقایسه شود
                 try {
-                    top.netgozar.app.core.IpInfo.fetch(5000)?.let {
+                    // fetchFast موازی است؛ قبلاً این خواندن تا ۲۵ ثانیه طول
+                    // می‌کشید و اتصال کند به نظر می‌رسید.
+                    top.netgozar.app.core.IpInfo.fetchFast(2500)?.let {
                         top.netgozar.app.core.IpInfo.beforeTunnel = it
                     }
                 } catch (_: Throwable) { }
@@ -248,11 +250,32 @@ class TunnelService : VpnService() {
                     } catch (t: Throwable) {
                         t.message ?: "کانفیگ ساخته نشد"
                     }
+                    if (err == null && !tunnelWorks()) {
+                        err = "no traffic"
+                    }
                     if (err == null) {
                         onConnected()
                         LogBook.add("VPN", "connected with the simple config")
                         loop()
                         return@Thread
+                    }
+                }
+
+                // هسته بالا آمده ولی ممکن است ترافیک رد نشود (سرور خاموش،
+                // پورت بسته یا تنظیمات ناسازگار). «وصل» فقط وقتی اعلام می‌شود
+                // که یک درخواست واقعی از تونل رد شده باشد؛ وگرنه یک بار با
+                // کانفیگ ساده دوباره تلاش و بعد خطای روشن به کاربر داده می‌شود.
+                if (err == null && !tunnelWorks()) {
+                    Log.w(TAG, "no traffic through the tunnel - retrying with the simple config")
+                    LogBook.add("VPN", "no traffic after start - simple retry")
+                    try { XrayEngine.stop() } catch (_: Exception) { }
+                    err = try {
+                        XrayEngine.start(XrayConfig.buildSimple(server, p.fd), "$dns:53")
+                    } catch (t: Throwable) {
+                        t.message ?: "کانفیگ ساخته نشد"
+                    }
+                    if (err == null && !tunnelWorks()) {
+                        err = "no traffic"
                     }
                 }
                 if (err != null) throw IllegalStateException(err)
@@ -267,6 +290,37 @@ class TunnelService : VpnService() {
                 }
             }
         }, "ng-tunnel").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * بررسی واقعی تونل: یک درخواست کوچک باید از مسیر تونل رد شود.
+     * خواندن IP و دو آدرس generate_204 امتحان می‌شوند تا اگر یکی از
+     * سرویس‌ها فیلتر بود، اتصال سالم اشتباه «خراب» گزارش نشود.
+     */
+    private fun tunnelWorks(): Boolean {
+        // «بدون تغییر DNS» یعنی کاربر خودش DNS را مدیریت می‌کند؛ در این حالت
+        // نمی‌شود با نام دامنه بررسی کرد و اتصال سالم نباید رد شود.
+        if (Prefs.dnsMode == "off") return true
+        repeat(3) { attempt ->
+            if (attempt > 0) {
+                try { Thread.sleep(1200) } catch (_: InterruptedException) { }
+            }
+            if (!active) return false
+            try {
+                val ip = top.netgozar.app.core.IpInfo.fetchFast(3500)
+                if (ip != null && ip.ip.isNotBlank()) return true
+            } catch (_: Throwable) { }
+            for (u in listOf(
+                "https://www.gstatic.com/generate_204",
+                "https://cp.cloudflare.com/generate_204"
+            )) {
+                val r = try {
+                    top.netgozar.app.core.Net.call(u, "GET", null, 3500, "NetGozar/3.2")
+                } catch (_: Throwable) { null }
+                if (r != null && r.error.isEmpty() && r.status in 200..299) return true
+            }
+        }
+        return false
     }
 
     /** پس از موفقیت اتصال: وضعیت، اعلان، ویجت و پرچم وصل‌بودن ذخیره می‌شوند */
@@ -537,6 +591,9 @@ class TunnelService : VpnService() {
                 if (en) "The server did not answer. Check the port or try another server." else "سرور جواب نداد؛ پورت را چک کن یا سرور دیگری را امتحان کن."
             m.contains("permission") || m.contains("denied") ->
                 if (en) "Android blocked the tunnel. Allow VPN access and try again." else "اندروید اجازهٔ تونل را نداد؛ دسترسی VPN را تأیید کن."
+            m == "no traffic" ->
+                if (en) "The tunnel came up but no data passed. Test the server or try another one."
+                else "تونل بالا آمد ولی داده‌ای رد نشد؛ سرور را تست کن یا سرور دیگری را امتحان کن."
             m.contains("tls") || m.contains("certificate") || m.contains("handshake") ->
                 if (en) "Secure handshake failed. Check SNI and the security settings." else "دست‌دادن امن برقرار نشد؛ SNI و تنظیمات امنیتی را چک کن."
             m.contains("اجازهٔ ساخت تونل") -> raw

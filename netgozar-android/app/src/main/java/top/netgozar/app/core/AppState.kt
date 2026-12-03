@@ -1165,9 +1165,25 @@ object AppState {
         upd { it.copy(servers = list.toList()) }
     }
 
+    /**
+     * انتخاب سرور. اگر تونل همین حالا وصل است، اتصال به‌طور خودکار روی
+     * سرور تازه برقرار می‌شود؛ قبلاً انتخاب سرور در حالت وصل هیچ اثری
+     * نداشت و کاربر فکر می‌کرد سرورها وصل نمی‌شوند.
+     */
     fun select(id: String) {
+        val prev = flow.value.selectedId
         Prefs.selectedId = id
         upd { it.copy(selectedId = id) }
+        if (prev == id) return
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (!st.running && !st.connecting) return
+        if (st.dnsOnly) return
+        scope.launch {
+            val ctx = appCtx ?: return@launch
+            withContext(Dispatchers.Main) { top.netgozar.app.vpn.TunnelService.stop(ctx) }
+            kotlinx.coroutines.delay(700)
+            withContext(Dispatchers.Main) { top.netgozar.app.vpn.TunnelService.start(ctx, id) }
+        }
     }
 
     fun selected(): Server? = flow.value.servers.firstOrNull { it.id == flow.value.selectedId }
@@ -1407,20 +1423,37 @@ object AppState {
     /* ---------------- IP و سایت‌های تحریمی ---------------- */
 
     /** IP فعلی (بدون تونل) و IP خروجی تونل را می‌گیرد */
+    /**
+     * خواندن هر دو آدرس IP.
+     *
+     * نکتهٔ مهم: وقتی تونل وصل است، هر درخواستی از خود برنامه هم از تونل می‌رود؛
+     * پس نمی‌توان «IP فعلی» را دوباره خواند، وگرنه همان IP تونل نشان داده می‌شد.
+     * IP فعلی از آخرین خواندنِ قبل از اتصال (beforeTunnel) می‌آید و IP تونل
+     * از خواندن همین حالا.
+     */
     fun refreshIp() {
         if (flow.value.ipLoading) return
         upd { it.copy(ipLoading = true) }
         scope.launch {
-            val running = top.netgozar.app.vpn.VpnState.flow.value.running
-            val now = try { IpInfo.fetch() } catch (_: Exception) { null }
-            upd { it.copy(ipNow = now) }
-            // وقتی تونل وصل است، همین درخواست از تونل می‌رود و IP خروجی سرور را می‌دهد
-            val tunnel = if (top.netgozar.app.vpn.VpnState.flow.value.running) {
-                try { IpInfo.fetch() } catch (_: Exception) { null }
-            } else null
-            upd { it.copy(ipTunnel = tunnel, ipLoading = false) }
-            if (now == null && !running) {
-                toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+            val running = top.netgozar.app.vpn.VpnState.flow.value.running &&
+                !top.netgozar.app.vpn.VpnState.flow.value.dnsOnly
+            if (running) {
+                val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                val outside = IpInfo.beforeTunnel ?: flow.value.ipNow
+                upd {
+                    it.copy(
+                        ipNow = outside,
+                        ipTunnel = tunnel ?: it.ipTunnel,
+                        ipLoading = false
+                    )
+                }
+            } else {
+                val now = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                if (now != null) IpInfo.beforeTunnel = now
+                upd { it.copy(ipNow = now ?: it.ipNow, ipTunnel = null, ipLoading = false) }
+                if (now == null) {
+                    toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+                }
             }
         }
     }
@@ -1443,16 +1476,22 @@ object AppState {
             // چند لحظه بعد از اتصال نمایش داده شوند.
             scope.launch {
                 val outside = IpInfo.beforeTunnel
-                var tunnel: IpInfo.Info? = null
-                repeat(8) { attempt ->
+                // IP فعلی هرگز با IP تونل جایگزین نمی‌شود
+                if (outside != null) upd { it.copy(ipNow = outside) }
+                repeat(10) { attempt ->
                     if (attempt > 0) kotlinx.coroutines.delay(1200)
                     val cur = top.netgozar.app.vpn.VpnState.flow.value
                     if (!cur.running || cur.dnsOnly) return@launch
-                    tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                    val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
                     if (tunnel != null) {
                         upd { it.copy(ipTunnel = tunnel, ipNow = outside ?: it.ipNow) }
                         return@launch
                     }
+                }
+                // تونل وصل است ولی آدرس خروجی خوانده نشد؛ پیام روشن بده
+                val cur = top.netgozar.app.vpn.VpnState.flow.value
+                if (cur.running && !cur.dnsOnly) {
+                    LogBook.warn("tunnel ip: exit address not readable")
                 }
             }
         } else {
