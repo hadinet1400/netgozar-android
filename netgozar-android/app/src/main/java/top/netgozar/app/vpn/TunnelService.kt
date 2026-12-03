@@ -230,13 +230,20 @@ class TunnelService : VpnService() {
      * لازم است تا ساخت تونل تازه با «آدرس در حال استفاده» رد نشود.
      */
     private fun teardown() {
+        // این تابع از onStartCommand (رشتهٔ اصلی) صدا زده می‌شود؛ پس فقط
+        // کارهای سریع این‌جا انجام می‌شود. بستن هستهٔ بومی و فاصلهٔ لازم
+        // برای آزادشدن آدرس تونل، ابتدای رشتهٔ اتصال تازه انجام می‌شود.
+        val old = worker
         active = false
-        try { worker?.interrupt() } catch (_: Exception) { }
+        try { old?.interrupt() } catch (_: Exception) { }
         worker = null
-        try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         tun = null
-        try { Thread.sleep(250) } catch (_: InterruptedException) { }
+        // به رشتهٔ قبلی فرصت خروج می‌دهیم تا دو حلقهٔ اتصال هم‌زمان
+        // با هم نجنگند؛ حداکثر ۳۰۰ میلی‌ثانیه و به‌محض خروج زودتر تمام می‌شود.
+        if (old != null && old !== Thread.currentThread()) {
+            try { old.join(300) } catch (_: InterruptedException) { }
+        }
     }
 
     /**
@@ -270,10 +277,6 @@ class TunnelService : VpnService() {
             fail(getString(R.string.no_servers))
             return
         }
-        if (!XrayEngine.available()) {
-            fail(getString(R.string.core_missing))
-            return
-        }
         VpnState.setConnecting(server.id, server.name)
         startForegroundSafe(if (Prefs.language == "en") "Connecting to ${server.name}…" else "در حال اتصال به ${server.name}…")
         // پایهٔ شمارنده در همین لحظه گرفته می‌شود تا آمار از صفر شروع شود
@@ -286,6 +289,15 @@ class TunnelService : VpnService() {
         active = true
         worker = Thread({
             try {
+                // بستن نمونهٔ قبلی و فاصلهٔ آزادشدن تونل — روی همین رشته،
+                // نه روی رشتهٔ اصلی؛ وگرنه زدن «وصل» رابط را چند لحظه قفل می‌کرد.
+                try { XrayEngine.stop() } catch (_: Exception) { }
+                try { Thread.sleep(250) } catch (_: InterruptedException) { }
+                if (!active) throw Cancelled()
+                // بارگذاری کتابخانهٔ بومی همیشه در پس‌زمینه
+                if (!XrayEngine.available()) {
+                    throw IllegalStateException(getString(R.string.core_missing))
+                }
                 val builder = Builder()
                     .setSession("NetGozar")
                     .setMtu(1500)
@@ -323,8 +335,7 @@ class TunnelService : VpnService() {
                     } catch (_: Throwable) { }
                 }
                 if (!active) throw Cancelled()
-                // هستهٔ قبلی حتماً بسته شود؛ وگرنه تونل تازه ساخته نمی‌شود
-                try { XrayEngine.stop() } catch (_: Exception) { }
+                // هستهٔ قبلی در ابتدای همین رشته بسته شده است
                 val p = establishRetry(builder)
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p
@@ -597,8 +608,9 @@ class TunnelService : VpnService() {
             if (now - lastWatchdog >= 12_000) {
                 lastWatchdog = now
                 if (active) {
-                    val alive = try { XrayEngine.running() } catch (_: Throwable) { true }
-                    if (!alive) {
+                    // null یعنی «وضعیت معلوم نشد» (هسته دیر جواب داد)؛
+                    // فقط خاموشی قطعی باعث اتصال دوباره می‌شود.
+                    if (XrayEngine.running() == false) {
                         // اعلان فوراً از «وصل» به «اتصال دوباره» تغییر می‌کند
                         notifyText(getString(R.string.vpn_preparing))
                         reconnect()
@@ -737,7 +749,7 @@ class TunnelService : VpnService() {
             try { tun?.close() } catch (_: Exception) { }
             tun = null
         }
-        XrayEngine.stop()
+        stopCoreAsync()
         active = false
         Prefs.vpnWasRunning = false
         NgWidgetProvider.refresh(this)
@@ -807,14 +819,25 @@ class TunnelService : VpnService() {
         }
     }
 
+    /**
+     * بستن هسته در پس‌زمینه.
+     * `stopXray` یک فراخوانی بومی است و اگر هسته مشغول باشد چند لحظه
+     * طول می‌کشد؛ روی رشتهٔ اصلی صدا زدنش رابط کاربری را قفل می‌کرد.
+     */
+    private fun stopCoreAsync() {
+        Thread({ try { XrayEngine.stop() } catch (_: Exception) { } }, "ng-core-stop")
+            .apply { isDaemon = true }
+            .start()
+    }
+
     private fun shutdown() {
         active = false
         Prefs.vpnWasRunning = false
         // فقط وضعیت همین سرویس پاک می‌شود، نه حالت بدون سرور
         val isDns = VpnState.flow.value.dnsOnly
-        try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         tun = null
+        stopCoreAsync()
         try { worker?.interrupt() } catch (_: Exception) { }
         top.netgozar.app.core.IpInfo.lastTunnel = null
         if (!isDns) VpnState.setStopped()
@@ -838,8 +861,8 @@ class TunnelService : VpnService() {
         if (live === this) live = null
         val wasActive = active
         active = false
-        try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
+        stopCoreAsync()
         top.netgozar.app.core.IpInfo.lastTunnel = null
         if (wasActive && !VpnState.flow.value.dnsOnly) VpnState.setStopped()
         NgWidgetProvider.refresh(this)

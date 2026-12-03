@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
@@ -137,7 +138,13 @@ object AppState {
         }
     }
 
-    private fun upd(block: (Ui) -> Ui) { flow.value = block(flow.value) }
+    /**
+     * تغییر وضعیت به‌صورت اتمیک.
+     * قبلاً `flow.value = block(flow.value)` بود؛ با پینگ موازی چند رشته
+     * هم‌زمان می‌خواندند و نتیجهٔ یکی روی دیگری نوشته می‌شد (نتیجه‌ها گم
+     * می‌شد). `update` این چرخه را CAS می‌کند و امن است.
+     */
+    private fun upd(block: (Ui) -> Ui) = flow.update(block)
 
     fun toast(msg: String) = upd { it.copy(busy = msg) }
     fun clearToast() = upd { it.copy(busy = "") }
@@ -156,12 +163,18 @@ object AppState {
                 logs = LogBook.list(),
                 notices = visibleNotices(Prefs.noticeCache(), Prefs.hasSerial),
                 noticesAt = Prefs.notesAt,
-                coreReady = top.netgozar.app.vpn.XrayEngine.available(),
+                coreReady = top.netgozar.app.vpn.XrayEngine.availableCached(),
                 showTrialBanner = Prefs.trialBanner,
                 trialGb = 1.0
             )
         }
         recountUnread()
+        // بارگذاری کتابخانهٔ بومی (۵۳ مگابایت) چند ثانیه طول می‌کشد؛
+        // اگر روی رشتهٔ اصلی انجام شود برنامه همان اول هنگ می‌کند.
+        scope.launch {
+            val ok = try { top.netgozar.app.vpn.XrayEngine.available() } catch (_: Throwable) { false }
+            upd { it.copy(coreReady = ok) }
+        }
         refreshPlan(quiet = true)
         refreshNotices(manual = false)
         scope.launch {
@@ -280,73 +293,79 @@ object AppState {
         val en = Lang.isEn()
         upd { it.copy(netCheckRunning = true, netCheck = null, netCheckStep = if (en) "Ping" else "پینگ") }
         scope.launch {
-            val srv = Prefs.selected()
-            val host = srv?.address?.takeIf { it.isNotBlank() }
-                ?: try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
-            val port = srv?.port?.takeIf { it > 0 } ?: 443
-            val q = if (host.isBlank()) null else withContext(Dispatchers.IO) {
-                NetQuality.measure(host, port, 8, 2500)
-            }
-            upd { it.copy(netCheckStep = if (en) "Speed" else "سرعت") }
-            val sp = withContext(Dispatchers.IO) { SpeedTest.run(bytes = 3_000_000L) }
-            upd { it.copy(netCheckStep = "DNS") }
-            val dnsIp = NetTools.activeDns().firstOrNull() ?: "1.1.1.1"
-            val dns = withContext(Dispatchers.IO) {
-                try { DnsPing.ping(dnsIp, 2500) } catch (_: Exception) { null }
-            }
-            val dnsMs = if (dns?.ok == true) dns.ms else -1L
+            try {
+                val srv = Prefs.selected()
+                val host = srv?.address?.takeIf { it.isNotBlank() }
+                    ?: try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
+                val port = srv?.port?.takeIf { it > 0 } ?: 443
+                val q = if (host.isBlank()) null else withContext(Dispatchers.IO) {
+                    NetQuality.measure(host, port, 8, 2500)
+                }
+                upd { it.copy(netCheckStep = if (en) "Speed" else "سرعت") }
+                val sp = withContext(Dispatchers.IO) { SpeedTest.run(bytes = 3_000_000L) }
+                upd { it.copy(netCheckStep = "DNS") }
+                val dnsIp = NetTools.activeDns().firstOrNull() ?: "1.1.1.1"
+                val dns = withContext(Dispatchers.IO) {
+                    try { DnsPing.ping(dnsIp, 2500) } catch (_: Exception) { null }
+                }
+                val dnsMs = if (dns?.ok == true) dns.ms else -1L
 
-            val ping = q?.avgMs ?: -1L
-            val jitter = q?.jitterMs ?: 0L
-            val loss = q?.lossPct ?: 100
-            val mbps = if (sp.ok) sp.mbps else 0.0
+                val ping = q?.avgMs ?: -1L
+                val jitter = q?.jitterMs ?: 0L
+                val loss = q?.lossPct ?: 100
+                val mbps = if (sp.ok) sp.mbps else 0.0
 
-            var score = 0
-            score += when {
-                ping < 0 -> 0
-                ping <= 80 -> 40
-                ping <= 150 -> 32
-                ping <= 250 -> 22
-                else -> 12
-            }
-            score += when {
-                jitter <= 15 -> 20
-                jitter <= 40 -> 13
-                jitter <= 80 -> 7
-                else -> 3
-            }
-            score += when {
-                loss == 0 -> 20
-                loss <= 2 -> 13
-                loss <= 5 -> 6
-                else -> 0
-            }
-            score += when {
-                mbps >= 20 -> 20
-                mbps >= 10 -> 15
-                mbps >= 3 -> 8
-                mbps > 0 -> 3
-                else -> 0
-            }
-            if (dnsMs in 1..120) score += 0 // DNS فقط برای نمایش است
-            score = score.coerceIn(0, 100)
+                var score = 0
+                score += when {
+                    ping < 0 -> 0
+                    ping <= 80 -> 40
+                    ping <= 150 -> 32
+                    ping <= 250 -> 22
+                    else -> 12
+                }
+                score += when {
+                    jitter <= 15 -> 20
+                    jitter <= 40 -> 13
+                    jitter <= 80 -> 7
+                    else -> 3
+                }
+                score += when {
+                    loss == 0 -> 20
+                    loss <= 2 -> 13
+                    loss <= 5 -> 6
+                    else -> 0
+                }
+                score += when {
+                    mbps >= 20 -> 20
+                    mbps >= 10 -> 15
+                    mbps >= 3 -> 8
+                    mbps > 0 -> 3
+                    else -> 0
+                }
+                if (dnsMs in 1..120) score += 0 // DNS فقط برای نمایش است
+                score = score.coerceIn(0, 100)
 
-            val advice = when {
-                loss >= 10 -> if (en) "Heavy packet loss — try another server or network." else "افت بسته زیاد است؛ سرور یا شبکهٔ دیگری را امتحان کن."
-                ping < 0 -> if (en) "The server did not answer — pick another server." else "سرور جواب نداد؛ سرور دیگری انتخاب کن."
-                jitter > 60 -> if (en) "Connection is unstable — pick a closer server." else "اتصال نوسان دارد؛ سرور نزدیک‌تر انتخاب کن."
-                mbps in 0.1..3.0 -> if (en) "Speed is low — try a different DNS or server." else "سرعت پایین است؛ DNS یا سرور دیگری را امتحان کن."
-                dnsMs > 300 -> if (en) "DNS is slow — use Tools → Best DNS." else "پاسخ DNS کند است؛ از «بهترین DNS» استفاده کن."
-                score >= 80 -> if (en) "Connection is healthy." else "اتصال سالم و پایدار است."
-                else -> if (en) "Acceptable, but a closer server may help." else "قابل قبول است، ولی سرور نزدیک‌تر بهتر می‌شود."
-            }
+                val advice = when {
+                    loss >= 10 -> if (en) "Heavy packet loss — try another server or network." else "افت بسته زیاد است؛ سرور یا شبکهٔ دیگری را امتحان کن."
+                    ping < 0 -> if (en) "The server did not answer — pick another server." else "سرور جواب نداد؛ سرور دیگری انتخاب کن."
+                    jitter > 60 -> if (en) "Connection is unstable — pick a closer server." else "اتصال نوسان دارد؛ سرور نزدیک‌تر انتخاب کن."
+                    mbps in 0.1..3.0 -> if (en) "Speed is low — try a different DNS or server." else "سرعت پایین است؛ DNS یا سرور دیگری را امتحان کن."
+                    dnsMs > 300 -> if (en) "DNS is slow — use Tools → Best DNS." else "پاسخ DNS کند است؛ از «بهترین DNS» استفاده کن."
+                    score >= 80 -> if (en) "Connection is healthy." else "اتصال سالم و پایدار است."
+                    else -> if (en) "Acceptable, but a closer server may help." else "قابل قبول است، ولی سرور نزدیک‌تر بهتر می‌شود."
+                }
 
-            upd {
-                it.copy(
-                    netCheck = NetCheck(ping, jitter, loss, mbps, dnsMs, score, advice, host),
-                    netCheckRunning = false,
-                    netCheckStep = ""
-                )
+                upd {
+                    it.copy(
+                        netCheck = NetCheck(ping, jitter, loss, mbps, dnsMs, score, advice, host),
+                        netCheckStep = ""
+                    )
+                }
+            } catch (t: Throwable) {
+                LogBook.warn("net check failed: ${t.message}")
+            } finally {
+                // دکمه هیچ‌وقت در حالت «در حال اجرا» گیر نمی‌کند
+                upd { it.copy(netCheckRunning = false, netCheckStep = "") }
             }
         }
     }
@@ -356,20 +375,25 @@ object AppState {
         if (flow.value.sitePingRunning || items.isEmpty()) return
         upd { it.copy(sitePingRunning = true, sitePings = emptyList()) }
         scope.launch {
-            val out = mutableListOf<SitePingRow>()
-            items.chunked(4).forEach { chunk ->
-                val rows = coroutineScope {
-                    chunk.map { (label, host) ->
-                        async(Dispatchers.IO) {
-                            val q = NetQuality.measure(host, 443, 3, 2500)
-                            SitePingRow(label, host, q.ok, q.avgMs)
-                        }
-                    }.awaitAll()
+            try {
+                val out = mutableListOf<SitePingRow>()
+                items.chunked(4).forEach { chunk ->
+                    val rows = coroutineScope {
+                        chunk.map { (label, host) ->
+                            async(Dispatchers.IO) {
+                                val q = try { NetQuality.measure(host, 443, 3, 2500) } catch (_: Throwable) { null }
+                                SitePingRow(label, host, q?.ok == true, q?.avgMs ?: -1L)
+                            }
+                        }.awaitAll()
+                    }
+                    out.addAll(rows)
+                    upd { it.copy(sitePings = out.toList()) }
                 }
-                out.addAll(rows)
-                upd { it.copy(sitePings = out.toList()) }
+            } catch (t: Throwable) {
+                LogBook.warn("site ping failed: ${t.message}")
+            } finally {
+                upd { it.copy(sitePingRunning = false) }
             }
-            upd { it.copy(sitePingRunning = false) }
         }
     }
 
@@ -378,8 +402,14 @@ object AppState {
         if (flow.value.portRunning) return
         upd { it.copy(portRunning = true, portResult = null) }
         scope.launch {
-            val r = withContext(Dispatchers.IO) { NetTools.portTest(host, port) }
-            upd { it.copy(portResult = r, portRunning = false) }
+            try {
+                val r = withContext(Dispatchers.IO) { NetTools.portTest(host, port) }
+                upd { it.copy(portResult = r) }
+            } catch (t: Throwable) {
+                LogBook.warn("port test failed: ${t.message}")
+            } finally {
+                upd { it.copy(portRunning = false) }
+            }
         }
     }
 
@@ -389,37 +419,42 @@ object AppState {
         val en = Lang.isEn()
         upd { it.copy(dnsBestRunning = true, dnsBest = "") }
         scope.launch {
-            val servers = DnsPingPresets.all().distinct()
-            val results = coroutineScope {
-                servers.map { ip ->
-                    async(Dispatchers.IO) {
-                        try { DnsPing.ping(ip, 1800) } catch (_: Exception) { null }
-                    }
-                }.awaitAll()
-            }
-            val best = results.filterNotNull().filter { it.ok && it.ms > 0 }.minByOrNull { it.ms }
-            if (best == null) {
+            try {
+                val servers = DnsPingPresets.all().distinct()
+                val results = coroutineScope {
+                    servers.map { ip ->
+                        async(Dispatchers.IO) {
+                            try { DnsPing.ping(ip, 1800) } catch (_: Exception) { null }
+                        }
+                    }.awaitAll()
+                }
+                val best = results.filterNotNull().filter { it.ok && it.ms > 0 }.minByOrNull { it.ms }
+                if (best == null) {
+                    toast(if (en) "No DNS answered; check your connection" else "هیچ DNS جواب نداد؛ اتصال را بررسی کن")
+                    return@launch
+                }
+                val provider = DnsCatalog.everything().firstOrNull {
+                    it.primary == best.server || it.secondary == best.server
+                }
+                if (provider != null) {
+                    Prefs.dnsProviderId = provider.id
+                    Prefs.dnsPrimary = provider.primary
+                    Prefs.dnsSecondary = provider.secondary
+                } else {
+                    Prefs.dnsPrimary = best.server
+                    Prefs.dnsSecondary = ""
+                }
+                Prefs.dnsMode = "custom"
+                upd { it.copy(dnsBest = best.server) }
+                toast(
+                    if (en) "Best DNS: ${provider?.name ?: best.server} (${best.ms} ms)"
+                    else "بهترین DNS: ${provider?.name ?: best.server} (${best.ms} میلی‌ثانیه)"
+                )
+            } catch (t: Throwable) {
+                LogBook.warn("best dns failed: ${t.message}")
+            } finally {
                 upd { it.copy(dnsBestRunning = false) }
-                toast(if (en) "No DNS answered; check your connection" else "هیچ DNS جواب نداد؛ اتصال را بررسی کن")
-                return@launch
             }
-            val provider = DnsCatalog.everything().firstOrNull {
-                it.primary == best.server || it.secondary == best.server
-            }
-            if (provider != null) {
-                Prefs.dnsProviderId = provider.id
-                Prefs.dnsPrimary = provider.primary
-                Prefs.dnsSecondary = provider.secondary
-            } else {
-                Prefs.dnsPrimary = best.server
-                Prefs.dnsSecondary = ""
-            }
-            Prefs.dnsMode = "custom"
-            upd { it.copy(dnsBestRunning = false, dnsBest = best.server) }
-            toast(
-                if (en) "Best DNS: ${provider?.name ?: best.server} (${best.ms} ms)"
-                else "بهترین DNS: ${provider?.name ?: best.server} (${best.ms} میلی‌ثانیه)"
-            )
         }
     }
 
@@ -499,28 +534,34 @@ object AppState {
         if (flow.value.stabilityRunning) return
         upd { it.copy(stabilityRunning = true, stability = null, stabilityDns = -1L, stabilityScore = -1) }
         scope.launch {
-            val host = try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
-            val q = if (host.isBlank()) null else NetQuality.measure(host, 443, 6, 2500)
-            val dns = withContext(Dispatchers.IO) {
-                try { DnsPing.ping("1.1.1.1", 2000) } catch (_: Exception) { null }
+            try {
+                val host = try { java.net.URL(Api.base()).host } catch (_: Exception) { "" }
+                val q = if (host.isBlank()) null else NetQuality.measure(host, 443, 6, 2500)
+                val dns = withContext(Dispatchers.IO) {
+                    try { DnsPing.ping("1.1.1.1", 2000) } catch (_: Exception) { null }
+                }
+                val dnsMs = if (dns?.ok == true) dns.ms else -1L
+                // امتیاز: تأخیر، جیتر و پکت‌لاس
+                var score = 100
+                if (q == null || !q.ok) score = 0 else {
+                    score -= (q.avgMs / 12).toInt().coerceIn(0, 45)
+                    score -= (q.jitterMs / 8).toInt().coerceIn(0, 25)
+                    score -= q.lossPct.coerceIn(0, 100) * 2 / 3
+                    if (dnsMs < 0) score -= 10
+                }
+                val finalScore = score.coerceIn(0, 100)
+                upd {
+                    it.copy(
+                        stability = q, stabilityDns = dnsMs,
+                        stabilityScore = finalScore
+                    )
+                }
+                LogBook.info("stability: $finalScore")
+            } catch (t: Throwable) {
+                LogBook.warn("stability failed: ${t.message}")
+            } finally {
+                upd { it.copy(stabilityRunning = false) }
             }
-            val dnsMs = if (dns?.ok == true) dns.ms else -1L
-            // امتیاز: تأخیر، جیتر و پکت‌لاس
-            var score = 100
-            if (q == null || !q.ok) score = 0 else {
-                score -= (q.avgMs / 12).toInt().coerceIn(0, 45)
-                score -= (q.jitterMs / 8).toInt().coerceIn(0, 25)
-                score -= q.lossPct.coerceIn(0, 100) * 2 / 3
-                if (dnsMs < 0) score -= 10
-            }
-            val finalScore = score.coerceIn(0, 100)
-            upd {
-                it.copy(
-                    stability = q, stabilityDns = dnsMs,
-                    stabilityRunning = false, stabilityScore = finalScore
-                )
-            }
-            LogBook.info("stability: $finalScore")
         }
     }
 
@@ -530,12 +571,16 @@ object AppState {
         if (flow.value.ticketsLoading) return
         upd { it.copy(ticketsLoading = true) }
         scope.launch {
-            val list = try { Api.tickets() } catch (_: Exception) { emptyList() }
-            upd {
-                it.copy(
-                    tickets = list, ticketsLoading = false,
-                    ticketUnread = list.count { t -> t.replies.any { r -> r.admin } && t.status == "open" }
-                )
+            try {
+                val list = try { Api.tickets() } catch (_: Exception) { emptyList() }
+                upd {
+                    it.copy(
+                        tickets = list,
+                        ticketUnread = list.count { t -> t.replies.any { r -> r.admin } && t.status == "open" }
+                    )
+                }
+            } finally {
+                upd { it.copy(ticketsLoading = false) }
             }
         }
     }
@@ -550,12 +595,12 @@ object AppState {
         scope.launch {
             try {
                 Api.sendTicket(subject.trim(), message.trim(), kind, meta)
-                upd { it.copy(ticketBusy = false) }
                 toast(if (Lang.isEn()) "Sent — reply appears here" else "ارسال شد — پاسخ همین‌جا می‌آید")
                 loadTickets()
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
+                toast(t.message ?: (if (Lang.isEn()) "Could not send" else "ارسال نشد"))
+            } finally {
                 upd { it.copy(ticketBusy = false) }
-                toast(e.message ?: (if (Lang.isEn()) "Could not send" else "ارسال نشد"))
             }
         }
     }
@@ -564,10 +609,13 @@ object AppState {
         if (flow.value.ticketBusy) return
         upd { it.copy(ticketBusy = true) }
         scope.launch {
-            val ok = try { Api.replyTicket(id, message) } catch (_: Exception) { false }
-            upd { it.copy(ticketBusy = false) }
-            if (ok) loadTickets()
-            else toast(if (Lang.isEn()) "Reply failed" else "پاسخ ارسال نشد")
+            try {
+                val ok = try { Api.replyTicket(id, message) } catch (_: Exception) { false }
+                if (ok) loadTickets()
+                else toast(if (Lang.isEn()) "Reply failed" else "پاسخ ارسال نشد")
+            } finally {
+                upd { it.copy(ticketBusy = false) }
+            }
         }
     }
 
@@ -1253,13 +1301,64 @@ object AppState {
 
     /* ---------------- عیب‌یابی، تست سرعت، لاگ ---------------- */
 
+    /**
+     * بررسی مرحله‌ای. کل بررسی سقف زمانی دارد؛ اگر هسته یا شبکه جواب ندهد،
+     * به‌جای معلق‌ماندن دکمه، گزارش «ناتمام» نشان داده می‌شود.
+     */
     fun runDiagnostics() {
-        if (flow.value.diagnosing) return
-        upd { it.copy(diagnosing = true) }
+        val stuck = flow.value.diagnosing &&
+            System.currentTimeMillis() - diagStartedAt > 120_000
+        if (flow.value.diagnosing && !stuck) {
+            toast(if (Lang.isEn()) "A check is already running" else "یک بررسی در جریان است؛ چند لحظه صبر کن")
+            return
+        }
+        if (stuck) LogBook.warn("diagnostics flag was stuck - reset")
+        diagStartedAt = System.currentTimeMillis()
+        upd { it.copy(diagnosing = true, diag = null) }
         scope.launch {
-            val rep = Diagnostics.run()
-            upd { it.copy(diag = rep, diagnosing = false) }
-            LogBook.info("diagnostics: " + rep.summary)
+            try {
+                // Diagnostics.run() کاملاً مسدودکننده است؛ روی رشتهٔ جدا اجرا
+                // می‌شود و await با سقف زمانی، پس بررسی هیچ‌وقت معلق نمی‌ماند.
+                val job = async(Dispatchers.IO) { Diagnostics.run() }
+                val rep = try {
+                    kotlinx.coroutines.withTimeout(75_000L) { job.await() }
+                } catch (_: Throwable) {
+                    job.cancel()
+                    Diagnostics.Report(
+                        false,
+                        if (Lang.isEn()) "The check timed out — network or core did not respond"
+                        else "بررسی طول کشید و کامل نشد — شبکه یا هسته پاسخ نداد",
+                        listOf(
+                            Diagnostics.Step(
+                                if (Lang.isEn()) "Check" else "اجرای بررسی",
+                                false,
+                                if (Lang.isEn()) "Timed out" else "زمان تمام شد"
+                            )
+                        )
+                    )
+                }
+                upd { it.copy(diag = rep) }
+                LogBook.info("diagnostics: " + rep.summary)
+            } catch (t: Throwable) {
+                LogBook.warn("diagnostics failed: ${t.message}")
+                upd {
+                    it.copy(
+                        diag = Diagnostics.Report(
+                            false,
+                            if (Lang.isEn()) "The check could not run" else "بررسی انجام نشد",
+                            listOf(
+                                Diagnostics.Step(
+                                    if (Lang.isEn()) "Check" else "اجرای بررسی",
+                                    false,
+                                    t.message?.take(60) ?: ""
+                                )
+                            )
+                        )
+                    )
+                }
+            } finally {
+                upd { it.copy(diagnosing = false) }
+            }
         }
     }
 
@@ -1290,12 +1389,18 @@ object AppState {
         if (flow.value.checkingUpdate) return
         upd { it.copy(checkingUpdate = true) }
         scope.launch {
-            val cur = top.netgozar.app.BuildConfig.VERSION_NAME
-            val info = Updater.check(cur)
-            Prefs.lastUpdateCheck = System.currentTimeMillis()
-            Prefs.lastUpdateVersion = info.version
-            upd { it.copy(update = info, checkingUpdate = false) }
-            LogBook.info("update check: ${info.version} available=${info.available}")
+            try {
+                val cur = top.netgozar.app.BuildConfig.VERSION_NAME
+                val info = Updater.check(cur)
+                Prefs.lastUpdateCheck = System.currentTimeMillis()
+                Prefs.lastUpdateVersion = info.version
+                upd { it.copy(update = info) }
+                LogBook.info("update check: ${info.version} available=${info.available}")
+            } catch (t: Throwable) {
+                LogBook.warn("update check failed: ${t.message}")
+            } finally {
+                upd { it.copy(checkingUpdate = false) }
+            }
         }
     }
 
@@ -1369,6 +1474,8 @@ object AppState {
     private suspend fun corePingMap(list: List<Server>): Map<String, Long>? {
         val st = top.netgozar.app.vpn.VpnState.flow.value
         if (st.running || st.connecting || list.isEmpty()) return null
+        // اگر مسیر بومی از فراخوانی قبلی هنوز گیر کرده، مستقیم سراغ TCP می‌رویم
+        if (top.netgozar.app.vpn.NativeLane.busy()) return null
         // هستهٔ Xray تست پینگ را فقط وقتی می‌پذیرد که هیچ نمونهٔ فعالی
         // نداشته باشد؛ اگر کتابخانه بارگذاری نشود همین‌جا رد می‌شویم.
         if (!top.netgozar.app.vpn.XrayEngine.available()) return null
@@ -1383,13 +1490,22 @@ object AppState {
         // چون بالاتر مطمئن شدیم تونلی روشن نیست، به اتصال فعال آسیب نمی‌زند.
         try { top.netgozar.app.vpn.XrayEngine.stop() } catch (_: Throwable) { }
         val url = Prefs.pingUrl.ifBlank { "https://www.gstatic.com/generate_204" }
-        return try {
-            top.netgozar.app.vpn.XrayEngine.pingBatch(
-                items,
-                Prefs.pingTimeout.coerceIn(3000, 12000),
-                url
-            )
-        } catch (_: Throwable) { null }
+        // سقف ۸ ثانیه: عدد بالاتر یعنی کاربر تا ۱۲ ثانیه منتظر می‌ماند؛
+        // برای تشخیص سریع‌ترین سرور همین کافی است.
+        val timeout = Prefs.pingTimeout.coerceIn(3_000, 8_000)
+        val out = HashMap<String, Long>()
+        var answered = false
+        // دسته‌های کوچک تا یک فراخوانی بومی هیچ‌وقت خیلی طول نکشد
+        for (chunk in items.chunked(8)) {
+            val r = try {
+                top.netgozar.app.vpn.XrayEngine.pingBatch(chunk, timeout, url)
+            } catch (_: Throwable) { null } ?: break
+            if (r.isNotEmpty()) {
+                out.putAll(r)
+                answered = true
+            }
+        }
+        return if (answered) out else emptyMap()
     }
 
     /**
@@ -1398,29 +1514,45 @@ object AppState {
      *  ۲) اتصال TCP مستقیم و بیرون از تونل (اگر هسته در دسترس نبود یا
      *     هیچ سروری از مسیر هسته جواب نداد)
      *
-     * قبلاً اگر هسته پاسخ می‌داد ولی همهٔ نتیجه‌ها منفی بود، هیچ جایگزینی
-     * اجرا نمی‌شد و کاربر «هیچ سروری جواب نداد» می‌دید؛ حالا همیشه یک
-     * عدد واقعی برمی‌گردد. برای هر سرور منفی یعنی بی‌پاسخ.
+     * مسیر TCP موازی اجرا می‌شود تا تست چند ده سرور هم چند ثانیه بیشتر
+     * طول نکشد؛ قبلاً یکی‌یکی بود و «پینگ همه» می‌توانست دقیقه‌ها طول بکشد
+     * و در این مدت دکمه‌ها قفل بمانند.
      */
     private suspend fun pingServers(list: List<Server>, samples: Int = 3): Map<String, Long> {
         if (list.isEmpty()) return emptyMap()
         val out = HashMap<String, Long>()
-        val core = corePingMap(list)
+        val core = try { corePingMap(list) } catch (_: Throwable) { null }
         if (core != null && core.values.any { it > 0 }) {
             list.forEach { srv -> out[srv.id] = core[srv.id] ?: -1L }
             LogBook.info("ping core: ${out.values.count { it > 0 }}/${list.size}")
             return out
         }
-        list.forEach { srv ->
-            val q = try {
-                NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), samples, 1500)
-            } catch (_: Throwable) { null }
-            out[srv.id] = q?.takeIf { it.ok }?.avgMs ?: -1L
+        // فهرست بلند → نمونهٔ کمتر، تا زمان کل قابل‌قبول بماند
+        val n = when {
+            list.size > 20 -> 1
+            list.size > 8 -> 2
+            else -> samples
+        }
+        val gate = kotlinx.coroutines.sync.Semaphore(6)
+        val measured = kotlinx.coroutines.coroutineScope {
+            list.map { srv ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        val q = try {
+                            NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), n, 1_500)
+                        } catch (_: Throwable) { null }
+                        srv.id to q
+                    }
+                }
+            }.awaitAll()
+        }
+        measured.forEach { (id, q) ->
+            out[id] = q?.takeIf { it.ok }?.avgMs ?: -1L
             if (q != null) {
                 upd {
                     it.copy(
-                        pingJitter = it.pingJitter + (srv.id to q.jitterMs),
-                        pingLoss = it.pingLoss + (srv.id to q.lossPct)
+                        pingJitter = it.pingJitter + (id to q.jitterMs),
+                        pingLoss = it.pingLoss + (id to q.lossPct)
                     )
                 }
             }
@@ -1429,11 +1561,46 @@ object AppState {
         return out
     }
 
+    /* ---------------- تست پینگ ---------------- */
+
+    /**
+     * شروع یک تست پینگ. اگر تستی در جریان باشد false برمی‌گرداند.
+     *
+     * اگر تست قبلی بیش از دو دقیقه «در جریان» مانده باشد (مثلاً فراخوانی
+     * بومی روی دستگاه گیر کرده باشد) رها می‌شود تا دکمه‌ها هیچ‌وقت برای
+     * همیشه قفل نمانند.
+     */
+    @Volatile private var pingStartedAt = 0L
+    @Volatile private var diagStartedAt = 0L
+    private val pingLock = Any()
+
+    private fun pingBegin(): Boolean {
+        var started = false
+        synchronized(pingLock) {
+            val stuck = flow.value.pinging &&
+                System.currentTimeMillis() - pingStartedAt > 120_000
+            if (!flow.value.pinging || stuck) {
+                if (stuck) LogBook.warn("ping flag was stuck - reset")
+                pingStartedAt = System.currentTimeMillis()
+                upd { it.copy(pinging = true) }
+                started = true
+            }
+        }
+        return started
+    }
+
+    private fun pingEnd() = synchronized(pingLock) {
+        upd { it.copy(pinging = false) }
+    }
+
     /** پینگ یک سرور؛ نتیجه همان‌جا در فهرست به‌روز می‌شود */
     fun pingOne(id: String) {
         val s = flow.value.servers.firstOrNull { it.id == id } ?: return
+        if (!pingBegin()) {
+            toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
+            return
+        }
         scope.launch {
-            upd { it.copy(pinging = true) }
             try {
                 val m = pingServers(listOf(s), 3)
                 upd { it.copy(pings = it.pings + m) }
@@ -1445,23 +1612,23 @@ object AppState {
                 LogBook.warn("ping one failed: ${t.message}")
                 toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
             } finally {
-                upd { it.copy(pinging = false) }
+                pingEnd()
             }
         }
     }
 
     /** پینگ همهٔ سرورهای یک گروه؛ سریع‌ترین همان گروه انتخاب می‌شود */
     fun pingGroup(name: String) {
-        if (flow.value.pinging) {
+        if (!pingBegin()) {
             toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
             return
         }
         val list = flow.value.servers.filter { it.group == name }
         if (list.isEmpty()) {
+            pingEnd()
             toast(if (Lang.isEn()) "This group has no servers" else "این گروه سروری ندارد")
             return
         }
-        upd { it.copy(pinging = true) }
         scope.launch {
             try {
                 val results = pingServers(list, 3)
@@ -1479,22 +1646,22 @@ object AppState {
                 LogBook.warn("ping group failed: ${t.message}")
                 toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
             } finally {
-                upd { it.copy(pinging = false) }
+                pingEnd()
             }
         }
     }
 
     fun pingAll() {
-        if (flow.value.pinging) {
+        if (!pingBegin()) {
             toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
             return
         }
         val list = flow.value.servers
         if (list.isEmpty()) {
+            pingEnd()
             toast(if (Lang.isEn()) "Add a server first" else "اول یک سرور اضافه کن")
             return
         }
-        upd { it.copy(pinging = true) }
         scope.launch {
             try {
                 val results = pingServers(list, 4)
@@ -1516,7 +1683,7 @@ object AppState {
                 LogBook.warn("ping all failed: ${t.message}")
                 toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
             } finally {
-                upd { it.copy(pinging = false) }
+                pingEnd()
             }
         }
     }
@@ -1621,11 +1788,10 @@ object AppState {
             toast(if (Lang.isEn()) "Choose a server first" else "اول یک سرور انتخاب کن")
             return
         }
-        if (flow.value.pinging) {
+        if (!pingBegin()) {
             toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
             return
         }
-        upd { it.copy(pinging = true) }
         scope.launch {
             try {
                 // ۱) تست واقعی از داخل هسته
@@ -1664,7 +1830,7 @@ object AppState {
                 LogBook.warn("core test failed: ${t.message}")
                 toast(if (Lang.isEn()) "Core test failed" else "تست هسته انجام نشد")
             } finally {
-                upd { it.copy(pinging = false) }
+                pingEnd()
             }
         }
     }
@@ -1715,25 +1881,30 @@ object AppState {
         if (flow.value.ipLoading) return
         upd { it.copy(ipLoading = true) }
         scope.launch {
-            val running = top.netgozar.app.vpn.VpnState.flow.value.running &&
-                !top.netgozar.app.vpn.VpnState.flow.value.dnsOnly
-            if (running) {
-                val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
-                val outside = IpInfo.beforeTunnel ?: flow.value.ipNow
-                upd {
-                    it.copy(
-                        ipNow = outside,
-                        ipTunnel = tunnel ?: it.ipTunnel,
-                        ipLoading = false
-                    )
+            try {
+                val running = top.netgozar.app.vpn.VpnState.flow.value.running &&
+                    !top.netgozar.app.vpn.VpnState.flow.value.dnsOnly
+                if (running) {
+                    val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                    val outside = IpInfo.beforeTunnel ?: flow.value.ipNow
+                    upd {
+                        it.copy(
+                            ipNow = outside,
+                            ipTunnel = tunnel ?: it.ipTunnel
+                        )
+                    }
+                } else {
+                    val now = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                    if (now != null) IpInfo.beforeTunnel = now
+                    upd { it.copy(ipNow = now ?: it.ipNow, ipTunnel = null) }
+                    if (now == null) {
+                        toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
+                    }
                 }
-            } else {
-                val now = try { IpInfo.fetchFast() } catch (_: Exception) { null }
-                if (now != null) IpInfo.beforeTunnel = now
-                upd { it.copy(ipNow = now ?: it.ipNow, ipTunnel = null, ipLoading = false) }
-                if (now == null) {
-                    toast(if (Lang.isEn()) "Could not read your IP" else "آدرس IP خوانده نشد")
-                }
+            } catch (t: Throwable) {
+                LogBook.warn("ip refresh failed: ${t.message}")
+            } finally {
+                upd { it.copy(ipLoading = false) }
             }
         }
     }

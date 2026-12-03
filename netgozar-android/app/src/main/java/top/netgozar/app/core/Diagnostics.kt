@@ -50,14 +50,20 @@ object Diagnostics {
 
         // ۰٫۵) خود هسته — نسخه و آمادگی تست پینگ
         val coreVersion = try { top.netgozar.app.vpn.XrayEngine.version() } catch (_: Throwable) { "" }
+        val laneBusy = try { top.netgozar.app.vpn.NativeLane.busy() } catch (_: Throwable) { false }
         steps.add(
-            if (coreOk)
-                Step(
+            when {
+                laneBusy -> Step(
+                    "هستهٔ اتصال", false,
+                    if (Prefs.language == "en") "Busy — try again in a few seconds"
+                    else "مشغول است — چند ثانیه بعد دوباره امتحان کن"
+                )
+                coreOk -> Step(
                     "هستهٔ اتصال", true,
                     if (coreVersion.isNotBlank()) "نسخهٔ $coreVersion" else "بارگذاری شد"
                 )
-            else
-                Step("هستهٔ اتصال", false, "بارگذاری نشد — برنامه را دوباره نصب کن")
+                else -> Step("هستهٔ اتصال", false, "بارگذاری نشد — برنامه را دوباره نصب کن")
+            }
         )
 
         // ۱) DNS — با سقف زمانی تا بررسی هیچ‌وقت معطل نماند

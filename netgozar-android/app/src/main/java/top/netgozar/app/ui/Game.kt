@@ -123,18 +123,23 @@ fun GameScreen(ui: AppState.Ui) {
                 scope.launch(Dispatchers.IO) {
                     val out = HashMap<String, Long>()
                     val list = (installed + others.take(8)).distinctBy { it.id }
-                    list.forEach { g ->
-                        val host = g.domains.firstOrNull()?.removePrefix("domain:") ?: return@forEach
-                        val ok = DnsPing.pingHost(host, 2500)
-                        synchronized(out) { out[g.id] = if (ok) 1L else -1L }
-                    }
-                    withContext(Dispatchers.Main) {
-                        pings = out
-                        checking = false
-                        val okCount = out.count { it.value > 0 }
-                        AppState.toast(
-                            if (en) "$okCount games answered" else "$okCount بازی پاسخ داد"
-                        )
+                    try {
+                        list.forEach { g ->
+                            val host = g.domains.firstOrNull()?.removePrefix("domain:") ?: return@forEach
+                            val ok = try { DnsPing.pingHost(host, 2500) } catch (_: Throwable) { false }
+                            synchronized(out) { out[g.id] = if (ok) 1L else -1L }
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        // دکمه هیچ‌وقت در حالت «در حال تست» گیر نمی‌کند
+                        withContext(Dispatchers.Main) {
+                            pings = out
+                            checking = false
+                            val okCount = out.count { it.value > 0 }
+                            AppState.toast(
+                                if (en) "$okCount games answered" else "$okCount بازی پاسخ داد"
+                            )
+                        }
                     }
                 }
             }
