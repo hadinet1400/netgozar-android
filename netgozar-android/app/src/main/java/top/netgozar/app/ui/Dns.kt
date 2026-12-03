@@ -290,7 +290,11 @@ fun DnsScreen(ui: AppState.Ui) {
                         .filter { it.isNotBlank() }
                     AppState.pingDns(addrs.ifEmpty { DnsPingPresets.all() })
                 }
-                GhostButton(tr("تست انتخاب‌شده", "Test selected"), modifier = Modifier.weight(1f)) {
+                GhostButton(
+                    tr("تست انتخاب‌شده", "Test selected"),
+                    modifier = Modifier.weight(1f),
+                    enabled = !ui.dnsPinging
+                ) {
                     val p = DnsCatalog.byId(providerId)
                     val list = if (p != null) listOf(p.primary, p.secondary) else listOf(customP, customS)
                     AppState.pingDns(list)

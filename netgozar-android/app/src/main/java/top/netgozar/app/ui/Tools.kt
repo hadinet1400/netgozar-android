@@ -293,15 +293,20 @@ private fun QualityCard() {
         running = true
         result = null
         scope.launch {
-            val srv = top.netgozar.app.core.Prefs.selected()
-            val siteHost = try { java.net.URL(top.netgozar.app.core.Api.base()).host } catch (_: Exception) { "" }
-            val host = srv?.address?.takeIf { it.isNotBlank() } ?: siteHost
-            val port = srv?.port?.takeIf { it > 0 } ?: 443
-            val r = if (host.isBlank()) null else withContext(kotlinx.coroutines.Dispatchers.IO) {
-                top.netgozar.app.core.NetQuality.measure(host, port, 8, 2500)
+            try {
+                val srv = top.netgozar.app.core.Prefs.selected()
+                val siteHost = try { java.net.URL(top.netgozar.app.core.Api.base()).host } catch (_: Exception) { "" }
+                val host = srv?.address?.takeIf { it.isNotBlank() } ?: siteHost
+                val port = srv?.port?.takeIf { it > 0 } ?: 443
+                result = if (host.isBlank()) null else withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    top.netgozar.app.core.NetQuality.measure(host, port, 8, 2500)
+                }
+            } catch (_: Throwable) {
+                result = null
+            } finally {
+                // دکمه نباید در حالت «در حال اندازه‌گیری» گیر کند
+                running = false
             }
-            result = r
-            running = false
         }
     }
 

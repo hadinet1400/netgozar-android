@@ -1267,9 +1267,15 @@ object AppState {
         if (flow.value.speedRunning) return
         upd { it.copy(speedRunning = true, speed = null, speedProgress = 0) }
         scope.launch {
-            val r = SpeedTest.run(progress = { got -> upd { it.copy(speedProgress = got) } })
-            upd { it.copy(speed = r, speedRunning = false) }
-            LogBook.info("speed: %.1f Mbps".format(r.mbps))
+            try {
+                val r = SpeedTest.run(progress = { got -> upd { it.copy(speedProgress = got) } })
+                upd { it.copy(speed = r) }
+                LogBook.info("speed: %.1f Mbps".format(r.mbps))
+            } catch (t: Throwable) {
+                LogBook.warn("speed test failed: ${t.message}")
+            } finally {
+                upd { it.copy(speedRunning = false) }
+            }
         }
     }
 
@@ -1518,36 +1524,53 @@ object AppState {
     /** تست واقعی از داخل هسته (نه فقط اتصال TCP) — برای سرور انتخاب‌شده */
     /** پینگ واقعی DNS برای سرورهای انتخاب‌شده و پرکاربرد */
     fun pingDns(servers: List<String>) {
-        if (flow.value.dnsPinging) return
+        if (flow.value.dnsPinging) {
+            toast(if (Lang.isEn()) "DNS test is already running" else "تست DNS در جریان است؛ چند لحظه صبر کن")
+            return
+        }
         val list = servers.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (list.isEmpty()) return
+        if (list.isEmpty()) {
+            toast(if (Lang.isEn()) "Choose a DNS server first" else "اول یک DNS انتخاب کن")
+            return
+        }
         upd { it.copy(dnsPinging = true, dnsPings = emptyList()) }
         scope.launch {
-            val res = try { DnsPing.pingAll(list) } catch (_: Exception) { emptyList() }
-            upd { it.copy(dnsPings = res, dnsPinging = false) }
-            val best = res.filter { it.ok }.minByOrNull { it.ms }
-            if (best != null) {
-                // بهترین DNS خودکار انتخاب و ذخیره می‌شود تا با اتصال بعدی اعمال شود
-                val prov = DnsCatalog.everything().firstOrNull { it.primary == best.server || it.secondary == best.server }
-                if (prov != null) {
-                    Prefs.dnsProviderId = prov.id
-                    Prefs.dnsPrimary = prov.primary
-                    Prefs.dnsSecondary = prov.secondary
-                } else {
-                    Prefs.dnsPrimary = best.server
-                    Prefs.dnsSecondary = ""
+            try {
+                val res = try { DnsPing.pingAll(list) } catch (_: Exception) { emptyList() }
+                upd { it.copy(dnsPings = res) }
+                val best = res.filter { it.ok }.minByOrNull { it.ms }
+                if (best != null) {
+                    // بهترین DNS خودکار انتخاب و ذخیره می‌شود تا با اتصال بعدی اعمال شود
+                    val prov = try {
+                        DnsCatalog.everything().firstOrNull { it.primary == best.server || it.secondary == best.server }
+                    } catch (_: Throwable) { null }
+                    if (prov != null) {
+                        Prefs.dnsProviderId = prov.id
+                        Prefs.dnsPrimary = prov.primary
+                        Prefs.dnsSecondary = prov.secondary
+                    } else {
+                        Prefs.dnsPrimary = best.server
+                        Prefs.dnsSecondary = ""
+                    }
+                    Prefs.dnsMode = "custom"
+                    LogBook.info("best dns: ${best.server} ${best.ms}ms")
                 }
-                Prefs.dnsMode = "custom"
-                LogBook.info("best dns: ${best.server} ${best.ms}ms")
+                toast(
+                    when {
+                        best != null && Lang.isEn() -> "Best DNS picked: ${best.server} (${best.ms} ms)"
+                        best != null -> "بهترین DNS انتخاب شد: ${best.server} با ${best.ms} میلی‌ثانیه"
+                        Lang.isEn() -> "No DNS answered"
+                        else -> "هیچ DNS جواب نداد"
+                    }
+                )
+            } catch (t: Throwable) {
+                LogBook.warn("dns ping failed: ${t.message}")
+                toast(if (Lang.isEn()) "DNS test failed" else "تست DNS انجام نشد")
+            } finally {
+                // قبلاً اگر خطایی رخ می‌داد این پرچم روشن می‌ماند و هر دو دکمهٔ
+                // تست DNS برای همیشه بی‌اثر می‌شدند.
+                upd { it.copy(dnsPinging = false) }
             }
-            toast(
-                when {
-                    best != null && Lang.isEn() -> "Best DNS picked: ${best.server} (${best.ms} ms)"
-                    best != null -> "بهترین DNS انتخاب شد: ${best.server} با ${best.ms} میلی‌ثانیه"
-                    Lang.isEn() -> "No DNS answered"
-                    else -> "هیچ DNS جواب نداد"
-                }
-            )
         }
     }
 
