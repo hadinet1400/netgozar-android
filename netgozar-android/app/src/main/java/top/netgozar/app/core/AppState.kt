@@ -819,6 +819,58 @@ object AppState {
         )
     }
 
+    /**
+     * بروزرسانی گروه یک لینک اشتراک: سرورهای همان گروه با محتوای تازه
+     * جایگزین می‌شوند (سرور حذف‌شده از اشتراک هم از فهرست می‌رود) و
+     * ستاره و شناسهٔ سرورهای باقی‌مانده حفظ می‌شود.
+     */
+    fun replaceSubGroup(group: String, body: String) {
+        val found = Links.extract(body)
+        val parsed = found.mapNotNull { Links.parse(it) }
+        if (parsed.isEmpty()) {
+            toast(if (Lang.isEn()) "No valid server in this subscription" else "سرور معتبری در این اشتراک نبود")
+            return
+        }
+        val list = Prefs.servers().toMutableList()
+        val oldInGroup = list.filter { it.group == group && it.fromSub }
+        val byKey = oldInGroup.associateBy { it.key() }
+        val newKeys = parsed.map { it.key() }.toSet()
+        val before = list.size
+        list.removeAll { it.group == group && it.fromSub && it.key() !in newKeys }
+        var added = 0
+        var updated = 0
+        parsed.forEach { srv ->
+            val prev = byKey[srv.key()]
+            if (prev != null) {
+                val idx = list.indexOfFirst { it.id == prev.id }
+                if (idx >= 0) {
+                    srv.id = prev.id
+                    srv.favorite = prev.favorite
+                    srv.group = group
+                    srv.fromSub = true
+                    list[idx] = srv
+                    updated++
+                }
+            } else if (list.none { it.key() == srv.key() }) {
+                srv.group = group
+                srv.fromSub = true
+                list.add(srv)
+                added++
+            }
+        }
+        Prefs.addGroup(group)
+        Prefs.saveServers(list)
+        val sel = Prefs.selectedId.takeIf { id -> list.any { it.id == id } } ?: list.firstOrNull()?.id.orEmpty()
+        Prefs.selectedId = sel
+        upd { it.copy(servers = list, selectedId = sel, groups = Prefs.groups()) }
+        val removed = (before - list.size).coerceAtLeast(0)
+        LogBook.info("subscription refresh: +$added ~$updated -$removed")
+        toast(
+            if (Lang.isEn()) "Updated: $added new, $updated refreshed, $removed removed"
+            else "بروزرسانی شد: $added تازه · $updated تازه‌سازی · $removed حذف"
+        )
+    }
+
     /** نام کوتاه و خوانا برای گروهی که از یک لینک اشتراک ساخته می‌شود */
     private fun subGroupName(url: String): String {
         val host = try { java.net.URL(url).host } catch (_: Exception) { "" }
@@ -848,22 +900,50 @@ object AppState {
             val group = subGroupName(url)
             LogBook.info("subscription url imported: $group")
             withContext(Dispatchers.Main) {
-                addLinks(body, group)
+                replaceSubGroup(group, body)
                 upd { it.copy(loadingSub = false) }
             }
         }
+    }
+
+    /** بروزرسانی یک لینک اشتراک مشخص (دکمهٔ کنار همان لینک) */
+    fun refreshSubUrl(url: String) {
+        val u = url.trim()
+        if (u.isEmpty()) return
+        scope.launch {
+            upd { it.copy(loadingSub = true) }
+            val r = try { Net.call(u, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android") } catch (_: Exception) { null }
+            if (r == null || r.error.isNotEmpty() || r.status !in 200..299 || r.body.isBlank()) {
+                upd { it.copy(loadingSub = false) }
+                toast(if (Lang.isEn()) "Subscription did not respond" else "لینک اشتراک پاسخ نداد")
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                replaceSubGroup(subGroupName(u), r.body)
+                upd { it.copy(loadingSub = false) }
+            }
+        }
+    }
+
+    /** حذف یک لینک اشتراک از فهرست (سرورهایش دست نمی‌خورند) */
+    fun removeSubUrl(url: String) {
+        Prefs.removeSubUrl(url)
+        toast(if (Lang.isEn()) "Subscription link removed" else "لینک اشتراک حذف شد")
     }
 
     /** بروزرسانی همهٔ اشتراک‌ها: اشتراک سریال + لینک‌های خارجی ذخیره‌شده */
     fun refreshAllSubs() {
         refreshSub()
         val urls = Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (urls.isEmpty() && Prefs.serial.isBlank()) {
+            toast(if (Lang.isEn()) "No subscription link saved yet" else "هنوز لینک اشتراکی ذخیره نشده")
+        }
         urls.forEach { u ->
             scope.launch {
                 try {
                     val r = Net.call(u, "GET", null, 25000, "v2rayN/6.45 NetGozar-Android")
                     if (r.error.isEmpty() && r.status in 200..299 && r.body.isNotBlank()) {
-                        withContext(Dispatchers.Main) { addLinks(r.body, subGroupName(u)) }
+                        withContext(Dispatchers.Main) { replaceSubGroup(subGroupName(u), r.body) }
                     }
                 } catch (_: Exception) { }
             }
@@ -1273,21 +1353,45 @@ object AppState {
      * پینگ همهٔ سرورها؛ در پایان کم‌پینگ‌ترین سرور خودکار انتخاب می‌شود
      * تا کاربر لازم نباشد دستی بگردد.
      */
+    /**
+     * پینگ واقعی از داخل هسته برای چند سرور، هم‌زمان.
+     *
+     * این عدد همان تأخیر واقعی عبور از سرور است، نه فقط باز بودن پورت؛
+     * پس اگر سروری پینگ خوب ولی اتصالش خراب باشد، همین‌جا معلوم می‌شود.
+     * وقتی تونل وصل است هسته اجازهٔ این تست را نمی‌دهد و نقشه خالی برمی‌گردد.
+     */
+    private suspend fun corePingMap(list: List<Server>): Map<String, Long>? {
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (st.running || st.connecting || list.isEmpty()) return null
+        val items = list.mapNotNull { srv ->
+            val json = try { top.netgozar.app.vpn.XrayConfig.buildProbe(srv) } catch (_: Throwable) { null }
+            if (json == null) null else srv.id to json
+        }
+        if (items.isEmpty()) return null
+        val url = Prefs.pingUrl.ifBlank { "https://www.gstatic.com/generate_204" }
+        return try {
+            top.netgozar.app.vpn.XrayEngine.pingBatch(
+                items,
+                Prefs.pingTimeout.coerceIn(3000, 12000),
+                url
+            )
+        } catch (_: Throwable) { null }
+    }
+
     /** پینگ یک سرور؛ نتیجه همان‌جا در فهرست به‌روز می‌شود */
     fun pingOne(id: String) {
         val s = flow.value.servers.firstOrNull { it.id == id } ?: return
         scope.launch {
-            val q = try {
-                NetQuality.measure(s.address, s.port.coerceAtLeast(1), 4, 1500)
-            } catch (_: Exception) { null }
-            val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
-            upd {
-                it.copy(
-                    pings = it.pings + (s.id to ms),
-                    pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
-                    pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
-                )
+            // اول تست واقعی هسته؛ اگر در دسترس نبود، اتصال TCP
+            val core = corePingMap(listOf(s))
+            val ms = when {
+                core != null -> core[s.id] ?: -1L
+                else -> {
+                    val q = try { NetQuality.measure(s.address, s.port.coerceAtLeast(1), 3, 1500) } catch (_: Exception) { null }
+                    q?.takeIf { it.ok }?.avgMs ?: -1L
+                }
             }
+            upd { it.copy(pings = it.pings + (s.id to ms)) }
         }
     }
 
@@ -1299,21 +1403,27 @@ object AppState {
         upd { it.copy(pinging = true) }
         scope.launch {
             val results = HashMap<String, Long>()
-            list.forEach { s ->
-                val q = try {
-                    NetQuality.measure(s.address, s.port.coerceAtLeast(1), 3, 1500)
-                } catch (_: Exception) { null }
-                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
-                if (ms > 0) results[s.id] = ms
-                upd {
-                    it.copy(
-                        pings = it.pings + (s.id to ms),
-                        pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
-                        pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
-                    )
+            val core = corePingMap(list)
+            if (core != null) {
+                list.forEach { srv -> results[srv.id] = core[srv.id] ?: -1L }
+                upd { it.copy(pings = it.pings + results, pinging = false) }
+            } else {
+                list.forEach { srv ->
+                    val q = try {
+                        NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), 3, 1500)
+                    } catch (_: Exception) { null }
+                    val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                    if (ms > 0) results[srv.id] = ms
+                    upd {
+                        it.copy(
+                            pings = it.pings + (srv.id to ms),
+                            pingJitter = if (q != null) it.pingJitter + (srv.id to q.jitterMs) else it.pingJitter,
+                            pingLoss = if (q != null) it.pingLoss + (srv.id to q.lossPct) else it.pingLoss
+                        )
+                    }
                 }
+                upd { it.copy(pinging = false) }
             }
-            upd { it.copy(pinging = false) }
             val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
             if (best != null) {
                 toast(
@@ -1332,19 +1442,25 @@ object AppState {
         scope.launch {
             val list = flow.value.servers
             val results = HashMap<String, Long>()
-            list.forEach { s ->
-                // چند نمونه برای پینگ + جیتر + پکت‌لاس
-                val q = try {
-                    NetQuality.measure(s.address, s.port.coerceAtLeast(1), 4, 1500)
-                } catch (_: Exception) { null }
-                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
-                if (ms > 0) results[s.id] = ms
-                upd {
-                    it.copy(
-                        pings = it.pings + (s.id to ms),
-                        pingJitter = if (q != null) it.pingJitter + (s.id to q.jitterMs) else it.pingJitter,
-                        pingLoss = if (q != null) it.pingLoss + (s.id to q.lossPct) else it.pingLoss
-                    )
+            val core = corePingMap(list)
+            if (core != null) {
+                // سرورهای بی‌پاسخ هم منفی می‌گیرند تا نتیجه دقیق باشد
+                list.forEach { srv -> results[srv.id] = core[srv.id] ?: -1L }
+                upd { it.copy(pings = it.pings + results) }
+            } else {
+                list.forEach { srv ->
+                    val q = try {
+                        NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), 4, 1500)
+                    } catch (_: Exception) { null }
+                    val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                    if (ms > 0) results[srv.id] = ms
+                    upd {
+                        it.copy(
+                            pings = it.pings + (srv.id to ms),
+                            pingJitter = if (q != null) it.pingJitter + (srv.id to q.jitterMs) else it.pingJitter,
+                            pingLoss = if (q != null) it.pingLoss + (srv.id to q.lossPct) else it.pingLoss
+                        )
+                    }
                 }
             }
             val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }

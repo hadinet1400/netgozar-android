@@ -33,7 +33,7 @@ object XrayConfig {
 
         // ---- خروجی‌ها ----
         val outs = JSONArray()
-        outs.put(proxyOutbound(s))
+        outs.put(proxyOutboundFor(s))
         outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
         outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
         val dnsServers = dnsList()
@@ -74,10 +74,11 @@ object XrayConfig {
      * اگر کانفیگ کامل به هر دلیلی بالا نیاید، اتصال با این یکی برقرار می‌شود
      * تا کاربر بدون تونل نماند.
      */
-    fun buildSimple(s: Server, tunFd: Int): String {
-        // برای بیشترین سازگاری، flow و mux حذف می‌شوند؛ بعضی سرورها یکی
-        // از این دو را قبول نمی‌کنند و همین باعث می‌شد «وصل نشود».
-        val plain = s.copy(flow = "")
+    fun buildSimple(s: Server, tunFd: Int, useCore: Boolean = true): String {
+        // useCore=true: همان خروجی معتبری که خود هسته از لینک ساخته است،
+        // فقط بدون مسیریابی و DNS داخلی. useCore=false: سازندهٔ دستی با
+        // حذف flow و mux؛ آخرین راه‌حل برای سرورهای ناسازگار.
+        val target = if (useCore) s else s.copy(flow = "", raw = "")
         val cfg = JSONObject()
         cfg.put("env", JSONObject().put("xray.tun.fd", tunFd.toString()))
         cfg.put("log", JSONObject().put("loglevel", "warning"))
@@ -86,7 +87,7 @@ object XrayConfig {
             .put("protocol", "tun")
             .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))))
         cfg.put("outbounds", JSONArray()
-            .put(proxyOutbound(plain, noMux = true))
+            .put(proxyOutboundFor(target, noMux = true))
             .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
         return cfg.toString()
@@ -97,7 +98,7 @@ object XrayConfig {
         val cfg = JSONObject()
         cfg.put("log", JSONObject().put("loglevel", "warning"))
         val outs = JSONArray()
-        outs.put(proxyOutbound(s))
+        outs.put(proxyOutboundFor(s))
         outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
         outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
         cfg.put("outbounds", outs)
@@ -220,6 +221,24 @@ object XrayConfig {
         rules.put(JSONObject().put("type", "field")
             .put("network", "tcp,udp").put("outboundTag", "proxy"))
         return rules
+    }
+
+    /**
+     * خروجی پروکسی: اول تلاش می‌شود خود هسته آن را از لینک خام سرور بسازد
+     * (دقیق‌ترین و سازگارترین راه)، و اگر لینک خام نبود یا هسته نپذیرفت،
+     * سازندهٔ دستی استفاده می‌شود.
+     */
+    private fun proxyOutboundFor(s: Server, noMux: Boolean = false): JSONObject {
+        val core = try { XrayEngine.outboundFromLink(s.raw) } catch (_: Throwable) { null }
+        val out = core ?: proxyOutbound(s, noMux = true)
+        out.put("tag", "proxy")
+        if (Prefs.muxEnabled && !noMux) {
+            out.put("mux", JSONObject()
+                .put("enabled", true)
+                .put("concurrency", Prefs.muxConcurrency)
+                .put("xudpConcurrency", Prefs.muxConcurrency))
+        }
+        return out
     }
 
     /** خروجی اتصال، مطابق همان ساختاری که نسخهٔ ویندوز می‌سازد */

@@ -5,10 +5,17 @@ import org.json.JSONObject
 import java.net.URLDecoder
 import java.util.UUID
 
-/** پارس لینک‌های vmess / vless / trojan / ss — همان قواعد نسخهٔ ویندوز */
+/**
+ * پارس لینک‌های سرور — همان قواعد نسخهٔ ویندوز.
+ *
+ * چهار پروتکل اصلی (vmess/vless/trojan/ss) کامل خوانده می‌شوند. بقیهٔ
+ * پروتکل‌هایی که هسته پشتیبانی می‌کند (hysteria2/tuic و …) به‌صورت
+ * «خام» نگه داشته می‌شوند: خود هسته هنگام اتصال آن‌ها را از لینک
+ * می‌سازد، پس کاربر بدون این‌که چیزی از دست بدهد می‌تواند وصل شود.
+ */
 object Links {
-    private val LINK_RE = Regex("^(vmess|vless|trojan|ss)://", RegexOption.IGNORE_CASE)
-    private val FOUND_RE = Regex("(vmess|vless|trojan|ss)://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
+    private val LINK_RE = Regex("^(vmess|vless|trojan|ss|hysteria2|hy2|tuic|wireguard)://", RegexOption.IGNORE_CASE)
+    private val FOUND_RE = Regex("(vmess|vless|trojan|ss|hysteria2|hy2|tuic|wireguard)://[^\\s\"'<>]+", RegexOption.IGNORE_CASE)
 
     fun extract(text: String): List<String> {
         val raw = text.replace("\r", "")
@@ -33,9 +40,53 @@ object Links {
             lower.startsWith("vless://") -> parseVless(raw, false)
             lower.startsWith("trojan://") -> parseVless(raw, true)
             lower.startsWith("ss://") -> parseSs(raw)
+            lower.startsWith("hysteria2://") || lower.startsWith("hy2://") ||
+                lower.startsWith("tuic://") || lower.startsWith("wireguard://") ->
+                parseGeneric(raw)
             else -> null
         }
     } catch (_: Exception) { null }
+
+    /**
+     * پروتکل‌های دیگر: فقط نام و آدرس برای نمایش خوانده می‌شود؛ ساخت
+     * واقعی خروجی را خود هسته از روی لینک خام انجام می‌دهد.
+     */
+    private fun parseGeneric(raw: String): Server? {
+        val scheme = raw.substringBefore("://").lowercase()
+        val body = raw.substringAfter("://")
+        val hashAt = body.indexOf('#')
+        val name = if (hashAt >= 0) dec(body.substring(hashAt + 1)) else ""
+        val noHash = if (hashAt >= 0) body.substring(0, hashAt) else body
+        val qAt = noHash.indexOf('?')
+        val authority = (if (qAt >= 0) noHash.substring(0, qAt) else noHash).trimEnd('/')
+        val hostPort = authority.substringAfterLast('@')
+        var host = hostPort
+        var port = 443
+        if (hostPort.startsWith("[")) {
+            val close = hostPort.indexOf(']')
+            if (close > 0) {
+                host = hostPort.substring(1, close)
+                port = hostPort.substring(close + 1).trimStart(':').toIntOrNull() ?: port
+            }
+        } else {
+            val colon = hostPort.lastIndexOf(':')
+            if (colon > 0) {
+                host = hostPort.substring(0, colon)
+                port = hostPort.substring(colon + 1).toIntOrNull() ?: port
+            }
+        }
+        if (host.isBlank()) return null
+        return Server(
+            id = newId(),
+            name = name.ifBlank { host },
+            type = when (scheme) { "hy2" -> "hysteria2"; else -> scheme },
+            address = host,
+            port = port,
+            network = "tcp",
+            security = "none",
+            raw = raw
+        )
+    }
 
     private fun parseVmess(raw: String): Server? {
         val j = try { JSONObject(b64(raw.substring(8))) } catch (_: Exception) { return null }
