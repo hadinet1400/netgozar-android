@@ -241,8 +241,12 @@ fun ServersScreen(ui: AppState.Ui) {
                                 muted = group == null,
                                 bestPing = list.mapNotNull { ui.pings[it.id] }.filter { it > 0 }.minOrNull(),
                                 onToggle = { AppState.toggleGroup(key) },
-                                onPing = if (group != null) ({ AppState.pingGroup(group) }) else null,
-                                onRename = if (group != null) ({ renameFrom = group }) else null,
+                                onPing = { AppState.pingGroup(group ?: "") },
+                                onFastest = { AppState.connectFastestInGroup(group ?: "") },
+                                onStarAll = { AppState.favoriteGroup(group ?: "", true) },
+                                onUnstarAll = { AppState.favoriteGroup(group ?: "", false) },
+                                onCopyLinks = { AppState.copyGroupLinks(group ?: "") },
+                                onRename = { renameFrom = group },
                                 onDelete = if (group != null) ({ AppState.deleteGroup(group) }) else null
                             )
                         }
@@ -472,8 +476,12 @@ private fun GroupHeader(
     muted: Boolean = false,
     bestPing: Long? = null,
     onToggle: () -> Unit,
-    onPing: (() -> Unit)? = null,
-    onRename: (() -> Unit)? = null,
+    onPing: () -> Unit,
+    onFastest: () -> Unit,
+    onStarAll: () -> Unit,
+    onUnstarAll: () -> Unit,
+    onCopyLinks: () -> Unit,
+    onRename: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -504,27 +512,55 @@ private fun GroupHeader(
             Spacer(Modifier.width(4.dp))
         }
         NgTag("$count", NG.Muted)
-        if (onPing != null) {
-            Box(
-                Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onPing() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
-            }
+        Box(
+            Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onPing() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
         }
-        if (onRename != null && onDelete != null) {
-            Box {
-                Icon(
-                    Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
-                    modifier = Modifier.size(20.dp).clickable { menu = true }
+        Box {
+            Icon(
+                Icons.Filled.MoreVert, contentDescription = null, tint = NG.Faint,
+                modifier = Modifier.size(20.dp).clickable { menu = true }
+            )
+            // همهٔ کارهای گروه از همین یک منو در دسترس است؛ قبلاً فقط
+            // تغییر نام و حذف بود و تست/انتخاب گروهی جایی نداشت.
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                containerColor = NG.Surface3) {
+                DropdownMenuItem(
+                    text = { Text(tr("تست پینگ این گروه", "Ping this group"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.NetworkCheck, null, tint = NG.Teal, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onPing() }
                 )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
-                    containerColor = NG.Surface3) {
+                DropdownMenuItem(
+                    text = { Text(tr("اتصال به سریع‌ترین", "Connect to the fastest"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Speed, null, tint = NG.Amber, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onFastest() }
+                )
+                DropdownMenuItem(
+                    text = { Text(tr("ستاره‌دار کردن همه", "Star all"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Star, null, tint = NG.Amber, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onStarAll() }
+                )
+                DropdownMenuItem(
+                    text = { Text(tr("برداشتن ستارهٔ همه", "Remove all stars"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.StarBorder, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onUnstarAll() }
+                )
+                DropdownMenuItem(
+                    text = { Text(tr("کپی لینک‌های گروه", "Copy group links"), color = NG.Text, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.ContentCopy, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
+                    onClick = { menu = false; onCopyLinks() }
+                )
+                // «بدون گروه» نام ندارد که عوض شود؛ بقیهٔ کارها برایش هم معنا دارد
+                if (!muted) {
                     DropdownMenuItem(
                         text = { Text(tr("تغییر نام", "Rename"), color = NG.Text, fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Filled.Edit, null, tint = NG.Muted, modifier = Modifier.size(16.dp)) },
                         onClick = { menu = false; onRename() }
                     )
+                }
+                if (onDelete != null) {
                     DropdownMenuItem(
                         text = { Text(tr("حذف گروه", "Delete group"), color = NG.Danger, fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Filled.Delete, null, tint = NG.Danger, modifier = Modifier.size(16.dp)) },

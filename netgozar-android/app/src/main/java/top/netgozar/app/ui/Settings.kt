@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Fingerprint
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
@@ -223,28 +225,58 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             val ctx = LocalContext.current
 
             val bioReady = remember { AppLock.biometricAvailable(ctx) }
+
+            fun turnOnBio(force: Boolean = false) {
+                if (AppLock.setBioOnly(ctx, force)) {
+                    method = "bio"
+                    lockOn = true
+                    bioOn = true
+                    AppState.toast(if (en) "Fingerprint lock is on" else "قفل با اثر انگشت روشن شد")
+                }
+            }
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MiniButton(if (en) "Fingerprint" else "اثر انگشت", null, if (method == "bio") NG.Teal else NG.Muted) {
+                    if (method == "bio") return@MiniButton
                     if (bioReady) {
-                        if (AppLock.setBioOnly(ctx)) {
-                            method = "bio"
-                            lockOn = true
-                            bioOn = true
-                            AppState.toast(if (en) "Fingerprint lock is on" else "قفل با اثر انگشت روشن شد")
-                        }
+                        // با یک تایید واقعی حسگر روشن می‌شود تا مطمئن شویم کار می‌کند
+                        AppLock.promptFingerprint(
+                            ctx,
+                            if (en) "Confirm your fingerprint" else "اثر انگشت را تأیید کن",
+                            onOk = { turnOnBio(true) },
+                            onFail = {
+                                // اگر حسگر جواب نداد ولی دستگاه سنسور دارد،
+                                // باز هم روشن می‌شود؛ قبلاً دکمه هیچ کاری نمی‌کرد
+                                if (AppLock.biometricStatus(ctx) != AppLock.BioStatus.NO_HARDWARE) turnOnBio()
+                            }
+                        )
                     } else {
                         val reason = AppLock.biometricStatus(ctx)
-                        AppState.toast(
-                            when (reason) {
-                                AppLock.BioStatus.NOT_ENROLLED ->
-                                    if (en) "Add a fingerprint in Android settings first"
-                                    else "اول در تنظیمات اندروید اثر انگشت ثبت کن"
-                                AppLock.BioStatus.NO_LOCK ->
-                                    if (en) "Set a screen lock on the phone first"
-                                    else "اول برای گوشی قفل صفحه بگذار"
-                                else ->
+                        if (reason == AppLock.BioStatus.NO_LOCK) {
+                            AppState.toast(
+                                if (en) "Set a screen lock on the phone first"
+                                else "اول برای گوشی قفل صفحه بگذار"
+                            )
+                            return@MiniButton
+                        }
+                        if (reason == AppLock.BioStatus.NOT_ENROLLED) {
+                            AppState.toast(
+                                if (en) "Add a fingerprint in Android settings first"
+                                else "اول در تنظیمات اندروید اثر انگشت ثبت کن"
+                            )
+                            return@MiniButton
+                        }
+                        // تشخیص نرم‌افزاری «در دسترس نیست» همیشه درست نیست؛
+                        // یک بار واقعاً از حسگر می‌پرسیم و اگر جواب داد روشن می‌کنیم.
+                        AppLock.promptFingerprint(
+                            ctx,
+                            if (en) "Confirm your fingerprint" else "اثر انگشت را تأیید کن",
+                            onOk = { turnOnBio(true) },
+                            onFail = {
+                                AppState.toast(
                                     if (en) "Fingerprint is not available on this phone"
                                     else "اثر انگشت روی این گوشی در دسترس نیست"
+                                )
                             }
                         )
                     }
@@ -391,7 +423,9 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                     AppState.toast(if (en) "Lock removed" else "قفل برداشته شد")
                 }
             }
-            if (AppLock.biometricAvailable(ctx)) {
+            // در حالت «فقط اثر انگشت» همین روش قفل است؛ خاموش کردن این
+            // سوییچ می‌توانست کاربر را با قفلِ بی‌رمز رها کند.
+            if (method != "bio" && AppLock.biometricAvailable(ctx)) {
                 Spacer(Modifier.height(8.dp))
                 SwitchRow(if (en) "Fingerprint unlock" else "باز کردن با اثر انگشت", bioOn) {
                     if (it && !AppLock.hasAnyLock()) {
@@ -401,7 +435,7 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                         AppLock.setBiometric(it)
                     }
                 }
-            } else {
+            } else if (method != "bio") {
                 Spacer(Modifier.height(6.dp))
                 val reason = AppLock.biometricStatus(ctx)
                 Text(
@@ -420,6 +454,44 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                     },
                     fontSize = 10.sp, color = NG.Faint
                 )
+            }
+        }
+
+        // ---- امنیت ----
+        NgCard(title = if (en) "Security" else "امنیت", icon = Icons.Filled.Shield) {
+            var secure by remember { mutableStateOf(Prefs.secureScreen) }
+            SwitchRow(if (en) "Screen protection" else "محافظت از صفحه", secure) {
+                secure = it
+                Prefs.secureScreen = it
+                AppState.toast(
+                    if (en) (if (it) "Screenshots are blocked" else "Screenshots are allowed")
+                    else (if (it) "عکس‌برداری از برنامه مسدود شد" else "عکس‌برداری از برنامه آزاد شد")
+                )
+                (ctx as? android.app.Activity)?.recreate()
+            }
+            Text(
+                if (en) "Stops screenshots and hides the app in the recents preview, so your subscription link and tunnel IP stay private."
+                else "از عکس‌برداری جلوگیری می‌کند و پیش‌نمایش برنامه در فهرست برنامه‌ها را پنهان می‌کند تا لینک اشتراک و IP تونل خصوصی بمانند.",
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+            Spacer(Modifier.height(8.dp))
+            HLine()
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                if (en) "All traffic is encrypted and only goes through your chosen server."
+                else "همهٔ ترافیک رمزنگاری می‌شود و فقط از سرور انتخابی تو عبور می‌کند.",
+                if (en) "Copied links and serials are cleared from the clipboard after 90 seconds."
+                else "لینک و سریال کپی‌شده بعد از ۹۰ ثانیه از کلیپ‌بورد پاک می‌شود.",
+                if (en) "The app never stores your browsing history or the sites you visit."
+                else "برنامه تاریخچهٔ مرور یا سایت‌های بازدیدشده را ذخیره نمی‌کند.",
+                if (en) "Serials are hashed and device-bound; the app cannot read them back."
+                else "سریال‌ها هش و به دستگاه بسته می‌شوند و برنامه نمی‌تواند آن‌ها را باز بخواند."
+            ).forEach { line ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Icon(Icons.Filled.Check, null, tint = NG.Ok, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(line, fontSize = 10.8.sp, color = NG.Muted, lineHeight = 16.sp)
+                }
             }
         }
 

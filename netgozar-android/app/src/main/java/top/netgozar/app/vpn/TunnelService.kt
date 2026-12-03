@@ -137,6 +137,7 @@ class TunnelService : VpnService() {
     }
 
     private fun buildNotification(text: String): Notification {
+        val en = Prefs.language == "en"
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -147,17 +148,51 @@ class TunnelService : VpnService() {
             Intent(this, TunnelService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val disconnect = if (Prefs.language == "en") "Disconnect" else "قطع اتصال"
+        val action = if (en) "Disconnect" else "قطع اتصال"
+        val title: String
+        val body: String
+        val st = VpnState.flow.value
+        when {
+            st.connecting -> {
+                title = if (en) "Connecting…" else "در حال اتصال…"
+                body = st.serverName.ifBlank { text }
+            }
+            st.running -> {
+                // کشور و IP خروجی همان‌جا در اعلان دیده شود
+                val t = top.netgozar.app.core.IpInfo.lastTunnel
+                title = "NetGozar · " + (if (en) "Connected" else "وصل")
+                body = buildString {
+                    val place = if (t != null) {
+                        listOf(t.flag, top.netgozar.app.core.IpInfo.countryLabel(t, !en))
+                            .filter { it.isNotBlank() }.joinToString(" ")
+                    } else st.serverName
+                    if (place.isNotBlank()) append(place)
+                    if (t != null && t.ip.isNotBlank()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(t.ip)
+                    }
+                    if (isNotEmpty()) append("\n")
+                    append(text)
+                }
+            }
+            else -> {
+                title = "NetGozar · " + (if (en) "Disconnected" else "قطع")
+                body = text
+            }
+        }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("NetGozar")
-            .setContentText(text)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
-            .setOngoing(true)
+            .setOngoing(st.running || st.connecting)
+            .setAutoCancel(!(st.running || st.connecting))
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, disconnect, stop)
+            .addAction(0, action, stop)
             .build()
     }
 
@@ -181,6 +216,7 @@ class TunnelService : VpnService() {
             return
         }
         VpnState.setConnecting(server.id, server.name)
+        startForegroundSafe(if (Prefs.language == "en") "Connecting to ${server.name}…" else "در حال اتصال به ${server.name}…")
         // پایهٔ شمارنده در همین لحظه گرفته می‌شود تا آمار از صفر شروع شود
         baseRx = -1L
         baseTx = -1L
@@ -207,8 +243,6 @@ class TunnelService : VpnService() {
                 }
                 // انتخاب برنامه‌ها: اگر کاربر چند برنامه را انتخاب کرده باشد،
                 // فقط همان‌ها از تونل عبور می‌کنند؛ وگرنه همه به‌جز خود برنامه.
-                // خود برنامه هم از تونل عبور می‌کند تا «IP تونل» همان IP خروجی سرور باشد.
-                // سوکت‌های خود هسته با protect خارج می‌مانند و حلقه ایجاد نمی‌شود.
                 val allowed = Prefs.allowedApps
                 if (allowed.isNotEmpty()) {
                     val set = allowed + packageName
@@ -219,14 +253,17 @@ class TunnelService : VpnService() {
                 if (Build.VERSION.SDK_INT >= 29) {
                     try { builder.setMetered(false) } catch (_: Exception) { }
                 }
-                // قبل از بالا آمدن تونل، IP واقعی خوانده می‌شود تا با IP تونل مقایسه شود
-                try {
-                    // fetchFast موازی است؛ قبلاً این خواندن تا ۲۵ ثانیه طول
-                    // می‌کشید و اتصال کند به نظر می‌رسید.
-                    top.netgozar.app.core.IpInfo.fetchFast(2500)?.let {
-                        top.netgozar.app.core.IpInfo.beforeTunnel = it
-                    }
-                } catch (_: Throwable) { }
+                // IP واقعی قبل از بالا آمدن تونل. معمولاً از قبل موجود است؛
+                // فقط در غیر این صورت و با سقف کوتاه خوانده می‌شود تا اتصال
+                // به‌خاطر این مرحله معطل نشود.
+                if (top.netgozar.app.core.IpInfo.beforeTunnel == null) {
+                    try {
+                        top.netgozar.app.core.IpInfo.fetchFast(1500)?.let {
+                            top.netgozar.app.core.IpInfo.beforeTunnel = it
+                        }
+                    } catch (_: Throwable) { }
+                }
+                if (!active) throw Cancelled()
                 val p = builder.establish() ?: throw IllegalStateException("اجازهٔ ساخت تونل داده نشد")
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p
@@ -234,55 +271,38 @@ class TunnelService : VpnService() {
                 XrayEngine.install { fd -> protect(fd) }
                 val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
 
-                // تلاش اول با تنظیمات کامل کاربر
-                var err = try {
-                    XrayEngine.start(XrayConfig.build(server, p.fd), "$dns:53")
+                fun startCore(simple: Boolean): String? = try {
+                    val json = if (simple) XrayConfig.buildSimple(server, p.fd)
+                               else XrayConfig.build(server, p.fd)
+                    XrayEngine.start(json, "$dns:53")
                 } catch (t: Throwable) {
                     t.message ?: "کانفیگ ساخته نشد"
                 }
 
-                // اگر تنظیمات کامل رد شد، با کانفیگ ساده و مطمئن دوباره تلاش می‌شود
-                if (err != null) {
-                    Log.w(TAG, "full config failed: $err - retrying with the simple config")
-                    LogBook.add("VPN", "simple retry: $err")
-                    err = try {
-                        XrayEngine.start(XrayConfig.buildSimple(server, p.fd), "$dns:53")
-                    } catch (t: Throwable) {
-                        t.message ?: "کانفیگ ساخته نشد"
-                    }
-                    if (err == null && !tunnelWorks()) {
-                        err = "no traffic"
-                    }
-                    if (err == null) {
-                        onConnected()
-                        LogBook.add("VPN", "connected with the simple config")
-                        loop()
-                        return@Thread
-                    }
-                }
-
-                // هسته بالا آمده ولی ممکن است ترافیک رد نشود (سرور خاموش،
-                // پورت بسته یا تنظیمات ناسازگار). «وصل» فقط وقتی اعلام می‌شود
-                // که یک درخواست واقعی از تونل رد شده باشد؛ وگرنه یک بار با
-                // کانفیگ ساده دوباره تلاش و بعد خطای روشن به کاربر داده می‌شود.
+                if (!active) throw Cancelled()
+                var err = startCore(false)
+                // کانفیگ کامل خطا داد یا ترافیک رد نشد: یک بار با کانفیگ ساده
                 if (err == null && !tunnelWorks()) {
-                    Log.w(TAG, "no traffic through the tunnel - retrying with the simple config")
-                    LogBook.add("VPN", "no traffic after start - simple retry")
+                    Log.w(TAG, "full config up but no traffic - trying the simple config")
+                    LogBook.add("VPN", "no traffic with the full config - simple retry")
                     try { XrayEngine.stop() } catch (_: Exception) { }
-                    err = try {
-                        XrayEngine.start(XrayConfig.buildSimple(server, p.fd), "$dns:53")
-                    } catch (t: Throwable) {
-                        t.message ?: "کانفیگ ساخته نشد"
-                    }
-                    if (err == null && !tunnelWorks()) {
-                        err = "no traffic"
-                    }
+                    if (!active) throw Cancelled()
+                    err = startCore(true)
+                } else if (err != null) {
+                    Log.w(TAG, "full config failed: $err - trying the simple config")
+                    LogBook.add("VPN", "simple retry: $err")
+                    if (!active) throw Cancelled()
+                    err = startCore(true)
                 }
+                if (err == null && !tunnelWorks()) err = "no traffic"
                 if (err != null) throw IllegalStateException(err)
+                if (!active) throw Cancelled()
 
                 onConnected()
-                LogBook.add("VPN", "connected to ${server.name} (${server.address}:${server.port})")
+                LogBook.add("VPN", "connected to ${server.name}")
                 loop()
+            } catch (_: Cancelled) {
+                // کاربر در حین اتصال «قطع» را زد؛ پیام خطا لازم نیست
             } catch (t: Throwable) {
                 if (active) {
                     Log.e(TAG, "connect failed", t)
@@ -294,33 +314,49 @@ class TunnelService : VpnService() {
 
     /**
      * بررسی واقعی تونل: یک درخواست کوچک باید از مسیر تونل رد شود.
-     * خواندن IP و دو آدرس generate_204 امتحان می‌شوند تا اگر یکی از
-     * سرویس‌ها فیلتر بود، اتصال سالم اشتباه «خراب» گزارش نشود.
+     *
+     * همهٔ مسیرها هم‌زمان امتحان می‌شوند و اولین پاسخ کافی است؛ قبلاً
+     * بررسی یکی‌یکی تا ۲۵ ثانیه طول می‌کشید و «اتصال» کند به نظر می‌رسید.
      */
     private fun tunnelWorks(): Boolean {
+        if (!active) return false
         // «بدون تغییر DNS» یعنی کاربر خودش DNS را مدیریت می‌کند؛ در این حالت
         // نمی‌شود با نام دامنه بررسی کرد و اتصال سالم نباید رد شود.
         if (Prefs.dnsMode == "off") return true
-        repeat(3) { attempt ->
-            if (attempt > 0) {
-                try { Thread.sleep(1200) } catch (_: InterruptedException) { }
-            }
-            if (!active) return false
-            try {
-                val ip = top.netgozar.app.core.IpInfo.fetchFast(3500)
-                if (ip != null && ip.ip.isNotBlank()) return true
-            } catch (_: Throwable) { }
-            for (u in listOf(
-                "https://www.gstatic.com/generate_204",
-                "https://cp.cloudflare.com/generate_204"
-            )) {
-                val r = try {
-                    top.netgozar.app.core.Net.call(u, "GET", null, 3500, "NetGozar/3.2")
-                } catch (_: Throwable) { null }
-                if (r != null && r.error.isEmpty() && r.status in 200..299) return true
-            }
+
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4) { r ->
+            Thread(r, "ng-check").apply { isDaemon = true }
         }
-        return false
+        val urls = listOf(
+            "https://www.gstatic.com/generate_204",
+            "https://cp.cloudflare.com/generate_204",
+            "https://connectivitycheck.gstatic.com/generate_204"
+        )
+        try {
+            urls.forEach { u ->
+                pool.execute {
+                    if (done.get()) return@execute
+                    val r = try {
+                        top.netgozar.app.core.Net.call(u, "GET", null, 2500, "NetGozar/3.3")
+                    } catch (_: Throwable) { null }
+                    if (r != null && r.error.isEmpty() && r.status in 200..299) done.set(true)
+                }
+            }
+            pool.execute {
+                if (done.get()) return@execute
+                val ip = try { top.netgozar.app.core.IpInfo.fetchFast(2500) } catch (_: Throwable) { null }
+                if (ip != null && ip.ip.isNotBlank()) done.set(true)
+            }
+            val deadline = System.currentTimeMillis() + 3200L
+            while (System.currentTimeMillis() < deadline && !done.get() && active) {
+                try { Thread.sleep(120) } catch (_: InterruptedException) { return done.get() }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+        if (!active) return false
+        return done.get()
     }
 
     /** پس از موفقیت اتصال: وضعیت، اعلان، ویجت و پرچم وصل‌بودن ذخیره می‌شوند */
@@ -354,12 +390,13 @@ class TunnelService : VpnService() {
         val en = Prefs.language == "en"
         val upSpeed = lastSpeedUp
         val downSpeed = lastSpeedDown
+        val ip = top.netgozar.app.core.IpInfo.lastTunnel?.ip.orEmpty()
+        val tail = if (ip.isNotBlank()) " · $ip" else ""
         return if (downSpeed > 0 || upSpeed > 0) {
-            if (en) "↓ ${speedText(downSpeed)}   ↑ ${speedText(upSpeed)}"
-            else "↓ ${speedText(downSpeed)}   ↑ ${speedText(upSpeed)}"
+            "↓ ${speedText(downSpeed)}   ↑ ${speedText(upSpeed)}$tail"
         } else {
-            if (en) "Connected · ↓ ${bytes(down)}  ↑ ${bytes(up)}"
-            else "متصل · ↓ ${bytes(down)}  ↑ ${bytes(up)}"
+            if (en) "↓ ${bytes(down)}  ↑ ${bytes(up)}$tail"
+            else "↓ ${bytes(down)}  ↑ ${bytes(up)}$tail"
         }
     }
 
@@ -423,11 +460,13 @@ class TunnelService : VpnService() {
 
             // نگهبان: اگر هسته بی‌صدا از کار افتاده باشد، دوباره وصل می‌شود
             val now = System.currentTimeMillis()
-            if (now - lastWatchdog >= 30_000) {
+            if (now - lastWatchdog >= 12_000) {
                 lastWatchdog = now
                 if (active) {
                     val alive = try { XrayEngine.running() } catch (_: Throwable) { true }
                     if (!alive) {
+                        // اعلان فوراً از «وصل» به «اتصال دوباره» تغییر می‌کند
+                        notifyText(getString(R.string.vpn_preparing))
                         reconnect()
                         return
                     }
@@ -556,7 +595,9 @@ class TunnelService : VpnService() {
 
     private fun fail(message: String) {
         LogBook.add("VPN", "failed: $message")
-        VpnState.setError(friendly(message))
+        val human = friendly(message)
+        VpnState.setError(human)
+        top.netgozar.app.core.IpInfo.lastTunnel = null
         val kill = Prefs.killSwitch
         if (!kill) {
             try { tun?.close() } catch (_: Exception) { }
@@ -565,12 +606,41 @@ class TunnelService : VpnService() {
         XrayEngine.stop()
         active = false
         Prefs.vpnWasRunning = false
-        notifyText(message)
         NgWidgetProvider.refresh(this)
         if (!kill) {
+            // اعلان «قطع شد» با دلیل کوتاه می‌ماند و خودکار پاک می‌شود؛
+            // قبلاً اعلان قدیمی «وصل» روی صفحه می‌ماند و کاربر فکر می‌کرد
+            // هنوز متصل است.
             stopForegroundCompat()
+            showEndedNotification(human)
             stopSelf()
+        } else {
+            notifyText(human)
         }
+    }
+
+    /** اعلان پایانی: «قطع شد» + دلیل، بدون اکشن قطع و بدون ماندن دائمی */
+    private fun showEndedNotification(reason: String) {
+        try {
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            val en = Prefs.language == "en"
+            val open = PendingIntent.getActivity(
+                this, 0,
+                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("NetGozar · " + (if (en) "Disconnected" else "قطع شد"))
+                .setContentText(reason)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            nm.notify(NOTIF_ID, n)
+        } catch (_: Throwable) { }
     }
 
     /**
@@ -610,9 +680,12 @@ class TunnelService : VpnService() {
         try { tun?.close() } catch (_: Exception) { }
         tun = null
         try { worker?.interrupt() } catch (_: Exception) { }
+        top.netgozar.app.core.IpInfo.lastTunnel = null
         VpnState.setStopped()
         NgWidgetProvider.refresh(this)
         stopForegroundCompat()
+        // اعلان قبلی هم صریحاً پاک می‌شود تا «وصل» روی صفحه نماند
+        try { getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID) } catch (_: Throwable) { }
         stopSelf()
     }
 
@@ -630,8 +703,10 @@ class TunnelService : VpnService() {
         active = false
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
+        top.netgozar.app.core.IpInfo.lastTunnel = null
         VpnState.setStopped()
         NgWidgetProvider.refresh(this)
+        try { getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID) } catch (_: Throwable) { }
         super.onDestroy()
     }
 }
