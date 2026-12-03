@@ -506,4 +506,4 @@ Caused by: org.gradle.internal.resource.transport.http.HttpErrorStatusCodeExcept
 	... 256 more
 
 
-BUILD FAILED in 2m 51s
+BUILD FAILED in 2m 45s
