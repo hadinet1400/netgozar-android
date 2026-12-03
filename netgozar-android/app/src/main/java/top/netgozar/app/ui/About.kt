@@ -58,6 +58,15 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
         if (ui.update == null) AppState.checkUpdate()
     }
 
+    // نسخهٔ هسته یک فراخوانی بومی است و باید بیرون از ترکیب‌بندی اجرا شود؛
+    // صدا زدنش در بدنهٔ صفحه، رشتهٔ اصلی را قفل می‌کرد.
+    var xrayVer by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        xrayVer = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { XrayEngine.version() } catch (_: Throwable) { "" }
+        }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Spacer(Modifier.height(4.dp))
 
@@ -127,7 +136,7 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             Spacer(Modifier.height(8.dp))
             HLine()
             Spacer(Modifier.height(8.dp))
-            LabelValue(tr("نسخهٔ Xray", "Xray version"), XrayEngine.version().ifBlank { "—" })
+            LabelValue(tr("نسخهٔ Xray", "Xray version"), xrayVer.ifBlank { "—" })
             Spacer(Modifier.height(6.dp))
             LabelValue(tr("اندروید", "Android"), android.os.Build.VERSION.RELEASE ?: "—")
             Spacer(Modifier.height(6.dp))
