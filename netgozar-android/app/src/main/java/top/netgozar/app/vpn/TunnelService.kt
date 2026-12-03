@@ -271,24 +271,40 @@ class TunnelService : VpnService() {
                 XrayEngine.install { fd -> protect(fd) }
                 val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
 
-                fun startCore(simple: Boolean): String? = try {
-                    val json = if (simple) XrayConfig.buildSimple(server, p.fd)
-                               else XrayConfig.build(server, p.fd)
+                /**
+                 * تلاش‌ها به ترتیب از دقیق‌ترین به ساده‌ترین:
+                 *  full  → کانفیگ کامل با مسیریابی و DNS
+                 *  simple→ همان خروجی معتبر، بدون مسیریابی/DNS
+                 *  plain → سازندهٔ دستی بدون flow و mux (آخرین راه‌حل)
+                 */
+                fun startCore(mode: String): String? = try {
+                    val json = when (mode) {
+                        "simple" -> XrayConfig.buildSimple(server, p.fd, useCore = true)
+                        "plain" -> XrayConfig.buildSimple(server, p.fd, useCore = false)
+                        else -> XrayConfig.build(server, p.fd)
+                    }
                     XrayEngine.start(json, "$dns:53")
                 } catch (t: Throwable) {
                     t.message ?: "کانفیگ ساخته نشد"
                 }
 
                 if (!active) throw Cancelled()
-                var err = startCore(false)
-                // کانفیگ کامل خطا داد: یک بار با کانفیگ ساده و مطمئن
-                if (err != null) {
-                    Log.w(TAG, "full config failed: $err - trying the simple config")
-                    LogBook.add("VPN", "simple retry: $err")
-                    if (!active) throw Cancelled()
-                    err = startCore(true)
+                var err = startCore("full")
+                if (err != null && active) {
+                    Log.w(TAG, "full config failed: $err")
+                    LogBook.warn("full config failed: $err")
+                    err = startCore("simple")
                 }
-                if (err != null) throw IllegalStateException(err)
+                if (err != null && active) {
+                    Log.w(TAG, "simple config failed: $err")
+                    err = startCore("plain")
+                }
+                if (err != null) {
+                    // خطای واقعی هسته در گزارش‌ها می‌ماند تا برای پشتیبانی
+                    // قابل ارسال باشد؛ به کاربر پیام کوتاه نشان داده می‌شود.
+                    LogBook.warn("all configs failed: $err")
+                    throw IllegalStateException(err)
+                }
                 if (!active) throw Cancelled()
 
                 // اتصال همین‌جا اعلام می‌شود تا کاربر منتظر نماند. بررسی
@@ -375,13 +391,21 @@ class TunnelService : VpnService() {
                 LogBook.warn("no traffic in 12s - simple retry")
                 try { XrayEngine.stop() } catch (_: Exception) { }
                 if (!active) return@Thread
-                val err = try {
-                    XrayEngine.start(XrayConfig.buildSimple(server, tunFd), "$dns:53")
+                var err = try {
+                    XrayEngine.start(XrayConfig.buildSimple(server, tunFd, useCore = true), "$dns:53")
                 } catch (t: Throwable) {
                     t.message ?: "کانفیگ ساخته نشد"
                 }
-                if (err != null) {
+                if (err != null && active) {
                     LogBook.warn("simple retry failed: $err")
+                    err = try {
+                        XrayEngine.start(XrayConfig.buildSimple(server, tunFd, useCore = false), "$dns:53")
+                    } catch (t: Throwable) {
+                        t.message ?: "کانفیگ ساخته نشد"
+                    }
+                }
+                if (err != null) {
+                    LogBook.warn("plain retry failed: $err")
                     return@Thread
                 }
                 if (tunnelWorks(12_000)) LogBook.info("connected with the simple config")

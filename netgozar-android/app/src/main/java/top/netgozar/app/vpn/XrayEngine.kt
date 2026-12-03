@@ -65,6 +65,76 @@ object XrayEngine {
         }
     }
 
+    /* ---------------- ساخت خروجی با خود هسته ---------------- */
+
+    /**
+     * ساخت خروجی معتبر از لینک خام سرور با خود هستهٔ Xray.
+     *
+     * هسته هر نوع لینک (vless/vmess/trojan/ss/hysteria2/tuic و همهٔ
+     * ترکیب‌های شبکه و امنیت) را می‌شناسد و خروجی را با سازندهٔ داخلی خودش
+     * می‌سازد و اعتبارسنجی می‌کند. این روش از ساخت دستی مطمئن‌تر است و
+     * همین باعث می‌شود «همه نوع سرور» وصل شوند.
+     */
+    fun outboundFromLink(raw: String): JSONObject? {
+        if (raw.isBlank()) return null
+        cache[raw]?.let { return JSONObject(it) }
+        return try {
+            val res = invoke("convertShareLinksToXrayJson", JSONObject().put("text", raw))
+            if (res?.optBoolean("success", false) != true) return null
+            val data = res.opt("data")
+            val outs = when (data) {
+                is JSONObject -> data.optJSONArray("outbounds")
+                is String -> try { JSONObject(data).optJSONArray("outbounds") } catch (_: Exception) { null }
+                else -> null
+            } ?: return null
+            val first = outs.optJSONObject(0) ?: return null
+            first.put("tag", "proxy")
+            // نسخهٔ متنی برای کش؛ هر بار یک شیء تازه به caller داده می‌شود
+            val text = first.toString()
+            if (cache.size < 400) cache[raw] = text
+            JSONObject(text)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * پینگ واقعی چند سرور با هسته، هم‌زمان.
+     * برگشت: نقشهٔ id → تأخیر (میلی‌ثانیه)؛ سرور بی‌پاسخ در نقشه نیست.
+     */
+    fun pingBatch(
+        items: List<Pair<String, String>>,
+        timeoutMs: Int = 6000,
+        url: String = "https://www.gstatic.com/generate_204"
+    ): Map<String, Long>? {
+        if (items.isEmpty()) return emptyMap()
+        val out = HashMap<String, Long>()
+        return try {
+            val configs = org.json.JSONArray()
+            items.forEach { (_, json) ->
+                configs.put(JSONObject().put("xrayJson", json).put("outboundTag", "proxy"))
+            }
+            val res = invoke("pingBatch", JSONObject()
+                .put("configs", configs)
+                .put("timeout", timeoutMs)
+                .put("url", url)) ?: return null
+            if (!res.optBoolean("success", false)) return null
+            val results = res.optJSONObject("data")?.optJSONArray("results") ?: return null
+            for (i in 0 until minOf(results.length(), items.size)) {
+                val r = results.optJSONObject(i) ?: continue
+                if (r.optBoolean("success", false)) {
+                    val d = r.optLong("delay", -1L)
+                    if (d > 0) out[items[i].first] = d
+                }
+            }
+            out
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     fun stop() {
         try {
             invoke("stopXray", JSONObject())

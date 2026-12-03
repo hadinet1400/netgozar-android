@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.netgozar.app.R
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Server
 
 /** کلید گروه «بدون گروه» برای جمع/باز کردن؛ خود گروه نام ندارد */
@@ -80,6 +81,11 @@ fun ServersScreen(ui: AppState.Ui) {
     var qrServer by remember { mutableStateOf<Server?>(null) }
     // links = افزودن لینک سرور، sub = افزودن لینک اشتراک
     var addMode by remember { mutableStateOf("links") }
+    // با هر تغییر، فهرست لینک‌های اشتراک تازه خوانده می‌شود
+    var subTick by remember { mutableStateOf(0) }
+    val subUrls = remember(subTick) {
+        Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    }
 
     val matches = ui.servers.filter {
         query.isBlank() ||
@@ -162,6 +168,55 @@ fun ServersScreen(ui: AppState.Ui) {
             CompactBtn(Icons.Filled.Folder, tr("گروه", "Group"), Modifier.weight(1f)) { groupDraft = ""; newGroup = true }
             CompactBtn(Icons.Filled.QrCode2, tr("ارسال QR", "Share QR"), Modifier.weight(1f)) { showShare = true }
             CompactBtn(Icons.Filled.DeleteSweep, tr("حذف همه", "Clear all"), Modifier.weight(1f)) { showClear = true }
+        }
+
+        // ---- لینک‌های اشتراک ذخیره‌شده: هر کدام دکمهٔ بروزرسانی خودش را دارد ----
+        if (subUrls.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
+                subUrls.take(4).forEach { u ->
+                    val host = remember(u) {
+                        try { java.net.URL(u).host.removePrefix("www.") } catch (_: Exception) { u }
+                    }
+                    val group = remember(u) {
+                        try { java.net.URL(u).host.removePrefix("www.") } catch (_: Exception) { "اشتراک" }
+                    }
+                    val count = ui.servers.count { it.group == group }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(NG.Surface2.copy(alpha = 0.55f))
+                            .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
+                            .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.Link, null, tint = NG.Teal, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(host, fontSize = 11.5.sp, color = NG.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                tr("$count سرور در این اشتراک", "$count servers in this subscription"),
+                                fontSize = 9.5.sp, color = NG.Faint
+                            )
+                        }
+                        if (ui.loadingSub) {
+                            CircularProgressIndicator(color = NG.Teal, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        } else {
+                            SmallIcon(Icons.Filled.Refresh, NG.Teal) { AppState.refreshSubUrl(u) }
+                        }
+                        SmallIcon(Icons.Filled.Delete, NG.Faint) {
+                            AppState.removeSubUrl(u)
+                            subTick++
+                        }
+                    }
+                }
+                if (subUrls.size > 4) {
+                    Text(
+                        tr("و ${subUrls.size - 4} لینک دیگر…", "and ${subUrls.size - 4} more…"),
+                        fontSize = 9.5.sp, color = NG.Faint
+                    )
+                }
+            }
         }
 
         // ---- ستاره‌دارها: همیشه بالای فهرست ----
