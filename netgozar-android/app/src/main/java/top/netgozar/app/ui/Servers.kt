@@ -808,21 +808,34 @@ private fun GroupPickRow(label: String, selected: Boolean, onClick: () -> Unit) 
 @Composable
 private fun PingTap(ping: Long?, onPing: () -> Unit) {
     val (color, text) = when {
-        ping == null -> NG.Faint to tr("پینگ", "ping")
+        ping == null -> NG.Teal to tr("پینگ", "ping")
         ping < 0 -> NG.Faint to "—"
         ping < 200 -> NG.Ok to "$ping ms"
         ping < 500 -> NG.Amber to "$ping ms"
         else -> NG.Danger to "$ping ms"
     }
+    // دکمهٔ کوچک قبلی داخل ردیف قابل‌لمس گم می‌شد و لمس آن سرور را
+    // انتخاب می‌کرد؛ حالا هدف لمس بزرگ‌تر و آیکون هم دارد.
     Box(
         Modifier
+            .height(24.dp)
             .clip(RoundedCornerShape(9.dp))
             .background(NG.Void.copy(alpha = 0.55f))
             .border(1.dp, color.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
             .clickable { onPing() }
-            .padding(horizontal = 7.dp, vertical = 2.dp)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, style = Mono.copy(fontSize = 10.sp), color = color)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (ping == null) {
+                Icon(
+                    Icons.Filled.NetworkCheck, null, tint = color,
+                    modifier = Modifier.size(11.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(text, style = Mono.copy(fontSize = 10.sp), color = color)
+        }
     }
 }
 

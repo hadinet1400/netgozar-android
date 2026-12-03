@@ -135,12 +135,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         top.netgozar.app.core.LockState.onForeground()
+        top.netgozar.app.core.ScreenGuard.onForeground()
         applySecureFlag()
     }
 
     override fun onResume() {
         super.onResume()
         AppState.refreshPlan(quiet = true)
+        top.netgozar.app.core.ScreenGuard.onForeground()
         applySecureFlag()
     }
 
@@ -148,13 +150,17 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // رفتن به پس‌زمینه = قفل دوباره (اگر قفل روشن باشد)
         top.netgozar.app.core.LockState.onBackground()
+        // پیش‌نمایش برنامه در فهرست برنامه‌ها نباید محتوای گزارش را نشان دهد
+        top.netgozar.app.core.ScreenGuard.onBackground()
         applySecureFlag()
     }
 
     /** جلوگیری از عکس‌برداری و پیش‌نمایش در فهرست برنامه‌ها وقتی قفل روشن است */
-    private fun applySecureFlag() {
+    fun applySecureFlag() {
         val lockOn = top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()
-        val secure = Prefs.secureScreen || lockOn
+        // صفحه‌های گزارش و عیب‌یابی برای فرستادن به پشتیبانی‌اند و از آن‌ها
+        // باید بشود عکس گرفت؛ بقیهٔ صفحه‌ها محافظت‌شده می‌مانند.
+        val secure = (Prefs.secureScreen || lockOn) && !top.netgozar.app.core.ScreenGuard.captureAllowed
         if (secure) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         } else {

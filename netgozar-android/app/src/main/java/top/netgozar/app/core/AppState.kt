@@ -1363,6 +1363,9 @@ object AppState {
     private suspend fun corePingMap(list: List<Server>): Map<String, Long>? {
         val st = top.netgozar.app.vpn.VpnState.flow.value
         if (st.running || st.connecting || list.isEmpty()) return null
+        // هستهٔ Xray تست پینگ را فقط وقتی می‌پذیرد که هیچ نمونهٔ فعالی
+        // نداشته باشد؛ اگر کتابخانه بارگذاری نشود همین‌جا رد می‌شویم.
+        if (!top.netgozar.app.vpn.XrayEngine.available()) return null
         val items = list.mapNotNull { srv ->
             val json = try { top.netgozar.app.vpn.XrayConfig.buildProbe(srv) } catch (_: Throwable) { null }
             if (json == null) null else srv.id to json
@@ -1378,104 +1381,131 @@ object AppState {
         } catch (_: Throwable) { null }
     }
 
+    /**
+     * تست پینگ یک مجموعه سرور با دو مسیر پشت سر هم:
+     *  ۱) تست واقعی هسته (دقیق‌ترین عدد؛ فقط وقتی تونل خاموش است)
+     *  ۲) اتصال TCP مستقیم و بیرون از تونل (اگر هسته در دسترس نبود یا
+     *     هیچ سروری از مسیر هسته جواب نداد)
+     *
+     * قبلاً اگر هسته پاسخ می‌داد ولی همهٔ نتیجه‌ها منفی بود، هیچ جایگزینی
+     * اجرا نمی‌شد و کاربر «هیچ سروری جواب نداد» می‌دید؛ حالا همیشه یک
+     * عدد واقعی برمی‌گردد. برای هر سرور منفی یعنی بی‌پاسخ.
+     */
+    private suspend fun pingServers(list: List<Server>, samples: Int = 3): Map<String, Long> {
+        if (list.isEmpty()) return emptyMap()
+        val out = HashMap<String, Long>()
+        val core = corePingMap(list)
+        if (core != null && core.values.any { it > 0 }) {
+            list.forEach { srv -> out[srv.id] = core[srv.id] ?: -1L }
+            LogBook.info("ping core: ${out.values.count { it > 0 }}/${list.size}")
+            return out
+        }
+        list.forEach { srv ->
+            val q = try {
+                NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), samples, 1500)
+            } catch (_: Throwable) { null }
+            out[srv.id] = q?.takeIf { it.ok }?.avgMs ?: -1L
+            if (q != null) {
+                upd {
+                    it.copy(
+                        pingJitter = it.pingJitter + (srv.id to q.jitterMs),
+                        pingLoss = it.pingLoss + (srv.id to q.lossPct)
+                    )
+                }
+            }
+        }
+        LogBook.info("ping tcp: ${out.values.count { it > 0 }}/${list.size}")
+        return out
+    }
+
     /** پینگ یک سرور؛ نتیجه همان‌جا در فهرست به‌روز می‌شود */
     fun pingOne(id: String) {
         val s = flow.value.servers.firstOrNull { it.id == id } ?: return
         scope.launch {
-            // اول تست واقعی هسته؛ اگر در دسترس نبود، اتصال TCP
-            val core = corePingMap(listOf(s))
-            val ms = when {
-                core != null -> core[s.id] ?: -1L
-                else -> {
-                    val q = try { NetQuality.measure(s.address, s.port.coerceAtLeast(1), 3, 1500) } catch (_: Exception) { null }
-                    q?.takeIf { it.ok }?.avgMs ?: -1L
+            upd { it.copy(pinging = true) }
+            try {
+                val m = pingServers(listOf(s), 3)
+                upd { it.copy(pings = it.pings + m) }
+                val ms = m[s.id] ?: -1L
+                if (ms <= 0) {
+                    toast(if (Lang.isEn()) "${s.name}: no answer" else "${s.name}: جواب نداد")
                 }
+            } catch (t: Throwable) {
+                LogBook.warn("ping one failed: ${t.message}")
+                toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
+            } finally {
+                upd { it.copy(pinging = false) }
             }
-            upd { it.copy(pings = it.pings + (s.id to ms)) }
         }
     }
 
     /** پینگ همهٔ سرورهای یک گروه؛ سریع‌ترین همان گروه انتخاب می‌شود */
     fun pingGroup(name: String) {
-        if (flow.value.pinging) return
+        if (flow.value.pinging) {
+            toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
+            return
+        }
         val list = flow.value.servers.filter { it.group == name }
-        if (list.isEmpty()) return
+        if (list.isEmpty()) {
+            toast(if (Lang.isEn()) "This group has no servers" else "این گروه سروری ندارد")
+            return
+        }
         upd { it.copy(pinging = true) }
         scope.launch {
-            val results = HashMap<String, Long>()
-            val core = corePingMap(list)
-            if (core != null) {
-                list.forEach { srv -> results[srv.id] = core[srv.id] ?: -1L }
-                upd { it.copy(pings = it.pings + results, pinging = false) }
-            } else {
-                list.forEach { srv ->
-                    val q = try {
-                        NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), 3, 1500)
-                    } catch (_: Exception) { null }
-                    val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
-                    if (ms > 0) results[srv.id] = ms
-                    upd {
-                        it.copy(
-                            pings = it.pings + (srv.id to ms),
-                            pingJitter = if (q != null) it.pingJitter + (srv.id to q.jitterMs) else it.pingJitter,
-                            pingLoss = if (q != null) it.pingLoss + (srv.id to q.lossPct) else it.pingLoss
-                        )
-                    }
+            try {
+                val results = pingServers(list, 3)
+                upd { it.copy(pings = it.pings + results) }
+                val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
+                if (best != null) {
+                    toast(
+                        if (Lang.isEn()) "Fastest in group: ${best.value} ms"
+                        else "سریع‌ترین این گروه: ${best.value} میلی‌ثانیه"
+                    )
+                } else {
+                    toast(if (Lang.isEn()) "No server in this group answered" else "هیچ سروری در این گروه جواب نداد")
                 }
+            } catch (t: Throwable) {
+                LogBook.warn("ping group failed: ${t.message}")
+                toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
+            } finally {
                 upd { it.copy(pinging = false) }
-            }
-            val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
-            if (best != null) {
-                toast(
-                    if (Lang.isEn()) "Fastest in group: ${best.value} ms"
-                    else "سریع‌ترین این گروه: ${best.value} میلی‌ثانیه"
-                )
-            } else {
-                toast(if (Lang.isEn()) "No server in this group answered" else "هیچ سروری در این گروه جواب نداد")
             }
         }
     }
 
     fun pingAll() {
-        if (flow.value.pinging) return
+        if (flow.value.pinging) {
+            toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
+            return
+        }
+        val list = flow.value.servers
+        if (list.isEmpty()) {
+            toast(if (Lang.isEn()) "Add a server first" else "اول یک سرور اضافه کن")
+            return
+        }
         upd { it.copy(pinging = true) }
         scope.launch {
-            val list = flow.value.servers
-            val results = HashMap<String, Long>()
-            val core = corePingMap(list)
-            if (core != null) {
-                // سرورهای بی‌پاسخ هم منفی می‌گیرند تا نتیجه دقیق باشد
-                list.forEach { srv -> results[srv.id] = core[srv.id] ?: -1L }
+            try {
+                val results = pingServers(list, 4)
                 upd { it.copy(pings = it.pings + results) }
-            } else {
-                list.forEach { srv ->
-                    val q = try {
-                        NetQuality.measure(srv.address, srv.port.coerceAtLeast(1), 4, 1500)
-                    } catch (_: Exception) { null }
-                    val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
-                    if (ms > 0) results[srv.id] = ms
-                    upd {
-                        it.copy(
-                            pings = it.pings + (srv.id to ms),
-                            pingJitter = if (q != null) it.pingJitter + (srv.id to q.jitterMs) else it.pingJitter,
-                            pingLoss = if (q != null) it.pingLoss + (srv.id to q.lossPct) else it.pingLoss
-                        )
-                    }
+                val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
+                val bestServer = best?.let { e -> list.firstOrNull { it.id == e.key } }
+                if (bestServer != null) {
+                    Prefs.selectedId = bestServer.id
+                    upd { it.copy(selectedId = bestServer.id) }
+                    LogBook.info("fastest server: ${bestServer.name} ${best!!.value}ms")
+                    toast(
+                        if (Lang.isEn()) "Fastest: ${bestServer.name} (${best!!.value} ms)"
+                        else "سریع‌ترین: ${bestServer.name} (${best!!.value} میلی‌ثانیه)"
+                    )
+                } else {
+                    toast(if (Lang.isEn()) "No server answered" else "هیچ سروری جواب نداد")
                 }
-            }
-            val best = results.entries.filter { it.value > 0 }.minByOrNull { it.value }
-            val bestServer = best?.let { e -> list.firstOrNull { it.id == e.key } }
-            if (bestServer != null) {
-                Prefs.selectedId = bestServer.id
-                upd { it.copy(pinging = false, selectedId = bestServer.id) }
-                LogBook.info("fastest server: ${bestServer.name} ${best!!.value}ms")
-                toast(
-                    if (Lang.isEn()) "Fastest: ${bestServer.name} (${best!!.value} ms)"
-                    else "سریع‌ترین: ${bestServer.name} (${best!!.value} میلی‌ثانیه)"
-                )
-            } else {
+            } catch (t: Throwable) {
+                LogBook.warn("ping all failed: ${t.message}")
+                toast(if (Lang.isEn()) "Ping failed" else "تست پینگ انجام نشد")
+            } finally {
                 upd { it.copy(pinging = false) }
-                toast(if (Lang.isEn()) "No server answered" else "هیچ سروری جواب نداد")
             }
         }
     }
@@ -1563,23 +1593,51 @@ object AppState {
             toast(if (Lang.isEn()) "Choose a server first" else "اول یک سرور انتخاب کن")
             return
         }
-        if (flow.value.pinging) return
+        if (flow.value.pinging) {
+            toast(if (Lang.isEn()) "A test is already running" else "یک تست در جریان است؛ چند لحظه صبر کن")
+            return
+        }
         upd { it.copy(pinging = true) }
         scope.launch {
-            val delay = try {
-                top.netgozar.app.vpn.XrayEngine.probe(
-                    top.netgozar.app.vpn.XrayConfig.buildProbe(s)
-                )
-            } catch (_: Exception) { -1L }
-            upd { it.copy(pings = it.pings + (s.id to delay), pinging = false) }
-            toast(
-                when {
-                    delay > 0 && Lang.isEn() -> "Core test: ${delay} ms"
-                    delay > 0 -> "تست هسته: $delay میلی‌ثانیه"
-                    Lang.isEn() -> "Core test not available on this build"
-                    else -> "تست هسته در این نسخه در دسترس نیست"
+            try {
+                // ۱) تست واقعی از داخل هسته
+                val delay = try {
+                    top.netgozar.app.vpn.XrayEngine.probe(
+                        top.netgozar.app.vpn.XrayConfig.buildProbe(s)
+                    )
+                } catch (_: Throwable) { -1L }
+                if (delay > 0) {
+                    upd { it.copy(pings = it.pings + (s.id to delay)) }
+                    toast(
+                        if (Lang.isEn()) "Core test: $delay ms"
+                        else "تست هسته: $delay میلی‌ثانیه"
+                    )
+                    return@launch
                 }
-            )
+                // ۲) اگر هسته جواب نداد، اتصال TCP بیرون از تونل — تا کاربر
+                //    بداند مشکل از سرور است یا از هسته
+                val q = try {
+                    NetQuality.measure(s.address, s.port.coerceAtLeast(1), 3, 2000)
+                } catch (_: Throwable) { null }
+                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                upd { it.copy(pings = it.pings + (s.id to ms)) }
+                val coreOk = try { top.netgozar.app.vpn.XrayEngine.available() } catch (_: Throwable) { false }
+                toast(
+                    when {
+                        ms > 0 && Lang.isEn() -> "Core did not answer; TCP: $ms ms"
+                        ms > 0 -> "هسته جواب نداد؛ اتصال TCP: $ms میلی‌ثانیه"
+                        !coreOk && Lang.isEn() -> "Core is not available on this build"
+                        !coreOk -> "هسته در این نسخه در دسترس نیست"
+                        Lang.isEn() -> "Server did not answer"
+                        else -> "سرور جواب نداد"
+                    }
+                )
+            } catch (t: Throwable) {
+                LogBook.warn("core test failed: ${t.message}")
+                toast(if (Lang.isEn()) "Core test failed" else "تست هسته انجام نشد")
+            } finally {
+                upd { it.copy(pinging = false) }
+            }
         }
     }
 
