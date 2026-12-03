@@ -1102,7 +1102,7 @@ function renderApp(){
   box.innerHTML=
     '<a class="btn p lg" href="'+E(main)+'" download rel="noopener">'+I("down")+" دانلود اپ اندروید</a>"+
     '<a class="btn lg" href="'+E(arm32)+'" download rel="noopener">'+I("phone","ic16")+" arm32 (گوشی قدیمی)</a>"+
-    '<a class="btn lg" href="#download" data-dlsys="android">'+I("info","ic16")+" همهٔ نسخه‌ها</a>";
+    '<a class="btn lg" href="#download" data-dlsys="android">'+I("help","ic16")+" همهٔ نسخه‌ها</a>";
   if(list){
     var items=a.features||[
       "اتصال با یک ضربه و انتخاب سریع‌ترین سرور",
