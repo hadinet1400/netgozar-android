@@ -23,12 +23,15 @@ object IpInfo {
     @Volatile var beforeTunnel: Info? = null
 
     /** سرویس‌های سادهٔ برگرداندن IP؛ هر کدام جواب نداد بعدی امتحان می‌شود */
+    // ترتیب مهم است: سرویس‌هایی که کشور و شهر هم می‌دهند اول‌اند تا
+    // پرچم و نام کشور همیشه همراه IP نمایش داده شود. سرویس‌های فقط-IP
+    // آخر هستند و فقط وقتی استفاده می‌شوند که بقیه جواب ندهند.
     private val endpoints = listOf(
         Triple("https://ipwho.is/", "ip", "ipwho"),
-        Triple("https://api.ipify.org?format=json", "ip", "ipify"),
-        Triple("https://ip.seeip.org/json", "ip", "seeip"),
+        Triple("https://ipapi.co/json/", "ip", "ipapi"),
         Triple("https://api.myip.com", "ip", "myip"),
-        Triple("https://ipapi.co/json/", "ip", "ipapi")
+        Triple("https://ip.seeip.org/json", "ip", "seeip"),
+        Triple("https://api.ipify.org?format=json", "ip", "ipify")
     )
 
     private fun parseIp(body: String): Info {
@@ -92,10 +95,15 @@ object IpInfo {
                 }
             }
             val deadline = System.currentTimeMillis() + timeoutMs + 1500L
+            // اولین پاسخ «با کشور» برنده است؛ پاسخ فقط-IP نگه داشته می‌شود
+            // و اگر تا مهلت پاسخ کامل‌تری نیامد، همان برگردانده می‌شود.
+            var plain: Info? = null
             while (System.currentTimeMillis() < deadline) {
-                val got = queue.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS)
-                if (got != null) return got
+                val got = queue.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                if (got.country.isNotBlank()) return got
+                if (plain == null) plain = got
             }
+            if (plain != null) return plain
         } catch (_: Throwable) {
         } finally {
             pool.shutdownNow()

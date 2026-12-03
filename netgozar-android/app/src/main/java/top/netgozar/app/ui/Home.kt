@@ -132,6 +132,29 @@ fun HomeScreen(
                     color = NG.Muted,
                     maxLines = 1
                 )
+                // IP خروجی بلافاصله بعد از اتصال، همان‌جا کنار دکمه دیده شود
+                if (vpn.running && !vpn.dnsOnly) {
+                    val t = ui.ipTunnel
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (t != null && t.flag.isNotEmpty()) {
+                            Text(t.flag, fontSize = 15.sp)
+                            Spacer(Modifier.width(5.dp))
+                        }
+                        Text(
+                            when {
+                                t == null -> tr("خواندن آدرس خروجی…", "Reading exit address…")
+                                else -> {
+                                    val place = IpInfo.countryLabel(t, !en).ifBlank { t.country }
+                                    listOf(t.ip, place).filter { it.isNotBlank() }.joinToString(" · ")
+                                }
+                            },
+                            style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal),
+                            color = if (t == null) NG.Faint else NG.Ok,
+                            maxLines = 1
+                        )
+                    }
+                }
                 if (vpn.running) {
                     Spacer(Modifier.height(8.dp))
                     SessionTimer(vpn.since)
