@@ -225,29 +225,50 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             val ctx = LocalContext.current
 
             val bioReady = remember { AppLock.biometricAvailable(ctx) }
+            // اثر انگشت فقط وقتی معنا دارد که یک رمز جایگزین (پین یا الگو)
+            // هم تنظیم شده باشد؛ وگرنه اگر حسگر از کار بیفتد راه ورودی نمی‌ماند.
+            val hasCode = AppLock.hasPin() || AppLock.hasPattern()
+            var showCodeHint by remember { mutableStateOf(!hasCode) }
 
-            fun turnOnBio(force: Boolean = false) {
+            fun enableFingerprint(force: Boolean = false) {
                 if (AppLock.setBioOnly(ctx, force)) {
                     method = "bio"
                     lockOn = true
                     bioOn = true
-                    AppState.toast(if (en) "Fingerprint lock is on" else "قفل با اثر انگشت روشن شد")
+                    showCodeHint = false
+                    AppState.toast(if (en) "Fingerprint unlock is on" else "باز کردن با اثر انگشت فعال شد")
+                } else {
+                    showCodeHint = true
+                    AppState.toast(
+                        if (en) "Set a PIN or pattern first"
+                        else "اول پین یا الگو بگذار تا اثر انگشت فعال شود"
+                    )
                 }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MiniButton(if (en) "Fingerprint" else "اثر انگشت", null, if (method == "bio") NG.Teal else NG.Muted) {
+                MiniButton(if (en) "Fingerprint" else "اثر انگشت", Icons.Filled.Fingerprint,
+                    if (method == "bio") NG.Teal else NG.Muted) {
                     if (method == "bio") return@MiniButton
+                    // قدم اول: پین یا الگو
+                    if (!AppLock.hasPin() && !AppLock.hasPattern()) {
+                        showCodeHint = true
+                        method = "pin"
+                        AppLock.setMethod("pin")
+                        AppState.toast(
+                            if (en) "Set a PIN or pattern first, then fingerprint turns on"
+                            else "اول پین یا الگو بگذار، بعد اثر انگشت فعال می‌شود"
+                        )
+                        return@MiniButton
+                    }
                     if (bioReady) {
                         // با یک تایید واقعی حسگر روشن می‌شود تا مطمئن شویم کار می‌کند
                         AppLock.promptFingerprint(
                             ctx,
                             if (en) "Confirm your fingerprint" else "اثر انگشت را تأیید کن",
-                            onOk = { turnOnBio(true) },
+                            onOk = { enableFingerprint(true) },
                             onFail = {
-                                // اگر حسگر جواب نداد ولی دستگاه سنسور دارد،
-                                // باز هم روشن می‌شود؛ قبلاً دکمه هیچ کاری نمی‌کرد
-                                if (AppLock.biometricStatus(ctx) != AppLock.BioStatus.NO_HARDWARE) turnOnBio()
+                                if (AppLock.biometricStatus(ctx) != AppLock.BioStatus.NO_HARDWARE) enableFingerprint(true)
                             }
                         )
                     } else {
@@ -266,12 +287,11 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                             )
                             return@MiniButton
                         }
-                        // تشخیص نرم‌افزاری «در دسترس نیست» همیشه درست نیست؛
-                        // یک بار واقعاً از حسگر می‌پرسیم و اگر جواب داد روشن می‌کنیم.
+                        // تشخیص نرم‌افزاری همیشه درست نیست؛ واقعاً از حسگر می‌پرسیم
                         AppLock.promptFingerprint(
                             ctx,
                             if (en) "Confirm your fingerprint" else "اثر انگشت را تأیید کن",
-                            onOk = { turnOnBio(true) },
+                            onOk = { enableFingerprint(true) },
                             onFail = {
                                 AppState.toast(
                                     if (en) "Fingerprint is not available on this phone"
@@ -290,13 +310,34 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
             Spacer(Modifier.height(10.dp))
 
+            // راهنمای روشن: اثر انگشت به‌تنهایی روشن نمی‌شود
+            if (!hasCode) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Fingerprint, null, tint = NG.Amber, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        if (en) "Fingerprint needs a PIN or pattern first — set one below, then tap Fingerprint."
+                        else "برای فعال شدن اثر انگشت، اول پین یا الگو بگذار؛ بعد دکمهٔ «اثر انگشت» را بزن.",
+                        fontSize = 11.sp, color = NG.Amber, lineHeight = 16.sp
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            } else if (showCodeHint && method != "bio") {
+                Text(
+                    if (en) "PIN or pattern is set — now tap Fingerprint to turn it on."
+                    else "پین یا الگو ثبت شد — حالا دکمهٔ «اثر انگشت» را بزن تا فعال شود.",
+                    fontSize = 11.sp, color = NG.Teal, lineHeight = 16.sp
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+
             if (method == "bio") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Fingerprint, null, tint = NG.Teal, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (en) "The app opens only with your fingerprint — no PIN or pattern is needed."
-                        else "برنامه فقط با اثر انگشت باز می‌شود؛ پین و الگو لازم نیست.",
+                        if (en) "The app opens with your fingerprint; your PIN or pattern still works as a backup."
+                        else "برنامه با اثر انگشت باز می‌شود؛ پین یا الگوی قبلی‌ات هم به‌عنوان راه جایگزین کار می‌کند.",
                         fontSize = 11.5.sp, color = NG.Muted, modifier = Modifier.weight(1f)
                     )
                 }

@@ -76,7 +76,8 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
                 onOpen(Page.GAME)
             }
             MoreRow(Icons.Filled.Folder, tr("گروه‌ها", "Groups"),
-                tr("ویرایش نام، جابه‌جایی سرورها و حذف گروه", "Rename, move servers and delete groups")) {
+                tr("${ui.groups.size} گروه · ${ui.servers.size} سرور — تست پینگ گروهی، اتصال به سریع‌ترین و جابه‌جایی",
+                    "${ui.groups.size} groups · ${ui.servers.size} servers — group ping, fastest and move")) {
                 onOpen(Page.GROUPS)
             }
             MoreRow(Icons.Filled.Public, tr("سایت‌های تحریمی", "Blocked sites"),
