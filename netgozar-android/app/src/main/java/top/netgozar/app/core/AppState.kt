@@ -1371,6 +1371,11 @@ object AppState {
             if (json == null) null else srv.id to json
         }
         if (items.isEmpty()) return null
+        // هسته تست پینگ را فقط وقتی می‌پذیرد که نمونهٔ مدیریت‌شده‌ای نداشته
+        // باشد («pingBatch requires an isolated process…»). اگر تونل تازه
+        // قطع شده و نمونهٔ قبلی هنوز بسته نشده، این‌جا یک‌بار پاک می‌شود؛
+        // چون بالاتر مطمئن شدیم تونلی روشن نیست، به اتصال فعال آسیب نمی‌زند.
+        try { top.netgozar.app.vpn.XrayEngine.stop() } catch (_: Throwable) { }
         val url = Prefs.pingUrl.ifBlank { "https://www.gstatic.com/generate_204" }
         return try {
             top.netgozar.app.vpn.XrayEngine.pingBatch(
