@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,7 +113,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
             }
         }
         lifecycleOwner?.lifecycle?.addObserver(obs)
-        androidx.compose.runtime.onDispose { lifecycleOwner?.lifecycle?.removeObserver(obs) }
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(obs) }
     }
     LaunchedEffect(resumed, bioOk) {
         if (bioOk && resumed && !bioPrompting) {
