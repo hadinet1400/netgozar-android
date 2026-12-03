@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity() {
 
     /** جلوگیری از عکس‌برداری و پیش‌نمایش در فهرست برنامه‌ها وقتی قفل روشن است */
     private fun applySecureFlag() {
-        val secure = top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()
+        val lockOn = top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()
+        val secure = Prefs.secureScreen || lockOn
         if (secure) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         } else {

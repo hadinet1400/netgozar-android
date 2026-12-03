@@ -82,8 +82,8 @@ object AppLock {
      * قفل فقط با اثر انگشت: پین و الگو لازم نیست و ورود تنها با
      * حسگر گوشی انجام می‌شود. برای این کار باید حسگر واقعاً در دسترس باشد.
      */
-    fun setBioOnly(ctx: Context): Boolean {
-        if (!biometricAvailable(ctx)) return false
+    fun setBioOnly(ctx: Context, force: Boolean = false): Boolean {
+        if (!force && !biometricAvailable(ctx)) return false
         s().edit()
             .putString(KEY_METHOD, "bio")
             .putBoolean(KEY_BIO, true)

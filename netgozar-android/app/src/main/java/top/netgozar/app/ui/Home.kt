@@ -101,10 +101,11 @@ fun HomeScreen(
         // ---- صحنهٔ اتصال ----
         NgCard(big = true) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // در حین اتصال هم دکمه زنده است تا کاربر بتواند متوقفش کند
                 ConnectOrbit(
                     running = vpn.running,
                     connecting = vpn.connecting,
-                    enabled = !vpn.connecting,
+                    enabled = true,
                     onClick = onToggle
                 )
                 Spacer(Modifier.height(10.dp))
@@ -167,9 +168,11 @@ fun HomeScreen(
                 Spacer(Modifier.height(14.dp))
                 if (vpn.running || vpn.connecting) {
                     GhostButton(
-                        text = stringResource(R.string.disconnect),
+                        text = if (vpn.connecting) {
+                            if (en) "Stop connecting" else "توقف اتصال"
+                        } else stringResource(R.string.disconnect),
                         danger = true,
-                        enabled = !vpn.connecting,
+                        enabled = true,
                         modifier = Modifier.fillMaxWidth()
                     ) { onToggle() }
                 } else {

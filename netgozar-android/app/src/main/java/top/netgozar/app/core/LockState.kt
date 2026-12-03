@@ -21,9 +21,10 @@ object LockState {
     }
 
     fun onForeground() {
-        // اگر بیش از ۱۰ ثانیه بیرون بوده، دوباره قفل شود
+        // هر خروج از برنامه دوباره قفل می‌کند؛ تنها وقفهٔ کوتاه برای
+        // چرخش صفحه و باز شدن دیالوگ سیستمی نادیده گرفته می‌شود.
         if (AppLock.enabled() && AppLock.hasAnyLock() && backgroundAt > 0 &&
-            System.currentTimeMillis() - backgroundAt > 10_000L
+            System.currentTimeMillis() - backgroundAt > 1_500L
         ) {
             locked.value = true
         }

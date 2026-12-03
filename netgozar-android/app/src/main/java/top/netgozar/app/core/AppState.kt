@@ -199,7 +199,7 @@ object AppState {
                 // اگر خودمان تازه گرفتیم، بنر خوش‌آمد نمایش داده می‌شود
                 if (!t.existing) {
                     Prefs.trialBanner = true
-                    LogBook.info("trial issued: ${t.serial.take(7)}… ${t.gb}GB")
+                    LogBook.info("trial issued: ${t.gb}GB")
                 }
                 upd { it.copy(showTrialBanner = Prefs.trialBanner, trialGb = t.gb.coerceAtLeast(1.0)) }
                 refreshPlan(quiet = true)
@@ -673,7 +673,7 @@ object AppState {
                     PlanState(active = true, serial = serial)
                 }
                 upd { it.copy(plan = plan, loadingPlan = false) }
-                LogBook.info("serial created: ${serial.take(7)}…")
+                LogBook.info("serial created")
                 toast(if (Lang.isEn()) "Serial created and activated" else "سریال ساخته و فعال شد")
                 refreshSub()
                 refreshSubLink()
@@ -924,6 +924,79 @@ object AppState {
         upd { it.copy(groups = Prefs.groups(), servers = Prefs.servers()) }
     }
 
+    /** ستاره‌دار/بی‌ستاره کردن همهٔ سرورهای یک گروه */
+    fun favoriteGroup(group: String, favorite: Boolean) {
+        val list = Prefs.servers()
+        var changed = false
+        list.forEach { if (it.group == group && it.favorite != favorite) { it.favorite = favorite; changed = true } }
+        if (!changed) return
+        Prefs.saveServers(list)
+        upd { it.copy(servers = list.toList()) }
+        toast(
+            if (Lang.isEn()) (if (favorite) "All starred" else "Stars removed")
+            else (if (favorite) "همهٔ سرورهای گروه ستاره‌دار شد" else "ستارهٔ همه برداشته شد")
+        )
+    }
+
+    /** انتخاب و اتصال به سریع‌ترین سرور یک گروه (اگر پینگ نباشد، اول پینگ می‌گیرد) */
+    fun connectFastestInGroup(group: String) {
+        val list = flow.value.servers.filter { it.group == group }
+        if (list.isEmpty()) return
+        val known = list.mapNotNull { s -> flow.value.pings[s.id]?.takeIf { it > 0 }?.let { s to it } }
+        if (known.isNotEmpty()) {
+            val best = known.minByOrNull { it.second }!!.first
+            select(best.id)
+            if (!VpnState.flow.value.running && !VpnState.flow.value.connecting) startVpnFor(best.id)
+            toast(if (Lang.isEn()) "Fastest: ${best.name}" else "سریع‌ترین: ${best.name}")
+            return
+        }
+        scope.launch {
+            var bestId = ""
+            var bestMs = Long.MAX_VALUE
+            for (s in list) {
+                val q = try { NetQuality.measure(s.address, s.port.coerceAtLeast(1), 2, 1200) } catch (_: Exception) { null }
+                val ms = q?.takeIf { it.ok }?.avgMs ?: -1L
+                upd { it.copy(pings = it.pings + (s.id to ms)) }
+                if (ms > 0 && ms < bestMs) { bestMs = ms; bestId = s.id }
+            }
+            if (bestId.isBlank()) {
+                toast(if (Lang.isEn()) "No server in this group answered" else "هیچ سروری در این گروه جواب نداد")
+            } else {
+                select(bestId)
+                if (!VpnState.flow.value.running && !VpnState.flow.value.connecting) startVpnFor(bestId)
+            }
+        }
+    }
+
+    /** کپی همهٔ لینک‌های یک گروه (برای انتقال به برنامهٔ دیگر) */
+    fun copyGroupLinks(group: String) {
+        val ctx = appCtx ?: return
+        val text = flow.value.servers.filter { it.group == group && it.raw.isNotBlank() }
+            .joinToString("\n") { it.raw }
+        if (text.isBlank()) {
+            toast(if (Lang.isEn()) "This group has no shareable links" else "این گروه لینک قابل اشتراک ندارد")
+            return
+        }
+        copyText(ctx, text, if (Lang.isEn()) "Group links copied" else "لینک‌های گروه کپی شد")
+    }
+
+    /**
+     * شروع تونل روی سرور مشخص. اگر اجازهٔ VPN داده نشده، فقط انتخاب می‌شود
+     * تا کاربر با دکمهٔ اصلی اجازه را تأیید کند.
+     */
+    fun startVpnFor(id: String) {
+        val ctx = appCtx ?: return
+        try {
+            val need = android.net.VpnService.prepare(ctx)
+            if (need != null) {
+                toast(if (Lang.isEn()) "Open the app and allow VPN access" else "برنامه را باز کن و دسترسی VPN را تأیید کن")
+                return
+            }
+            top.netgozar.app.vpn.TunnelService.start(ctx, id)
+        } catch (_: Throwable) {
+        }
+    }
+
     fun toggleGroup(name: String) {
         val nowCollapsed = !flow.value.collapsed.contains(name)
         Prefs.setGroupCollapsed(name, nowCollapsed)
@@ -1170,6 +1243,8 @@ object AppState {
      * سرور تازه برقرار می‌شود؛ قبلاً انتخاب سرور در حالت وصل هیچ اثری
      * نداشت و کاربر فکر می‌کرد سرورها وصل نمی‌شوند.
      */
+    private var switchJob: kotlinx.coroutines.Job? = null
+
     fun select(id: String) {
         val prev = flow.value.selectedId
         Prefs.selectedId = id
@@ -1178,11 +1253,14 @@ object AppState {
         val st = top.netgozar.app.vpn.VpnState.flow.value
         if (!st.running && !st.connecting) return
         if (st.dnsOnly) return
-        scope.launch {
+        // اگر کاربر چند سرور را پشت سر هم بزند، فقط آخرین درخواست اجرا
+        // می‌شود؛ وگرنه چند قطع/وصل هم‌زمان با هم می‌جنگند.
+        switchJob?.cancel()
+        switchJob = scope.launch {
             val ctx = appCtx ?: return@launch
-            withContext(Dispatchers.Main) { top.netgozar.app.vpn.TunnelService.stop(ctx) }
+            top.netgozar.app.vpn.TunnelService.stop(ctx)
             kotlinx.coroutines.delay(700)
-            withContext(Dispatchers.Main) { top.netgozar.app.vpn.TunnelService.start(ctx, id) }
+            top.netgozar.app.vpn.TunnelService.start(ctx, id)
         }
     }
 
@@ -1464,7 +1542,10 @@ object AppState {
         if (!st.running || st.dnsOnly) return
         scope.launch {
             val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
-            if (tunnel != null) upd { it.copy(ipTunnel = tunnel) }
+            if (tunnel != null) {
+                IpInfo.lastTunnel = tunnel
+                upd { it.copy(ipTunnel = tunnel) }
+            }
         }
     }
 
@@ -1484,6 +1565,7 @@ object AppState {
                     if (!cur.running || cur.dnsOnly) return@launch
                     val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
                     if (tunnel != null) {
+                        IpInfo.lastTunnel = tunnel
                         upd { it.copy(ipTunnel = tunnel, ipNow = outside ?: it.ipNow) }
                         return@launch
                     }
@@ -1495,6 +1577,7 @@ object AppState {
                 }
             }
         } else {
+            IpInfo.lastTunnel = null
             upd { it.copy(ipTunnel = null) }
         }
     }
@@ -1686,10 +1769,30 @@ object AppState {
         }
     }
 
+    /**
+     * کپی در کلیپ‌بورد با پاک شدن خودکار.
+     *
+     * لینک اشتراک و سریال کلید دسترسی کاربرند؛ اگر در کلیپ‌بورد بمانند،
+     * هر برنامه‌ای می‌تواند آن‌ها را بخواند. بعد از ۹۰ ثانیه، اگر همان
+     * مقدار هنوز در کلیپ‌بورد باشد پاک می‌شود.
+     */
     fun copyText(ctx: Context, text: String, message: String = "") {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
         cm.setPrimaryClip(android.content.ClipData.newPlainText("netgozar", text))
         toast(message.ifBlank { if (Lang.isEn()) "Copied" else "کپی شد" })
+        scope.launch {
+            kotlinx.coroutines.delay(90_000)
+            try {
+                val cur = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
+                if (cur == text) {
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        cm.clearPrimaryClip()
+                    } else {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("", ""))
+                    }
+                }
+            } catch (_: Throwable) { }
+        }
     }
 
     fun copyDeviceId(ctx: Context) {

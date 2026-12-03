@@ -75,6 +75,9 @@ object XrayConfig {
      * تا کاربر بدون تونل نماند.
      */
     fun buildSimple(s: Server, tunFd: Int): String {
+        // برای بیشترین سازگاری، flow و mux حذف می‌شوند؛ بعضی سرورها یکی
+        // از این دو را قبول نمی‌کنند و همین باعث می‌شد «وصل نشود».
+        val plain = s.copy(flow = "")
         val cfg = JSONObject()
         cfg.put("env", JSONObject().put("xray.tun.fd", tunFd.toString()))
         cfg.put("log", JSONObject().put("loglevel", "warning"))
@@ -83,7 +86,7 @@ object XrayConfig {
             .put("protocol", "tun")
             .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))))
         cfg.put("outbounds", JSONArray()
-            .put(proxyOutbound(s))
+            .put(proxyOutbound(plain, noMux = true))
             .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
         return cfg.toString()
@@ -220,7 +223,7 @@ object XrayConfig {
     }
 
     /** خروجی اتصال، مطابق همان ساختاری که نسخهٔ ویندوز می‌سازد */
-    private fun proxyOutbound(s: Server): JSONObject {
+    private fun proxyOutbound(s: Server, noMux: Boolean = false): JSONObject {
         val nw = s.network.lowercase().ifBlank { "tcp" }
         var sec = s.security.lowercase().ifBlank { "none" }
         if (s.pbk.isNotEmpty()) sec = "reality"
@@ -315,7 +318,7 @@ object XrayConfig {
         }
         out.put("streamSettings", st)
         // Mux: چند اتصال روی یک اتصال — سرعت بارگذاری و تعداد اتصال کمتر
-        if (Prefs.muxEnabled) {
+        if (Prefs.muxEnabled && !noMux) {
             out.put("mux", JSONObject()
                 .put("enabled", true)
                 .put("concurrency", Prefs.muxConcurrency)

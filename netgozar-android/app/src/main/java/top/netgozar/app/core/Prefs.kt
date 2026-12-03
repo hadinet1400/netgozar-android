@@ -566,6 +566,15 @@ object Prefs {
         get() = s().getInt("mux_concurrency", 8)
         set(v) { s().edit().putInt("mux_concurrency", v.coerceIn(1, 1024)).apply() }
 
+    /**
+     * محافظت از صفحه: از عکس‌برداری و نمایش در پیش‌نمایش برنامه‌ها
+     * جلوگیری می‌کند (FLAG_SECURE). پیش‌فرض روشن است چون لینک اشتراک،
+     * سریال و IP تونل روی همین صفحه‌ها دیده می‌شوند.
+     */
+    var secureScreen: Boolean
+        get() = s().getBoolean("secure_screen", true)
+        set(v) = s().edit().putBoolean("secure_screen", v).apply()
+
     /** بسته‌های مجاز؛ خالی یعنی همهٔ برنامه‌ها از تونل عبور می‌کنند */
     var allowedApps: Set<String>
         get() = s().getStringSet("allowed_apps", emptySet())?.toSet() ?: emptySet()
