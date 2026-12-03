@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,32 +100,24 @@ fun LockScreen(onUnlocked: () -> Unit) {
     var bioPrompting by remember { mutableStateOf(false) }
     // درخواست حسگر فقط وقتی برنامه واقعاً جلو و فعال است باز می‌شود؛
     // قبلاً با رفتن به پس‌زمینه دیالوگ باز و بسته می‌شد.
-    val lifecycleOwner = ctx as? androidx.lifecycle.LifecycleOwner
-    var resumed by remember { mutableStateOf(lifecycleOwner?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) }
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> resumed = true
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
-                androidx.lifecycle.Lifecycle.Event.ON_STOP -> resumed = false
-                else -> { }
-            }
+    LaunchedEffect(bioOk) {
+        if (!bioOk) return@LaunchedEffect
+        // تا وقتی برنامه واقعاً در حالت RESUMED نباشد، درخواستی باز نمی‌شود
+        var waited = 0
+        while (waited < 10_000 && !isResumed(ctx)) {
+            kotlinx.coroutines.delay(200)
+            waited += 200
         }
-        lifecycleOwner?.lifecycle?.addObserver(obs)
-        onDispose { lifecycleOwner?.lifecycle?.removeObserver(obs) }
-    }
-    LaunchedEffect(resumed, bioOk) {
-        if (bioOk && resumed && !bioPrompting) {
-            kotlinx.coroutines.delay(400)
-            if (!resumed) return@LaunchedEffect
-            bioPrompting = true
-            AppLock.promptFingerprint(
-                ctx,
-                if (en) "Unlock NetGozar" else "باز کردن NetGozar",
-                onOk = { onUnlocked() },
-                onFail = { bioPrompting = false }
-            )
-        }
+        if (!isResumed(ctx)) return@LaunchedEffect
+        kotlinx.coroutines.delay(250)
+        if (!isResumed(ctx)) return@LaunchedEffect
+        bioPrompting = true
+        AppLock.promptFingerprint(
+            ctx,
+            if (en) "Unlock NetGozar" else "باز کردن NetGozar",
+            onOk = { onUnlocked() },
+            onFail = { bioPrompting = false }
+        )
     }
 
     // ---- حالت اثر انگشت: پین یا الگو به‌عنوان راه جایگزین باقی می‌ماند ----
@@ -408,4 +399,12 @@ fun PatternLock(
             }
         }
     }
+}
+
+/** آیا صفحهٔ برنامه همین حالا جلو و فعال است؟ */
+private fun isResumed(c: android.content.Context): Boolean {
+    val act = c as? android.app.Activity ?: return true
+    if (act.isFinishing) return false
+    val owner = act as? androidx.lifecycle.LifecycleOwner ?: return true
+    return owner.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED
 }
