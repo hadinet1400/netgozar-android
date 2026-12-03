@@ -108,12 +108,29 @@ $links = array_values(array_unique(array_filter($links)));
 
 $total = (int)$u['total_traffic'];
 $used = max((int)$u['upload'] + (int)$u['download'], $usedBytes);
+$quotaLeft = !$enforce || $total <= 0 || $used < $total;
+
+// اگر سهمیهٔ اختصاصی لینک نداشت (مثلاً سرور پنل بدون لینک ثبت شده بود)،
+// سرورهای پیش‌فرض پنل آخرین راه‌حل هستند تا کاربر بدون سرور نماند.
+// فقط وقتی حجم باقی مانده است تا سهمیه دور زده نشود.
+if (!$links && $quotaLeft) {
+    $defaults = getSetting('app_default_servers', '');
+    if ($defaults !== '') {
+        $dec = json_decode($defaults, true);
+        if (is_array($dec)) {
+            foreach ($dec as $l) if (is_string($l) && trim($l) !== '') $links[] = trim($l);
+        } elseif (trim($defaults) !== '') {
+            foreach (preg_split('/[\r\n]+/', $defaults) as $l) if (trim($l) !== '') $links[] = trim($l);
+        }
+    }
+}
+$links = array_values(array_unique(array_filter($links)));
 
 if ($enforce && $total > 0 && $used >= $total) {
-    failSub('حجم شما تمام شده است. از ربات خرید کنید.');
+    failSub('حجم شما تمام شده است. برای تمدید از ربات خرید کنید.');
 }
 if (!$links) {
-    failSub('هیچ سرور فعالی با حجم باقی‌مانده برای شما وجود ندارد. در ربات /start را بزنید.');
+    failSub('برای این سریال هنوز سروری فعال نشده است. در ربات /start را بزن یا از پشتیبانی کمک بگیر.');
 }
 
 header('subscription-userinfo: upload=' . (int)$u['upload'] . '; download=' . (int)$u['download'] . '; total=' . $total . '; expire=' . ($u['expire_at'] ? strtotime($u['expire_at']) : 0));

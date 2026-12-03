@@ -71,6 +71,12 @@ try {
     elseif ($path === 'routes/subscription.php' || str_starts_with($path, 'routes/subscription')) {
         require __DIR__ . '/routes/subscription.php';
     }
+    elseif ($path === 'routes/sub-link.php' || str_starts_with($path, 'routes/sub-link')) {
+        require __DIR__ . '/routes/sub-link.php';
+    }
+    elseif ($path === 's.php' || $path === 's') {
+        require __DIR__ . '/s.php';
+    }
     elseif ($path === 'routes/usage.php' || str_starts_with($path, 'routes/usage')) {
         require __DIR__ . '/routes/usage.php';
     }

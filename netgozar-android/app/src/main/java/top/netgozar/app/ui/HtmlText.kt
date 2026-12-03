@@ -26,10 +26,11 @@ fun HtmlText(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 12.5.sp,
     lineHeight: TextUnit = 21.sp,
-    color: Color = NG.Text
+    color: Color = NG.Text,
+    lang: String = if (top.netgozar.app.core.Lang.isEn()) "en" else "fa"
 ) {
-    val styled = remember(html, fontSize, color) {
-        buildHtml(html, fontSize, color, NG.Cyan)
+    val styled = remember(html, fontSize, color, lang) {
+        buildHtml(html, fontSize, color, NG.Cyan, lang)
     }
     Text(
         text = styled,
@@ -40,8 +41,37 @@ fun HtmlText(
     )
 }
 
-private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Color): AnnotatedString {
-    if (!src.contains('<')) return AnnotatedString(src)
+/** زبان‌هایی که ممکن است به‌عنوان بلوک جدا در متن حقوقی بیایند */
+private val LANG_CODES = setOf("fa", "en", "ar", "de", "fr", "tr", "ru", "zh", "es")
+
+/**
+ * برچسب‌های کوچک زبان مثل <span class="lang">fa</span> که در کپی از سایت
+ * بالای متن دیده می‌شوند حذف می‌شوند.
+ */
+private fun stripLangBadges(src: String): String {
+    var out = src
+    val re = Regex(
+        "<(span|div|b|strong|small|em|p)[^>]*>\\s*(fa|en|FA|EN|فا)\\s*</\\1\\s*>",
+        RegexOption.IGNORE_CASE
+    )
+    repeat(2) { out = re.replace(out, "") }
+    return out
+}
+
+/** زبانی که یک تگ به آن اشاره می‌کند؛ اگر مشخص نبود null */
+private fun tagLang(attrs: String): String? {
+    Regex("""(?:^|\s)(?:lang|data-lang)\s*=\s*["']([A-Za-z-]{2,5})["']""")
+        .find(attrs)?.groupValues?.get(1)?.let { return it.lowercase().take(2) }
+    Regex("""(?:^|\s)class\s*=\s*["']([^"']*)["']""").find(attrs)?.let { m ->
+        val tokens = m.groupValues[1].split(Regex("""[\s_-]+""")).map { it.lowercase() }
+        tokens.firstOrNull { it in LANG_CODES }?.let { return it }
+    }
+    return null
+}
+
+private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Color, lang: String): AnnotatedString {
+    val text = stripLangBadges(src)
+    if (!text.contains('<')) return AnnotatedString(text)
 
     val b = AnnotatedString.Builder()
     val open = ArrayDeque<String>()
@@ -74,17 +104,21 @@ private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Col
         afterBlock = true
     }
 
-    while (i < src.length) {
-        val lt = src.indexOf('<', i)
+    // بلوکی که زبانش با زبان فعلی نمی‌خواند تا پایان همان تگ نادیده گرفته می‌شود
+    var skipTag: String? = null
+    var skipDepth = 0
+
+    while (i < text.length) {
+        val lt = text.indexOf('<', i)
         if (lt < 0) {
-            appendText(src.substring(i))
+            if (skipTag == null) appendText(text.substring(i))
             break
         }
-        if (lt > i) appendText(src.substring(i, lt))
+        if (lt > i && skipTag == null) appendText(text.substring(i, lt))
 
-        val gt = src.indexOf('>', lt)
+        val gt = text.indexOf('>', lt)
         if (gt < 0) break
-        val tag = src.substring(lt + 1, gt).trim()
+        val tag = text.substring(lt + 1, gt).trim()
         i = gt + 1
         if (tag.isEmpty()) continue
 
@@ -93,6 +127,24 @@ private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Col
         val name = tag.removePrefix("/").removeSuffix("/").trim()
             .substringBefore(' ')
             .lowercase()
+
+        // ---- فیلتر زبان ----
+        if (skipTag != null) {
+            if (!closing && name == skipTag && !selfClose) skipDepth++
+            if (closing && name == skipTag) {
+                skipDepth--
+                if (skipDepth <= 0) { skipTag = null; skipDepth = 0 }
+            }
+            continue
+        }
+        if (!closing && !selfClose) {
+            val blockLang = tagLang(tag.substringAfter(' ', ""))
+            if (blockLang != null && blockLang != lang) {
+                skipTag = name
+                skipDepth = 1
+                continue
+            }
+        }
 
         when (name) {
             "br" -> emit("\n")
@@ -163,10 +215,10 @@ private fun buildHtml(src: String, fontSize: TextUnit, color: Color, accent: Col
             "script", "style" -> {
                 // محتوای این تگ‌ها نمایش داده نمی‌شود
                 if (!closing) {
-                    val endTag = src.indexOf("</$name", i, ignoreCase = true)
+                    val endTag = text.indexOf("</$name", i, ignoreCase = true)
                     if (endTag > 0) {
-                        val close = src.indexOf('>', endTag)
-                        i = if (close > 0) close + 1 else src.length
+                        val close = text.indexOf('>', endTag)
+                        i = if (close > 0) close + 1 else text.length
                     }
                 }
             }

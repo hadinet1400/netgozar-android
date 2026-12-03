@@ -63,6 +63,8 @@ object AppState {
         val loadingSub: Boolean = false,
         val coreReady: Boolean = false,
         val siteInfo: Api.SiteInfo = Api.SiteInfo(),
+        /** لینک کوتاه اشتراک همین دستگاه؛ خالی یعنی سرور هنوز پشتیبانی نمی‌کند */
+        val subLink: String = "",
         // ---- فروشگاه ----
         val catalog: Catalog = Catalog(),
         val loadingCatalog: Boolean = false,
@@ -166,6 +168,8 @@ object AppState {
             val info = Api.siteInfo()
             upd { it.copy(siteInfo = info) }
         }
+        upd { it.copy(subLink = Prefs.shortSubLink) }
+        refreshSubLink()
         refreshIp()
         loadActiveDns()
         loadSanctionSites()
@@ -643,6 +647,7 @@ object AppState {
                 upd { it.copy(plan = plan, loadingPlan = false) }
                 toast(if (Lang.isEn()) "Serial activated" else "سریال با موفقیت فعال شد")
                 refreshSub()
+                refreshSubLink()
                 refreshNotices(manual = false)
             } catch (e: Exception) {
                 upd { it.copy(loadingPlan = false, plan = PlanState(active = false, serial = serial, reason = e.message.orEmpty())) }
@@ -671,6 +676,7 @@ object AppState {
                 LogBook.info("serial created: ${serial.take(7)}…")
                 toast(if (Lang.isEn()) "Serial created and activated" else "سریال ساخته و فعال شد")
                 refreshSub()
+                refreshSubLink()
             } catch (e: Exception) {
                 upd { it.copy(loadingPlan = false) }
                 toast(e.message ?: "ساخت سریال ناموفق بود")
@@ -867,7 +873,23 @@ object AppState {
     /** لینک اشتراک همین سریال برای کپی/کیو‌آر */
     fun mySubscriptionLink(): String {
         val serial = Prefs.serial
-        return if (Prefs.SERIAL_RE.matches(serial)) Api.subscriptionLink(serial, Prefs.machineId) else ""
+        if (!Prefs.SERIAL_RE.matches(serial)) return ""
+        return Prefs.shortSubLink.ifBlank { Api.subscriptionLink(serial, Prefs.machineId) }
+    }
+
+    /** لینک کوتاه را از سرور می‌گیرد؛ سرور قدیمی این مسیر را ندارد و خالی می‌ماند */
+    fun refreshSubLink() {
+        val serial = Prefs.serial
+        if (!Prefs.SERIAL_RE.matches(serial)) return
+        scope.launch {
+            try {
+                val short = Api.shortSubscriptionLink(serial, Prefs.machineId)
+                if (short.isNotBlank()) {
+                    Prefs.shortSubLink = short
+                    upd { it.copy(subLink = short) }
+                }
+            } catch (_: Throwable) { }
+        }
     }
 
     /**
@@ -1408,7 +1430,7 @@ object AppState {
         val st = top.netgozar.app.vpn.VpnState.flow.value
         if (!st.running || st.dnsOnly) return
         scope.launch {
-            val tunnel = try { IpInfo.fetch(8000) } catch (_: Exception) { null }
+            val tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
             if (tunnel != null) upd { it.copy(ipTunnel = tunnel) }
         }
     }
@@ -1416,12 +1438,22 @@ object AppState {
     /** بعد از هر تغییر وضعیت تونل صدا زده می‌شود تا IP تازه خوانده شود */
     fun onTunnelChanged(running: Boolean) {
         if (running) {
-            // چند لحظه صبر تا مسیر تونل کامل بالا بیاید
+            // IP خروجی بلافاصله خوانده می‌شود و اگر مسیر تونل هنوز بالا
+            // نیامده باشد، هر ۱٫۲ ثانیه دوباره تلاش می‌شود تا کشور و پرچم
+            // چند لحظه بعد از اتصال نمایش داده شوند.
             scope.launch {
-                kotlinx.coroutines.delay(2000)
                 val outside = IpInfo.beforeTunnel
-                val tunnel = try { IpInfo.fetch() } catch (_: Exception) { null }
-                upd { it.copy(ipTunnel = tunnel, ipNow = outside ?: it.ipNow) }
+                var tunnel: IpInfo.Info? = null
+                repeat(8) { attempt ->
+                    if (attempt > 0) kotlinx.coroutines.delay(1200)
+                    val cur = top.netgozar.app.vpn.VpnState.flow.value
+                    if (!cur.running || cur.dnsOnly) return@launch
+                    tunnel = try { IpInfo.fetchFast() } catch (_: Exception) { null }
+                    if (tunnel != null) {
+                        upd { it.copy(ipTunnel = tunnel, ipNow = outside ?: it.ipNow) }
+                        return@launch
+                    }
+                }
             }
         } else {
             upd { it.copy(ipTunnel = null) }

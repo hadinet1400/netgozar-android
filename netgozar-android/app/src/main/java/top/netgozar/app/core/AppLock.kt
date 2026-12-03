@@ -50,14 +50,19 @@ object AppLock {
     fun hasPin(): Boolean = s().getString(KEY_PIN_HASH, "").orEmpty().isNotEmpty()
     fun hasPattern(): Boolean = s().getString(KEY_PATTERN_HASH, "").orEmpty().isNotEmpty()
 
+    /** قفل فقط با اثر انگشت (بدون پین یا الگو) */
+    fun bioOnly(): Boolean = s().getString(KEY_METHOD, "").orEmpty() == "bio" && biometricOn()
+
     /** روشی که واقعاً رمزش تنظیم شده؛ اگر روش انتخابی خالی بود، دیگری برگردانده می‌شود */
     fun activeMethod(): String {
         val m = s().getString(KEY_METHOD, "").orEmpty()
+        if (m == "bio" && bioOnly()) return "bio"
         if (m == "pattern" && hasPattern()) return "pattern"
         if (m == "pin" && hasPin()) return "pin"
         return when {
             hasPin() -> "pin"
             hasPattern() -> "pattern"
+            bioOnly() -> "bio"
             else -> "pin"
         }
     }
@@ -65,7 +70,28 @@ object AppLock {
     fun method(): String = activeMethod()
 
     fun setMethod(m: String) {
-        s().edit().putString(KEY_METHOD, if (m == "pattern") "pattern" else "pin").apply()
+        val v = when (m) {
+            "pattern" -> "pattern"
+            "bio" -> "bio"
+            else -> "pin"
+        }
+        s().edit().putString(KEY_METHOD, v).apply()
+    }
+
+    /**
+     * قفل فقط با اثر انگشت: پین و الگو لازم نیست و ورود تنها با
+     * حسگر گوشی انجام می‌شود. برای این کار باید حسگر واقعاً در دسترس باشد.
+     */
+    fun setBioOnly(ctx: Context): Boolean {
+        if (!biometricAvailable(ctx)) return false
+        s().edit()
+            .putString(KEY_METHOD, "bio")
+            .putBoolean(KEY_BIO, true)
+            .putBoolean(KEY_ENABLED, true)
+            .putInt(KEY_FAILS, 0)
+            .putLong(KEY_BLOCK_UNTIL, 0L)
+            .apply()
+        return true
     }
 
     fun setPattern(sequence: String) {
@@ -81,7 +107,7 @@ object AppLock {
 
     fun checkPattern(sequence: String): Boolean = verify(KEY_PATTERN_HASH, sequence, "pattern")
 
-    fun hasAnyLock(): Boolean = hasPin() || hasPattern()
+    fun hasAnyLock(): Boolean = hasPin() || hasPattern() || bioOnly()
 
     fun setPin(pin: String) {
         s().edit()
@@ -95,7 +121,7 @@ object AppLock {
 
     fun clearAll() {
         s().edit()
-            .remove(KEY_PIN_HASH).remove(KEY_PATTERN_HASH)
+            .remove(KEY_PIN_HASH).remove(KEY_PATTERN_HASH).remove(KEY_METHOD)
             .putBoolean(KEY_ENABLED, false)
             .putBoolean(KEY_BIO, false)
             .putInt(KEY_FAILS, 0).putLong(KEY_BLOCK_UNTIL, 0L)
@@ -202,19 +228,93 @@ object AppLock {
 
     /* ---------------- اثر انگشت ---------------- */
 
-    /** آیا گوشی سنسور اثر انگشت دارد و اثر انگشت ثبت شده است؟ */
-    fun biometricAvailable(ctx: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 23) return false
-        return try {
+    /** وضعیت بیومتریک دستگاه — برای پیام دقیق در تنظیمات */
+    enum class BioStatus { READY, NO_HARDWARE, NOT_ENROLLED, NO_LOCK, UNSUPPORTED }
+
+    /**
+     * آیا بیومتریک (اثر انگشت) قابل استفاده است؟
+     * ابتدا BiometricManager جدید (اندروید ۱۰+) و بعد FingerprintManager قدیمی
+     * بررسی می‌شود؛ روی گوشی‌های با سنسور زیر نمایشگر، روش قدیمی «ندارد»
+     * برمی‌گرداند و همین باعث پیام اشتباه «این گوشی حسگر ندارد» می‌شد.
+     */
+    fun biometricStatus(ctx: Context): BioStatus {
+        if (Build.VERSION.SDK_INT < 23) return BioStatus.UNSUPPORTED
+        // بدون قفل صفحهٔ گوشی، بیومتریک قابل استفاده نیست
+        try {
+            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            if (km != null && !km.isDeviceSecure) return BioStatus.NO_LOCK
+        } catch (_: Throwable) { }
+
+        var bmResult: BioStatus? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val bm = ctx.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+                if (bm != null) {
+                    // مقادیر عددی ثابت‌های BIOMETRIC_STRONG/WEAK؛ کلاس Authenticators
+                    // فقط از اندروید ۱۱ هست و روی ۱۰ خطا می‌داد.
+                    val strong = bm.canAuthenticate(0x000F)
+                    if (strong == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
+                        return BioStatus.READY
+                    }
+                    val weak = bm.canAuthenticate(0x00FF)
+                    if (weak == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) {
+                        return BioStatus.READY
+                    }
+                    bmResult = when {
+                        strong == android.hardware.biometrics.BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE &&
+                            weak == android.hardware.biometrics.BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ->
+                            BioStatus.NO_HARDWARE
+                        strong == android.hardware.biometrics.BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ||
+                            weak == android.hardware.biometrics.BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
+                            BioStatus.NOT_ENROLLED
+                        else -> BioStatus.UNSUPPORTED
+                    }
+                }
+            } catch (_: Throwable) {
+                // به مسیر قدیمی می‌افتیم
+            }
+        }
+
+        // روی بعضی گوشی‌ها (خصوصاً سنسور زیر نمایشگر و اندروید ۱۰) مدیر
+        // بیومتریک جدید «در دسترس نیست» می‌گوید در حالی که حسگر کار می‌کند.
+        // پس اگر نتیجه قطعی «سخت‌افزار نیست» نبود، روش قدیمی را هم می‌پرسیم.
+        val legacy: BioStatus = try {
             @Suppress("DEPRECATION")
             val fm = ctx.getSystemService(Context.FINGERPRINT_SERVICE) as? android.hardware.fingerprint.FingerprintManager
-            fm != null && fm.isHardwareDetected && fm.hasEnrolledFingerprints()
+            when {
+                fm == null || !fm.isHardwareDetected -> BioStatus.NO_HARDWARE
+                !fm.hasEnrolledFingerprints() -> BioStatus.NOT_ENROLLED
+                else -> BioStatus.READY
+            }
         } catch (_: Throwable) {
-            false
+            BioStatus.UNSUPPORTED
+        }
+        if (legacy == BioStatus.READY) return BioStatus.READY
+        // نتیجهٔ «ثبت نشده» دقیق‌تر از «پشتیبانی نمی‌شود» است
+        return when {
+            bmResult == BioStatus.NOT_ENROLLED || legacy == BioStatus.NOT_ENROLLED -> BioStatus.NOT_ENROLLED
+            bmResult == BioStatus.NO_HARDWARE && legacy == BioStatus.NO_HARDWARE -> BioStatus.NO_HARDWARE
+            bmResult == BioStatus.NO_HARDWARE || legacy == BioStatus.NO_HARDWARE -> BioStatus.NO_HARDWARE
+            else -> bmResult ?: legacy
         }
     }
 
-    /** نمایش دیالوگ اثر انگشت؛ onOk فقط با موفقیت صدا زده می‌شود */
+    fun biometricAvailable(ctx: Context): Boolean = biometricStatus(ctx) == BioStatus.READY
+
+    /**
+     * یک‌بار پس از آپدیت: نسخه‌های قدیمی روی گوشی‌های با سنسور زیر نمایشگر
+     * اشتباه «حسگر ندارد» می‌گفتند و گزینهٔ اثر انگشت خاموش می‌ماند.
+     * اگر کاربر قفل دارد و قبلاً هرگز انتخابی ثبت نشده، اثر انگشت را روشن کن.
+     */
+    fun migrateBiometricDefault(ctx: Context) {
+        try {
+            if (!s().contains(KEY_BIO) && enabled() && hasAnyLock() && biometricAvailable(ctx)) {
+                setBiometric(true)
+            }
+        } catch (_: Throwable) { }
+    }
+
+    /** نمایش دیالوگ اثر انگشت سیستمی (اندروید ۹+)؛ onOk فقط با موفقیت صدا زده می‌شود */
     @RequiresApi(Build.VERSION_CODES.P)
     fun promptBiometric(ctx: Context, title: String, onOk: () -> Unit, onFail: () -> Unit = {}) {
         try {
@@ -224,7 +324,7 @@ object AppLock {
             val prompt = BiometricPrompt.Builder(activity)
                 .setTitle(title)
                 .setSubtitle("")
-                .setNegativeButton("انصراف", activity.mainExecutor) { _, _ -> onFail() }
+                .setNegativeButton(if (Prefs.language == "en") "Cancel" else "انصراف", activity.mainExecutor) { _, _ -> onFail() }
                 .build()
             prompt.authenticate(
                 signal,
@@ -238,6 +338,77 @@ object AppLock {
                     }
                 }
             )
+        } catch (_: Throwable) {
+            onFail()
+        }
+    }
+
+    /**
+     * اثر انگشت روی همهٔ نسخه‌ها: اندروید ۹ به بالا با دیالوگ سیستمی و
+     * اندروید ۶ تا ۸ با حسگر قدیمی (FingerprintManager). قبلاً روی گوشی‌های
+     * اندروید ۷ و ۸ گزینه نمایش داده می‌شد ولی دکمه هیچ کاری نمی‌کرد.
+     */
+    fun promptFingerprint(ctx: Context, title: String, onOk: () -> Unit, onFail: () -> Unit = {}) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            promptBiometric(ctx, title, onOk, onFail)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            promptLegacyFingerprint(ctx, title, onOk, onFail)
+        } else {
+            onFail()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun promptLegacyFingerprint(ctx: Context, title: String, onOk: () -> Unit, onFail: () -> Unit) {
+        val activity = ctx as? android.app.Activity
+        if (activity == null) { onFail(); return }
+        try {
+            @Suppress("DEPRECATION")
+            val fm = ctx.getSystemService(Context.FINGERPRINT_SERVICE)
+                as? android.hardware.fingerprint.FingerprintManager
+            if (fm == null) { onFail(); return }
+
+            val signal = CancellationSignal()
+            var done = false
+            val en = Prefs.language == "en"
+
+            @Suppress("DEPRECATION")
+            val dialog = android.app.AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setMessage(if (en) "Touch the fingerprint sensor" else "انگشت خود را روی حسگر بگذارید")
+                .setNegativeButton(if (en) "Cancel" else "انصراف") { d, _ ->
+                    d.dismiss()
+                    try { signal.cancel() } catch (_: Throwable) { }
+                    if (!done) { done = true; onFail() }
+                }
+                .setOnCancelListener {
+                    try { signal.cancel() } catch (_: Throwable) { }
+                    if (!done) { done = true; onFail() }
+                }
+                .create()
+
+            fm.authenticate(
+                null,
+                signal,
+                0,
+                object : android.hardware.fingerprint.FingerprintManager.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: android.hardware.fingerprint.FingerprintManager.AuthenticationResult?) {
+                        if (done) return
+                        done = true
+                        try { dialog.dismiss() } catch (_: Throwable) { }
+                        onOk()
+                    }
+
+                    override fun onAuthenticationError(errMsgId: Int, errString: CharSequence?) {
+                        if (done) return
+                        done = true
+                        try { dialog.dismiss() } catch (_: Throwable) { }
+                        onFail()
+                    }
+                },
+                null
+            )
+            dialog.show()
         } catch (_: Throwable) {
             onFail()
         }

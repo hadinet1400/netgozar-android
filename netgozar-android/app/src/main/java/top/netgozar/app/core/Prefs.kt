@@ -164,6 +164,11 @@ object Prefs {
             s().edit().putString("theme_mode", if (v in listOf("light", "dark", "system")) v else "system").apply()
         }
 
+    /** خوش‌آمدگویی و راهنمای اولین اجرا نمایش داده شده است */
+    var onboarded: Boolean
+        get() = s().getBoolean("onboarded", false)
+        set(v) = s().edit().putBoolean("onboarded", v).apply()
+
     /** آخرین باری که بنر حمایت مالی نمایش داده شد (میلی‌ثانیه) */
     var donateBannerAt: Long
         get() = s().getLong("donate_banner_at", 0L)
@@ -373,6 +378,11 @@ object Prefs {
     var subUrls: String
         get() = s().getString("sub_urls", "").orEmpty()
         set(v) { s().edit().putString("sub_urls", v).apply() }
+
+    /** لینک کوتاه اشتراک همین دستگاه (اگر سرور ساخته باشد) */
+    var shortSubLink: String
+        get() = s().getString("short_sub_link", "").orEmpty()
+        set(v) { s().edit().putString("short_sub_link", v.trim()).apply() }
 
     fun addSubUrl(url: String) {
         val clean = url.trim()

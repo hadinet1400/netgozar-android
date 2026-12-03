@@ -344,7 +344,7 @@ NetGozar یک نرم‌افزار دسترسی امن است که ترافیک �
 • هر سریال فقط برای تعداد محدودی دستگاه است (پیش‌فرض ۳ دستگاه). سقف هر سریال در پنل قابل تغییر است.
 • مسئولیت نگهداری و محرمانه بودن سریال با شماست.
 • اگر دستگاهتان عوض شد، در ربات بله دستور /reset را بزنید تا جایگاه دستگاه آزاد شود.
-• اگر سریال را فراموش کردید، با شمارهٔ موبایلی که خرید کرده‌اید می‌توانید آن را در برنامه بازیابی کنید.
+• اگر سریال را فراموش کردید، با شمارهٔ موبایل یا ایمیلی که خرید کرده‌اید می‌توانید آن را در برنامه بازیابی کنید.
 
 ۳) خرید، پرداخت و فعال‌سازی
 • پرداخت به‌صورت کارت‌به‌کارت انجام می‌شود و عکس رسید باید از داخل برنامه ارسال شود.
@@ -403,7 +403,7 @@ NetGozar is a secure access app that routes your device traffic through an encry
 • Each serial is valid for a limited number of devices (3 by default). The limit can be changed by the service administrator.
 • You are responsible for keeping your serial confidential.
 • If you change devices, send /reset to the Bale bot to free a device slot.
-• If you forget your serial, you can recover it in the app using the mobile number you purchased with.
+• If you forget your serial, you can recover it in the app using the mobile number or email you purchased with.
 
 3) Purchase, payment and activation
 • Payment is by card-to-card transfer and the receipt photo must be sent from inside the app.
@@ -466,7 +466,7 @@ The service is for personal and lawful access only. The following are prohibited
 • در حالت هوشمند، سایت‌های ایرانی مستقیم و بقیه از تونل عبور می‌کنند؛ می‌توانید همه را از تونل بفرستید.
 
 ۴) قفل برنامه
-• قفل با پین چهاررقمی یا الگوی ۹نقطه‌ای، به‌همراه اثر انگشت.
+• قفل با اثر انگشت به‌تنهایی، یا پین چهاررقمی/الگوی ۹نقطه‌ای به‌همراه اثر انگشت.
 • پین و الگو با الگوریتم PBKDF2 و نمک تصادفی ذخیره می‌شوند؛ متن خام رمز هیچ‌جا نگه داشته نمی‌شود.
 • بعد از چند تلاش اشتباه، ورود برای مدتی قفل می‌شود تا حدس زدن رمز ممکن نباشد.
 • با رفتن برنامه به پس‌زمینه دوباره قفل می‌شود و از عکس‌برداری از صفحه جلوگیری می‌شود.
@@ -505,7 +505,7 @@ The service is for personal and lawful access only. The following are prohibited
 • In smart mode, Iranian sites go direct and everything else uses the tunnel; you can also send everything through the tunnel.
 
 4) App lock
-• Lock with a 4-digit PIN or a 9-dot pattern, plus fingerprint.
+• Lock with fingerprint only, or a 4-digit PIN / 9-dot pattern plus fingerprint.
 • PIN and pattern are stored with PBKDF2 and a random salt; the raw secret is never stored.
 • After several wrong attempts, unlocking is blocked for a while so the code cannot be guessed.
 • The app re-locks when it goes to the background and blocks screenshots.
@@ -545,7 +545,7 @@ NetGozar یک برنامهٔ دسترسی امن برای کاربران ایر�
 • تست سرعت و کارت پایداری اینترنت
 • شبکه‌سنج، بررسی دامنه و دانلود امن
 • قفل برنامه با پین، الگو و اثر انگشت
-• خرید و تمدید از داخل برنامه، بازیابی سریال با شمارهٔ موبایل
+• خرید و تمدید از داخل برنامه، بازیابی سریال با شمارهٔ موبایل یا ایمیل
 • پشتیبانی و تیکت از داخل برنامه
 
 چرا NetGozar
@@ -574,7 +574,7 @@ What you get
 • Speed test and a connection-stability score
 • Network check, domain check and safe download
 • App lock with PIN, pattern and fingerprint
-• In-app purchase and renewal, serial recovery by mobile number
+• In-app purchase and renewal, serial recovery by mobile number or email
 • In-app support and tickets
 
 Why NetGozar
