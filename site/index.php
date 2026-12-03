@@ -913,7 +913,7 @@ var DEFAULT={
  download:{title:"دانلود NetGozar برای ویندوز و اندروید",sub:"نسخهٔ ویندوز، پرتابل یا اپلیکیشن اندروید — نصب ساده و اتصال با یک ضربه.",
   windows:{label:"نسخهٔ نصبی",desc:"پیشنهاد ما برای بیشتر کاربران",version:"1.4.0",url:"",size:"۷۸ مگابایت",sha256:"",badge:"پیشنهادی"},
   portable:{label:"نسخهٔ پرتابل",desc:"بدون نصب، قابل اجرا از فلش",version:"1.4.0",url:"",size:"۸۲ مگابایت",sha256:""},
-  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"3.3.0",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
+  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"3.3.1",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
     req:["اندروید ۷ به بالا (API 24)","حدود ۳۶ مگابایت فضای خالی","اجازهٔ ساخت VPN هنگام اولین اتصال","اجازهٔ اعلان برای نمایش وضعیت اتصال"]},
   req:["ویندوز ۱۰ یا ۱۱ (۶۴ بیتی)","۲ گیگابایت رم و ۳۰۰ مگابایت فضای خالی","اجرا با دسترسی Administrator برای تنظیم DNS","اتصال اینترنت برای دریافت هستهٔ Xray"],
   changelog:["افزودن بخش سایت‌های تحریمی با ورود TXT/JSON","بهینه‌سازی حالت بازی و پینگ زنده","دریافت خودکار هستهٔ Xray با تأیید SHA256","رفع مشکل اتصال در نسخهٔ پرتابل"]},
@@ -1094,7 +1094,7 @@ function renderApp(){
   var box=$("appBtns"),list=$("appList"),note=$("appNote");
   if(!box)return;
   var a=(S.cfg.download||{}).android||{};
-  var ver=a.version||"3.3.0";
+  var ver=a.version||"3.3.1";
   var gh="https://github.com/hadinet1400/netgozar-android/raw/main/apk/NetGozar-"+ver;
   var arm64=a.arm64||(gh+"-arm64.apk");
   var arm32=a.arm32||(gh+"-arm32.apk");
