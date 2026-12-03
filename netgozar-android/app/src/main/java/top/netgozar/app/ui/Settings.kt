@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
@@ -221,7 +222,33 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             var bioOn by remember { mutableStateOf(AppLock.biometricOn()) }
             val ctx = LocalContext.current
 
+            val bioReady = remember { AppLock.biometricAvailable(ctx) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniButton(if (en) "Fingerprint" else "اثر انگشت", null, if (method == "bio") NG.Teal else NG.Muted) {
+                    if (bioReady) {
+                        if (AppLock.setBioOnly(ctx)) {
+                            method = "bio"
+                            lockOn = true
+                            bioOn = true
+                            AppState.toast(if (en) "Fingerprint lock is on" else "قفل با اثر انگشت روشن شد")
+                        }
+                    } else {
+                        val reason = AppLock.biometricStatus(ctx)
+                        AppState.toast(
+                            when (reason) {
+                                AppLock.BioStatus.NOT_ENROLLED ->
+                                    if (en) "Add a fingerprint in Android settings first"
+                                    else "اول در تنظیمات اندروید اثر انگشت ثبت کن"
+                                AppLock.BioStatus.NO_LOCK ->
+                                    if (en) "Set a screen lock on the phone first"
+                                    else "اول برای گوشی قفل صفحه بگذار"
+                                else ->
+                                    if (en) "Fingerprint is not available on this phone"
+                                    else "اثر انگشت روی این گوشی در دسترس نیست"
+                            }
+                        )
+                    }
+                }
                 MiniButton(if (en) "PIN" else "پین", null, if (method == "pin") NG.Teal else NG.Muted) {
                     method = "pin"; AppLock.setMethod("pin")
                 }
@@ -231,7 +258,30 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
             Spacer(Modifier.height(10.dp))
 
-            if (method == "pin") {
+            if (method == "bio") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Fingerprint, null, tint = NG.Teal, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (en) "The app opens only with your fingerprint — no PIN or pattern is needed."
+                        else "برنامه فقط با اثر انگشت باز می‌شود؛ پین و الگو لازم نیست.",
+                        fontSize = 11.5.sp, color = NG.Muted, modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    if (en) "Test fingerprint" else "آزمایش اثر انگشت",
+                    icon = Icons.Filled.Fingerprint,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AppLock.promptFingerprint(
+                        ctx,
+                        if (en) "Fingerprint works" else "اثر انگشت درست کار می‌کند",
+                        onOk = { AppState.toast(if (en) "Fingerprint is working" else "اثر انگشت درست کار می‌کند") },
+                        onFail = { }
+                    )
+                }
+            } else if (method == "pin") {
                 NgTextField(
                     value = pinDraft,
                     onValueChange = { pinDraft = it.filter(Char::isDigit).take(4) },
@@ -353,8 +403,21 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                 }
             } else {
                 Spacer(Modifier.height(6.dp))
+                val reason = AppLock.biometricStatus(ctx)
                 Text(
-                    if (en) "This phone has no fingerprint sensor." else "این گوشی حسگر اثر انگشت ندارد.",
+                    when (reason) {
+                        AppLock.BioStatus.NOT_ENROLLED ->
+                            if (en) "Add a fingerprint in Android settings, then come back here."
+                            else "اول در تنظیمات اندروید اثر انگشت ثبت کن، بعد به اینجا برگرد."
+                        AppLock.BioStatus.NO_LOCK ->
+                            if (en) "Set a screen lock (PIN or pattern) on the phone first."
+                            else "اول برای گوشی قفل صفحه (پین یا الگو) بگذار."
+                        AppLock.BioStatus.NO_HARDWARE, AppLock.BioStatus.UNSUPPORTED ->
+                            if (en) "This phone has no usable fingerprint sensor."
+                            else "این گوشی حسگر اثر انگشت قابل استفاده ندارد."
+                        else ->
+                            if (en) "Fingerprint is not available." else "اثر انگشت در دسترس نیست."
+                    },
                     fontSize = 10.sp, color = NG.Faint
                 )
             }

@@ -24,6 +24,7 @@ object IpInfo {
 
     /** سرویس‌های سادهٔ برگرداندن IP؛ هر کدام جواب نداد بعدی امتحان می‌شود */
     private val endpoints = listOf(
+        Triple("https://ipwho.is/", "ip", "ipwho"),
         Triple("https://api.ipify.org?format=json", "ip", "ipify"),
         Triple("https://ip.seeip.org/json", "ip", "seeip"),
         Triple("https://api.myip.com", "ip", "myip"),
@@ -34,13 +35,22 @@ object IpInfo {
         return try {
             val o = org.json.JSONObject(body)
             val ip = o.optString("ip", o.optString("ip_addr", "")).trim()
-            val cc = o.optString("country_code", o.optString("country", "")).trim()
+            val cc = o.optString("country_code", "").trim()
+                .ifBlank { o.optString("cc", "").trim() }
+                .ifBlank { o.optString("country", "").trim().takeIf { it.length == 2 } ?: "" }
+            val conn = o.optJSONObject("connection")
+            val org = o.optString("org", o.optString("asn_org", "")).trim()
+                .ifBlank { conn?.optString("isp", "").orEmpty().trim() }
+            // ipwho.is نام کشور را در «country» می‌دهد، نه country_name
+            val name = o.optString("country_name", "").trim().ifBlank {
+                o.optString("country", "").trim().takeIf { it.length > 2 } ?: ""
+            }
             Info(
                 ip = ip,
                 country = cc.uppercase(),
-                countryName = o.optString("country_name", "").trim(),
+                countryName = name,
                 city = o.optString("city", "").trim(),
-                org = o.optString("org", o.optString("asn_org", "")).trim()
+                org = org
             )
         } catch (_: Exception) {
             // بعضی سرویس‌ها فقط متن خام برمی‌گردانند
@@ -55,6 +65,40 @@ object IpInfo {
             if (r.error.isNotEmpty() || r.status !in 200..299) continue
             val info = parseIp(r.body)
             if (info.ip.isNotEmpty()) return info.copy(source = name)
+        }
+        return null
+    }
+
+    /**
+     * خواندن سریع IP خروجی: همهٔ سرویس‌ها هم‌زمان پرسیده می‌شوند و
+     * اولین پاسخ درست برمی‌گردد. قبلاً سرویس‌ها یکی‌یکی امتحان می‌شدند و
+     * روی اینترنت کند تا ۳۰ ثانیه طول می‌کشید؛ حالا معمولاً زیر دو ثانیه است.
+     */
+    fun fetchFast(timeoutMs: Int = 3500): Info? {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(endpoints.size) { r ->
+            Thread(r, "ng-ip").apply { isDaemon = true }
+        }
+        val queue = java.util.concurrent.LinkedBlockingQueue<Info>()
+        try {
+            endpoints.forEach { (url, _, name) ->
+                pool.execute {
+                    try {
+                        val r = Net.call(url, "GET", null, timeoutMs, "NetGozar/1.8")
+                        if (r.error.isEmpty() && r.status in 200..299) {
+                            val info = parseIp(r.body)
+                            if (info.ip.isNotEmpty()) queue.offer(info.copy(source = name))
+                        }
+                    } catch (_: Throwable) { }
+                }
+            }
+            val deadline = System.currentTimeMillis() + timeoutMs + 1500L
+            while (System.currentTimeMillis() < deadline) {
+                val got = queue.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (got != null) return got
+            }
+        } catch (_: Throwable) {
+        } finally {
+            pool.shutdownNow()
         }
         return null
     }

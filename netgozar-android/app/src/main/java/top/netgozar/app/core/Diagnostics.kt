@@ -120,14 +120,62 @@ object Diagnostics {
         }
 
         // ۶) لینک اشتراک — اگر سریال ذخیره شده باشد
+        val en = Prefs.language == "en"
         if (Prefs.serial.isNotBlank()) {
+            var detail = if (en) "Not received — reactivate the serial" else "دریافت نشد — سریال را دوباره فعال کن"
+            var viaFallback = false
+            var count = 0
             val subOk = try {
                 val sub = Api.subscription(Prefs.serial, Prefs.machineId)
-                sub.links.isNotEmpty()
-            } catch (_: Throwable) { false }
+                count = sub.links.size
+                if (sub.links.isEmpty()) {
+                    // همان مسیری که برنامه موقع بروزرسانی اشتراک طی می‌کند:
+                    // اگر سرور برای این سریال سروری نداشت، سرورهای پیش‌فرض سایت.
+                    val fallback = try { Api.defaultServers() } catch (_: Throwable) { emptyList() }
+                    if (fallback.isNotEmpty()) {
+                        count = fallback.size
+                        viaFallback = true
+                    } else if (sub.note.isNotBlank()) {
+                        detail = sub.note
+                    } else {
+                        detail = if (en) "The server returned no servers for this serial"
+                                 else "سرور برای این سریال سروری برنگرداند"
+                    }
+                }
+                count > 0
+            } catch (e: Throwable) {
+                if (!e.message.isNullOrBlank()) detail = e.message!!
+                false
+            }
+            val title = if (en) "Subscription link" else "لینک اشتراک"
             steps.add(
-                if (subOk) Step("لینک اشتراک", true, "سرورها دریافت شد")
-                else Step("لینک اشتراک", false, "دریافت نشد — سریال را دوباره فعال کن")
+                if (subOk) Step(
+                    title, true,
+                    if (viaFallback) {
+                        if (en) "$count default servers received" else "$count سرور پیش‌فرض دریافت شد"
+                    } else {
+                        if (en) "$count servers received" else "$count سرور دریافت شد"
+                    }
+                ) else Step(title, false, detail)
+            )
+
+            // لینک کوتاه اشتراک (همان چیزی که در «اشتراک من» کپی می‌شود)
+            val short = try { Api.shortSubscriptionLink(Prefs.serial, Prefs.machineId) } catch (_: Throwable) { "" }
+            steps.add(
+                if (short.isNotBlank())
+                    Step(if (en) "Short subscription link" else "لینک کوتاه اشتراک", true,
+                        if (en) "Ready to copy" else "آمادهٔ کپی")
+                else
+                    Step(if (en) "Short subscription link" else "لینک کوتاه اشتراک", false,
+                        if (en) "Not created — the long link is used" else "ساخته نشد — لینک بلند استفاده می‌شود")
+            )
+        } else {
+            steps.add(
+                Step(
+                    if (en) "Serial" else "سریال", false,
+                    if (en) "No serial saved — activate one in My plan"
+                    else "سریالی ثبت نشده — از «اشتراک من» فعال کن"
+                )
             )
         }
 

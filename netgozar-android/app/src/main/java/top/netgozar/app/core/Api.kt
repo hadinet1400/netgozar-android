@@ -212,6 +212,23 @@ object Api {
     fun subscriptionLink(serial: String, machineId: String): String =
         route("subscription.php?serial=" + enc(serial) + "&machine_id=" + enc(machineId))
 
+    /**
+     * لینک کوتاه اشتراک (اگر سرور پشتیبانی کند).
+     * سرور قدیمی این مسیر را ندارد؛ در آن حالت رشتهٔ خالی برمی‌گردد و
+     * برنامه همان لینک بلند قبلی را نشان می‌دهد.
+     */
+    fun shortSubscriptionLink(serial: String, machineId: String): String {
+        val path = "sub-link.php?serial=" + enc(serial) + "&machine_id=" + enc(machineId)
+        return try {
+            val (res, obj) = callRoute(path, "GET", null, 12000)
+            if (res.error.isNotEmpty() || obj == null) return ""
+            if (res.status !in 200..299 || !obj.optBoolean("ok", false)) return ""
+            obj.optString("url", "").trim().takeIf { it.startsWith("http") }.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     /* ---------------- مصرف ---------------- */
 
     fun reportUsage(serial: String, machineId: String, up: Long, down: Long): JSONObject? {
@@ -338,42 +355,94 @@ object Api {
         val brand = obj.optJSONObject("brand")
         val chat = obj.optString("supportChatLink", "")
         val bot = brand?.optString("botLink", "").orEmpty()
-        // متن‌های حقوقی: هم از بلوک legal و هم از about (کلیدهای fa/en)
-        val legal = obj.optJSONObject("legal")
-        val about = obj.optJSONObject("about")
-        val donate = obj.optJSONObject("donate")
-        val trial = obj.optJSONObject("trial")
+        // متن‌های حقوقی: هم از بلوک legal و هم از about (کلیدهای fa/en).
+        // پنل گاهی این بلوک‌ها را به‌صورت رشتهٔ JSON ذخیره می‌کند، پس هر دو
+        // حالت (شیء و رشته) خوانده می‌شود.
+        fun asObject(v: Any?): JSONObject? = when (v) {
+            is JSONObject -> v
+            is String -> try { JSONObject(v.trim()) } catch (_: Exception) { null }
+            else -> null
+        }
+
+        val legal = asObject(obj.opt("legal"))
+        val about = asObject(obj.opt("about"))
+        val donate = asObject(obj.opt("donate"))
+        val trial = asObject(obj.opt("trial"))
+        /** بازکردن رشته‌های escape‌شده: \n، \"، \\ و \uXXXX */
+        fun unescape(t: String): String {
+            if (!t.contains('\\')) return t
+            val b = StringBuilder(t.length)
+            var i = 0
+            while (i < t.length) {
+                val c = t[i]
+                if (c == '\\' && i + 1 < t.length) {
+                    when (t[i + 1]) {
+                        'n', 'r' -> { b.append('\n'); i += 2 }
+                        't' -> { b.append('\t'); i += 2 }
+                        '"' -> { b.append('"'); i += 2 }
+                        '\\' -> { b.append('\\'); i += 2 }
+                        'u' -> {
+                            val hex = if (i + 5 < t.length) t.substring(i + 2, i + 6) else ""
+                            val code = hex.toIntOrNull(16)
+                            if (code != null) { b.append(code.toChar()); i += 6 }
+                            else { b.append(c); i++ }
+                        }
+                        else -> { b.append(c); i++ }
+                    }
+                } else { b.append(c); i++ }
+            }
+            return b.toString()
+        }
+
         fun clean(raw: String): String {
             if (raw.isBlank()) return ""
-            var t = raw
-            // متن‌هایی که از textarea پنل می‌آیند گاهی با \n و \r\n ذخیره شده‌اند
-            if (t.contains("\\n") || t.contains("\\r")) {
-                t = t.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\r", "\n")
+            var t = raw.replace("\uFEFF", "").replace("\u200B", "")
+            // متن‌های textarea پنل ممکن است یک یا چند بار escape شده باشند
+            var guard = 0
+            while (guard++ < 2 && (t.contains("\\n") || t.contains("\\\"") || t.contains("\\u"))) {
+                t = unescape(t)
             }
             t = t.replace("\r\n", "\n").replace('\r', '\n')
-            // BOM و کاراکترهای کنترلی نامرئی
-            t = t.replace("\uFEFF", "").replace("\u200B", "")
             return t.trim()
         }
 
-        fun pick(key: String, sub: String): String {
-            // ۱) بلوک legal با کلید رشته‌ای
-            val v = clean(legal?.optString(key, "").orEmpty())
-            if (v.isNotBlank()) return v
-            // ۲) بلوک legal با شیء fa/en
-            clean(legal?.optJSONObject(key)?.optString(sub, "").orEmpty())
-                .takeIf { it.isNotBlank() }?.let { return it }
-            // ۳) بلوک about: کلید fa/en یا body (پنل همین‌ها را ذخیره می‌کند)
-            if (key == "about") {
-                clean(about?.optString(sub, "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
-                clean(about?.optString("about", "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
-                if (sub == "fa") clean(about?.optString("body", "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
-            } else {
-                clean(about?.optString(key, "").orEmpty()).takeIf { it.isNotBlank() }?.let { return it }
+        /**
+         * مقدار یک کلید را به متن همان زبان تبدیل می‌کند.
+         * شیء تودرتو ({"fa":…,"en":…}) و رشتهٔ JSON هر دو باز می‌شوند تا
+         * هیچ‌وقت JSON خام به رابط کاربری نرسد.
+         */
+        fun textOf(v: Any?, sub: String): String {
+            when (v) {
+                null -> return ""
+                is String -> return asObject(v)?.let { textOf(it, sub) } ?: clean(v)
+                is JSONObject -> {
+                    (v.opt(sub) as? String)?.takeIf { it.isNotBlank() }?.let { return clean(it) }
+                    for (k in listOf("body", "text", "about", "content", "value")) {
+                        (v.opt(k) as? String)?.takeIf { it.isNotBlank() }?.let { return clean(it) }
+                    }
+                    // نسخهٔ زبان دیگر برگردانده نمی‌شود: اگر متن انگلیسی خالی
+                    // بود، برنامه متن پیش‌فرض انگلیسی خودش را نشان می‌دهد و
+                    // کاربر در حالت انگلیسی متن فارسی نمی‌بیند.
+                    return ""
+                }
+                is JSONArray -> return (0 until v.length()).mapNotNull { i ->
+                    textOf(v.opt(i), sub).takeIf { it.isNotBlank() }
+                }.joinToString("\n\n")
+                else -> return clean(v.toString())
             }
-            // ۴) بلوک about با شیء fa/en
-            return clean(about?.optJSONObject(key)?.optString(sub, "").orEmpty())
         }
+
+        fun pick(key: String, sub: String): String {
+            // ۱) بلوک legal، ۲) بلوک about، ۳) about با کلید زبان یا body
+            var out = textOf(legal?.opt(key), sub)
+            if (out.isBlank()) out = textOf(about?.opt(key), sub)
+            if (out.isBlank() && key == "about") {
+                out = textOf(about?.opt(sub), sub)
+                if (out.isBlank()) out = textOf(about?.opt("body"), sub)
+            }
+            return out
+        }
+
         return SiteInfo(
             botLink = bot.ifBlank { "https://ble.ir/" },
             supportLink = chat,

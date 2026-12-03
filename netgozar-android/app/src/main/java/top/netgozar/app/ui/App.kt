@@ -66,6 +66,7 @@ import top.netgozar.app.R
 import top.netgozar.app.core.AppLock
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Lang
+import top.netgozar.app.core.Prefs
 import top.netgozar.app.vpn.VpnState
 
 /** صفحه‌های اصلی (زبانهٔ پایین) و صفحه‌های زیرمجموعه */
@@ -142,7 +143,6 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
     // موقعیت اسکرول هر صفحه جدا نگه داشته می‌شود تا با برگشت، از همان‌جا ادامه پیدا کند
     val pageStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
-    LaunchedEffect(Unit) { AppState.boot() }
     // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
     LaunchedEffect(vpn.running, vpn.dnsOnly) { AppState.onTunnelChanged(vpn.running && !vpn.dnsOnly) }
     // تا وقتی تونل وصل است، IP خروجی هر ۳۰ ثانیه خودکار بروز می‌شود
@@ -169,6 +169,16 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
         Tab(Page.ACCOUNT, Icons.Filled.VpnKey, R.string.nav_account),
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
+
+    // داده‌های برنامه حتی پیش از پایان خوش‌آمدگویی بارگذاری می‌شوند
+    LaunchedEffect(Unit) { AppState.boot() }
+
+    // خوش‌آمدگویی اولین اجرا: زبان، تم و راهنمای کوتاه قابلیت‌ها
+    var onboarded by remember { mutableStateOf(Prefs.onboarded) }
+    if (!onboarded) {
+        OnboardingScreen(onDone = { onboarded = true })
+        return
+    }
 
     // قفل برنامه: تا کاربر باز نکند، رابط نمایش داده نمی‌شود.
     // پین، الگو و اثر انگشت هر سه پشتیبانی می‌شوند و با برگشت از پس‌زمینه

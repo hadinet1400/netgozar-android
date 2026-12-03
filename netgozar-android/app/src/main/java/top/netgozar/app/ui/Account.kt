@@ -230,7 +230,9 @@ fun AccountScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
 private fun MySubLinkCard(ui: AppState.Ui) {
     val ctx = LocalContext.current
     var showQr by remember { mutableStateOf(false) }
-    val link = remember(ui.plan.serial, ui.servers.size) { AppState.mySubscriptionLink() }
+    val link = remember(ui.plan.serial, ui.servers.size, ui.subLink) {
+        ui.subLink.ifBlank { AppState.mySubscriptionLink() }
+    }
     if (link.isBlank()) return
 
     NgCard(title = tr("لینک اشتراک من", "My subscription link"), icon = Icons.Filled.Link) {

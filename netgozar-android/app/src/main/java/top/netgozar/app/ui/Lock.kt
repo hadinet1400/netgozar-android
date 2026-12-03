@@ -88,19 +88,74 @@ fun LockScreen(onUnlocked: () -> Unit) {
     }
 
     // اثر انگشت خودکار باز می‌شود؛ اگر گوشی پشتیبانی نکند یا لغو شود،
-    // کاربر با پین یا الگو وارد می‌شود.
+    // کاربر با پین یا الگو وارد می‌شود (در حالت اثر انگشت‌تنها دوباره تلاش می‌کند).
+    var bioPrompting by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (bioOk && android.os.Build.VERSION.SDK_INT >= 28) {
+        if (bioOk) {
             kotlinx.coroutines.delay(350)
-            try {
-                AppLock.promptBiometric(
-                    ctx,
-                    if (en) "Unlock NetGozar" else "باز کردن NetGozar",
-                    onOk = { onUnlocked() },
-                    onFail = { }
-                )
-            } catch (_: Throwable) { }
+            bioPrompting = true
+            AppLock.promptFingerprint(
+                ctx,
+                if (en) "Unlock NetGozar" else "باز کردن NetGozar",
+                onOk = { onUnlocked() },
+                onFail = { bioPrompting = false }
+            )
         }
+    }
+
+    // ---- حالت اثر انگشت تنها: بدون پین و الگو ----
+    if (method == "bio") {
+        Column(
+            Modifier.fillMaxSize().background(NG.Void).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                Modifier.size(96.dp).clip(CircleShape).background(NG.Teal.copy(alpha = 0.14f))
+                    .border(1.5.dp, NG.Teal.copy(alpha = 0.45f), CircleShape)
+                    .clickable {
+                        if (!bioPrompting) {
+                            bioPrompting = true
+                            AppLock.promptFingerprint(
+                                ctx,
+                                if (en) "Unlock NetGozar" else "باز کردن NetGozar",
+                                onOk = { onUnlocked() },
+                                onFail = { bioPrompting = false }
+                            )
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Fingerprint, null, tint = NG.Teal, modifier = Modifier.size(48.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                if (en) "NetGozar is locked" else "NetGozar قفل است",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NG.Text
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                if (en) "Touch the fingerprint sensor to open the app"
+                else "برای باز کردن برنامه انگشت را روی حسگر بگذار",
+                fontSize = 12.sp, color = NG.Muted
+            )
+            if (error.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(error, fontSize = 11.5.sp, color = NG.Danger)
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                if (!bioOk) {
+                    // حسگر حذف شده یا در دسترس نیست؛ راه بازیابی باید روشن باشد
+                    if (en) "Fingerprint is not available now. Clear app data to reset the lock."
+                    else "اثر انگشت الان در دسترس نیست. برای بازنشانی قفل، دادهٔ برنامه را پاک کن."
+                } else {
+                    if (en) "Tap the icon to try again" else "برای تلاش دوباره روی آیکون بزن"
+                },
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+        }
+        return
     }
 
     Column(
@@ -165,9 +220,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 Icon(
                     Icons.Filled.Fingerprint, null, tint = NG.Teal,
                     modifier = Modifier.size(34.dp).clickable {
-                        if (android.os.Build.VERSION.SDK_INT >= 28) {
-                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
-                        }
+                        AppLock.promptFingerprint(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
                     }
                 )
             }
@@ -190,9 +243,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                                 Icon(
                                     Icons.Filled.Fingerprint, null, tint = NG.Teal,
                                     modifier = Modifier.size(30.dp).clickable {
-                                        if (android.os.Build.VERSION.SDK_INT >= 28) {
-                                            AppLock.promptBiometric(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
-                                        }
+                                        AppLock.promptFingerprint(ctx, if (en) "Unlock" else "باز کردن", onOk = { onUnlocked() })
                                     }
                                 )
                             }

@@ -201,6 +201,28 @@ body:not(.lite) .mnav .sc{backdrop-filter:blur(6px)}
 .feat .fi{position:relative;width:50px;height:50px;border-radius:15px;display:grid;place-items:center;margin-bottom:14px;color:var(--fc,#22d3ee);background:var(--fcs,rgba(34,211,238,.14));border:1px solid var(--fcb,rgba(34,211,238,.3))}
 .feat h3{position:relative;font-size:15.5px;font-weight:800;margin-bottom:7px}
 .feat p{position:relative;font-size:13px;color:var(--mu);line-height:1.85}
+/* ============ 11b. ANDROID APP ============ */
+.appwrap{display:grid;grid-template-columns:1.15fr .85fr;gap:calc(var(--gap) + 14px);align-items:center}
+.apptxt .kb{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--a2);border:1px solid var(--ln2);border-radius:999px;padding:5px 11px;margin-bottom:12px;background:rgba(34,211,238,.06)}
+.apptxt h2{font-size:clamp(24px,3.4vw,34px);line-height:1.35;margin-bottom:10px}
+.apptxt h2 em{font-style:normal;background:linear-gradient(100deg,var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.apptxt p{color:var(--mu);font-size:13.5px;line-height:1.95;margin-bottom:14px}
+.applist{display:grid;gap:9px;margin-bottom:18px}
+.applist li{display:flex;align-items:flex-start;gap:9px;font-size:12.8px;color:var(--tx);line-height:1.8}
+.applist li svg{color:var(--ac);flex:0 0 auto;margin-top:3px}
+.appbtns{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.appbtns .btn{min-height:46px}
+.appnote{font-size:11px;color:var(--fa);line-height:1.8}
+.phone{position:relative;justify-self:center;width:min(270px,78vw);aspect-ratio:9/19;border-radius:38px;border:1px solid var(--ln3);background:linear-gradient(165deg,#0b1728,#04080f 60%);box-shadow:var(--s3),0 0 0 8px rgba(120,180,225,.04);padding:16px 14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.phone::before{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:74px;height:7px;border-radius:99px;background:rgba(120,180,225,.18)}
+.phone .pbar{display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--fa);margin-top:12px}
+.phone .pcard{margin-top:8px;border-radius:18px;border:1px solid var(--ln2);background:rgba(120,180,225,.05);padding:13px}
+.phone .pdot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:8px auto 10px;background:radial-gradient(circle at 30% 25%,rgba(45,212,191,.45),rgba(45,212,191,.10));border:1px solid rgba(45,212,191,.45);color:var(--ac)}
+.phone .pstate{text-align:center;font-size:13px;font-weight:800;color:var(--tx)}
+.phone .psub{text-align:center;font-size:10px;color:var(--fa);margin-top:3px}
+.phone .prow{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu);padding:5px 0;border-top:1px dashed var(--ln)}
+.phone .prow b{color:var(--tx);font-weight:700}
+@media(max-width:820px){.appwrap{grid-template-columns:1fr}.phone{display:none}}
 /* ============ 12. DOWNLOAD ============ */
 .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap)}
 .dlc.android{border-color:rgba(163,230,53,.42);background:linear-gradient(160deg,rgba(163,230,53,.10),rgba(4,8,15,.7))}
@@ -670,6 +692,36 @@ section{padding:44px 0}
 
   <div class="strip" id="strip"><div class="mq" id="mq"></div></div>
 
+  <section id="app" class="reveal">
+    <div class="wrap appwrap">
+      <div class="apptxt">
+        <span class="kb">ANDROID APP</span>
+        <h2>NetGozar روی <em>گوشی</em> هم هست</h2>
+        <p>همان اتصال امن ویندوز، این بار داخل جیب شما: یک دکمه برای وصل شدن، انتخاب سریع‌ترین سرور، ویجت صفحهٔ خانه و حالت بدون سرور برای باز کردن سایت‌های تحریمی.</p>
+        <ul class="applist" id="appList"></ul>
+        <div class="appbtns" id="appBtns"></div>
+        <div class="appnote" id="appNote">فایل APK را نصب کن؛ در اولین اجرا ۱ گیگ هدیه خودکار فعال می‌شود.</div>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="pbar"><span>NetGozar</span><span>●</span></div>
+        <div class="pcard">
+          <div class="pdot"><svg class="ic ic24"><use href="#i-power"/></svg></div>
+          <div class="pstate">وصل</div>
+          <div class="psub">IP تونل · 🇳🇱 هلند</div>
+        </div>
+        <div class="pcard">
+          <div class="prow"><span>سرور انتخابی</span><b>NL-01</b></div>
+          <div class="prow"><span>پینگ</span><b>۴۲ ms</b></div>
+          <div class="prow"><span>پایداری</span><b>۹۶ / ۱۰۰</b></div>
+        </div>
+        <div class="pcard">
+          <div class="prow"><span>دانلود</span><b>۱۲٫۴ MB/s</b></div>
+          <div class="prow"><span>آپلود</span><b>۳٫۱ MB/s</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="download" class="reveal">
     <div class="wrap">
       <div class="sh"><span class="kb">01 · DOWNLOAD</span><h2 id="dlTitle">دانلود <em>NetGozar</em> برای ویندوز</h2><p id="dlSub">نصب‌کنندهٔ رسمی یا نسخهٔ پرتابل — بدون نیاز به دانش فنی، هستهٔ Xray خودکار دریافت می‌شود.</p></div>
@@ -848,20 +900,20 @@ section{padding:44px 0}
 document.documentElement.classList.add("js");
 var API_BASES=["api/routes/","netgozar-api/routes/","../netgozar-api/routes/","../routes/","routes/"];
 var API="api/routes/app-config.php",APIROOT="api/routes/";
-var ORDER=["home","download","features","how","pricing","sanction","faq","support"];
+var ORDER=["home","app","download","features","how","pricing","sanction","faq","support"];
 var DEFAULT={
- seo:{title:"NetGozar — تحریم‌شکن هوشمند ویندوز | دانلود رایگان",desc:"NetGozar تحریم‌شکن ویندوز با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی. دانلود رایگان + خرید اشتراک پرسرعت.",keywords:"تحریم شکن,دانلود vpn,xray,دی ان اس امن,تحریم شکن ویندوز,نت گذر",ogImage:"/assets/icon.png"},
+ seo:{title:"NetGozar — تحریم‌شکن ویندوز و اندروید | دانلود رایگان",desc:"NetGozar تحریم‌شکن ویندوز و اندروید با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی. دانلود رایگان + خرید اشتراک پرسرعت.",keywords:"تحریم شکن,دانلود vpn,xray,دی ان اس امن,تحریم شکن ویندوز,تحریم شکن اندروید,دانلود vpn اندروید,نت گذر",ogImage:"/assets/icon.png"},
  theme:{accent:"teal",radius:16,density:16,glow:26,fontScale:1},
- sections:{features:true,download:true,how:true,pricing:true,sanction:true,faq:true,support:true,legal:true,stats:true,strip:true},
- nav:[{label:"خانه",href:"#home"},{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"مراحل",href:"#how"},{label:"خرید",href:"#pricing"},{label:"مسیریابی",href:"#sanction"},{label:"پرسش‌ها",href:"#faq"},{label:"پشتیبانی",href:"#support"}],
- hero:{badge:"نسخهٔ جدید منتشر شد",title:"اینترنت آزاد،",accent:"بدون مرز",sub:"تحریم‌شکن هوشمند ویندوز با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی — فقط یک کلیک تا اتصال.",cta1:{label:"دانلود رایگان ویندوز",href:"#download"},cta2:{label:"خرید اشتراک",href:"#pricing"},
+ sections:{app:true,features:true,download:true,how:true,pricing:true,sanction:true,faq:true,support:true,legal:true,stats:true,strip:true},
+ nav:[{label:"خانه",href:"#home"},{label:"اندروید",href:"#app"},{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"مراحل",href:"#how"},{label:"خرید",href:"#pricing"},{label:"مسیریابی",href:"#sanction"},{label:"پرسش‌ها",href:"#faq"},{label:"پشتیبانی",href:"#support"}],
+ hero:{badge:"نسخهٔ جدید منتشر شد",title:"اینترنت آزاد،",accent:"بدون مرز",sub:"تحریم‌شکن هوشمند برای ویندوز و اندروید با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی — فقط یک کلیک تا اتصال.",cta1:{label:"دانلود اندروید",href:"#app"},cta2:{label:"خرید اشتراک",href:"#pricing"},
   trust:["بدون لاگ ترافیک","پرداخت امن","پشتیبانی فارسی","به‌روزرسانی خودکار"],
   stats:[{v:"۱۲٬۴۰۰+",l:"نصب فعال"},{v:"۹۹٫۹٪",l:"آپتایم سرورها"},{v:"۴۸",l:"سرور در ۱۲ کشور"},{v:"۲۴/۷",l:"پشتیبانی"}]},
  strip:["VLESS · Reality","VMess · WS · gRPC","Trojan · TLS","Shadowsocks","DNS over HTTPS","Kill Switch","Split Tunnel","Game Mode","Auto Core Update","Cloud Subscription"],
- download:{title:"دانلود NetGozar برای ویندوز",sub:"نصب‌کنندهٔ رسمی یا نسخهٔ پرتابل — بدون نیاز به دانش فنی، هستهٔ Xray خودکار دریافت می‌شود.",
+ download:{title:"دانلود NetGozar برای ویندوز و اندروید",sub:"نسخهٔ ویندوز، پرتابل یا اپلیکیشن اندروید — نصب ساده و اتصال با یک ضربه.",
   windows:{label:"نسخهٔ نصبی",desc:"پیشنهاد ما برای بیشتر کاربران",version:"1.4.0",url:"",size:"۷۸ مگابایت",sha256:"",badge:"پیشنهادی"},
   portable:{label:"نسخهٔ پرتابل",desc:"بدون نصب، قابل اجرا از فلش",version:"1.4.0",url:"",size:"۸۲ مگابایت",sha256:""},
-  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"3.1.0",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
+  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"3.2.0",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
     req:["اندروید ۷ به بالا (API 24)","حدود ۳۶ مگابایت فضای خالی","اجازهٔ ساخت VPN هنگام اولین اتصال","اجازهٔ اعلان برای نمایش وضعیت اتصال"]},
   req:["ویندوز ۱۰ یا ۱۱ (۶۴ بیتی)","۲ گیگابایت رم و ۳۰۰ مگابایت فضای خالی","اجرا با دسترسی Administrator برای تنظیم DNS","اتصال اینترنت برای دریافت هستهٔ Xray"],
   changelog:["افزودن بخش سایت‌های تحریمی با ورود TXT/JSON","بهینه‌سازی حالت بازی و پینگ زنده","دریافت خودکار هستهٔ Xray با تأیید SHA256","رفع مشکل اتصال در نسخهٔ پرتابل"]},
@@ -932,7 +984,7 @@ function setTheme(t){
 function visibleSections(){var sec=S.cfg.sections||{};return ORDER.filter(function(id){return id==="home"||sec[id]!==false})}
 function buildNav(){
   var vis=visibleSections(),map={};(S.cfg.nav||[]).forEach(function(n){var id=String(n.href||"").replace("#","");if(id)map[id]=n.label});
-  var fallback={home:"خانه",download:"دانلود",features:"قابلیت‌ها",how:"مراحل",pricing:"خرید",sanction:"مسیریابی",faq:"پرسش‌ها",support:"پشتیبانی"};
+  var fallback={home:"خانه",app:"اندروید",download:"دانلود",features:"قابلیت‌ها",how:"مراحل",pricing:"خرید",sanction:"مسیریابی",faq:"پرسش‌ها",support:"پشتیبانی"};
   var items=vis.map(function(id){return {id:id,label:map[id]||fallback[id]||id}});
   $("nav").innerHTML=items.map(function(n){return '<a href="#'+n.id+'" data-nav="'+n.id+'">'+E(n.label)+"</a>"}).join("")+
     '<a class="navdl" href="#download" data-dlsys="android" title="دانلود اندروید"><svg class="ic ic16"><use href="#i-phone"/></svg> اندروید</a>'+
@@ -978,6 +1030,7 @@ function render(){
   $("mq").innerHTML=mq+mq;
   $("dlTitle").innerHTML=E(c.download.title||"").replace("NetGozar","<em>NetGozar</em>");
   $("dlSub").textContent=c.download.sub||"";
+  renderApp();
   renderDownload();
   $("featGrid").innerHTML=(c.features||[]).map(function(f){var col=ACC[f.accent]||"#22d3ee";return '<article class="card feat" style="--fc:'+col+";--fcs:"+rgba(col,.14)+";--fcb:"+rgba(col,.3)+'"><span class="fi">'+I(f.icon,"ic24")+"</span><h3>"+E(f.title)+"</h3><p>"+E(f.text)+"</p></article>"}).join("");
   $("stepGrid").innerHTML=(c.steps||[]).map(function(s,i){return '<div class="step" data-n="'+(i+1)+'"><span class="sn">'+(i+1)+"</span><h3>"+E(s.title)+"</h3><p>"+E(s.text)+"</p></div>"}).join("");
@@ -1037,12 +1090,36 @@ function dlCard(o,main,url,dc,extra){
   (o.sha256?'<button class="btn sm full" type="button" data-copy="'+E(o.sha256)+'">'+I("copy","ic16")+" کپی SHA256</button>":"")+"</div>"+
   (o.hint?'<div class="hintline">'+E(o.hint)+"</div>":"")+"</div>";
 }
+function renderApp(){
+  var box=$("appBtns"),list=$("appList"),note=$("appNote");
+  if(!box)return;
+  var a=(S.cfg.download||{}).android||{};
+  var ver=a.version||"3.2.0";
+  var gh="https://github.com/hadinet1400/netgozar-android/raw/main/apk/NetGozar-"+ver;
+  var arm64=a.arm64||(gh+"-arm64.apk");
+  var arm32=a.arm32||(gh+"-arm32.apk");
+  var main=a.url||arm64;
+  box.innerHTML=
+    '<a class="btn p lg" href="'+E(main)+'" download rel="noopener">'+I("down")+" دانلود اپ اندروید</a>"+
+    '<a class="btn lg" href="'+E(arm32)+'" download rel="noopener">'+I("phone","ic16")+" arm32 (گوشی قدیمی)</a>"+
+    '<a class="btn lg" href="#download" data-dlsys="android">'+I("info","ic16")+" همهٔ نسخه‌ها</a>";
+  if(list){
+    var items=a.features||[
+      "اتصال با یک ضربه و انتخاب سریع‌ترین سرور",
+      "ویجت صفحهٔ خانه و کاشی تنظیمات سریع",
+      "حالت بدون سرور برای سایت‌های تحریمی",
+      "قفل با اثر انگشت و گزارش عیب‌یابی"
+    ];
+    list.innerHTML=items.map(function(t){return "<li>"+I("check")+"<span>"+E(t)+"</span></li>"}).join("");
+  }
+  if(note)note.textContent="نسخهٔ "+ver+" · حدود "+(a.size||"۳۶ مگابایت")+" · نصب روی اندروید ۷ به بالا";
+}
 function renderDownload(){
   var c=S.cfg.download||{},ver=dlVer(),box=$("dlCards");
   if(!box)return;
   if(DL_SYS==="android"){
     var a=c.android||{};
-    var url=a.url||"";
+    var url=a.url||a.arm64||"";
     var alt="";
     if(a.arm64||a.arm32){
       alt='<div class="alt">'+(a.arm64?'<a href="'+E(a.arm64)+'" download rel="noopener">'+I("down","ic16")+" arm64 (بیشتر گوشی‌ها)</a>":"")+
@@ -1074,6 +1151,12 @@ function setDlSys(sys){
 }
 function bindDlTabs(){
   var t=$("dlTabs");if(!t||t._b)return;t._b=1;
+  // روی گوشی، تب اندروید پیش‌فرض باز می‌شود
+  if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||"")){
+    DL_SYS="android";
+    qa("[data-dl]",t).forEach(function(x){var on=x.getAttribute("data-dl")==="android";x.classList.toggle("on",on);x.setAttribute("aria-selected",on?"true":"false")});
+    renderDownload();
+  }
   t.addEventListener("click",function(e){
     var b=e.target.closest("[data-dl]");if(!b)return;
     DL_SYS=b.getAttribute("data-dl");
