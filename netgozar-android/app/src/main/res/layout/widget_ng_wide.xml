@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ویجت باریک: وضعیت، کشور/IP خروجی و دکمهٔ وصل در یک ردیف -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_bg"
+    android:paddingLeft="12dp"
+    android:paddingRight="10dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/wgWDot"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:gravity="center"
+        android:background="@drawable/widget_btn_off"
+        android:text="⏻"
+        android:textColor="#2DD4BF"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginLeft="9dp"
+        android:layout_marginStart="9dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/wgWTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="NetGozar · قطع"
+            android:textColor="#EAF4FF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/wgWSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="برای اتصال بزن"
+            android:textColor="#93AEC8"
+            android:textSize="10sp"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/wgWBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:minWidth="70dp"
+        android:gravity="center"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:background="@drawable/widget_btn_off"
+        android:text="وصل"
+        android:textColor="#2DD4BF"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+</LinearLayout>

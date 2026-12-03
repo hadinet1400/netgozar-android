@@ -15,9 +15,16 @@ object LockState {
     var backgroundAt: Long = 0L
         private set
 
+    /**
+     * رفتن به پس‌زمینه فقط زمان را ثبت می‌کند.
+     *
+     * قبلاً همین‌جا قفل فعال می‌شد و چون صفحهٔ قفل بلافاصله دیالوگ
+     * اثر انگشت را باز می‌کرد، کاربر می‌دید «اثر انگشت می‌آید و می‌رود»
+     * در حالی که برنامه پشت صفحه بود. حالا قفل فقط هنگام برگشت
+     * اعمال می‌شود و درخواست حسگر هم فقط وقتی برنامه واقعاً جلوست.
+     */
     fun onBackground() {
         backgroundAt = System.currentTimeMillis()
-        if (AppLock.enabled() && AppLock.hasAnyLock()) locked.value = true
     }
 
     fun onForeground() {

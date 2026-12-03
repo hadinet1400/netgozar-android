@@ -111,6 +111,34 @@
                 android:resource="@xml/widget_ng_compact_info" />
         </receiver>
 
+        <!-- ویجت وضعیت دستگاه: حافظه، فضا، باتری و دما + وضعیت اتصال -->
+        <receiver
+            android:name=".widget.NgWidgetStats"
+            android:exported="true"
+            android:label="NetGozar — وضعیت دستگاه">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="top.netgozar.app.widget.TOGGLE_STATS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ng_stats_info" />
+        </receiver>
+
+        <!-- ویجت باریک: وضعیت، کشور و IP خروجی در یک ردیف -->
+        <receiver
+            android:name=".widget.NgWidgetWide"
+            android:exported="true"
+            android:label="NetGozar — نوار وضعیت">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="top.netgozar.app.widget.TOGGLE_WIDE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ng_wide_info" />
+        </receiver>
+
         <!-- کاشی تنظیمات سریع -->
         <service
             android:name=".widget.NgTileService"

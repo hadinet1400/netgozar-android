@@ -91,11 +91,31 @@ class TunnelService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                shutdown()
+                // اگر این سرویس اصلاً فعال نیست (مثلاً موقع رفتن به حالت
+                // بدون سرور فقط برای اطمینان صدا زده شده)، وضعیت تونل
+                // نباید دست بخورد؛ قبلاً همین کار وضعیت حالت DNS را پاک
+                // می‌کرد و دکمه‌ها «کار نمی‌کنند» به نظر می‌رسیدند.
+                if (active) shutdown()
+                else {
+                    stopForegroundCompat()
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                serverId = intent.getStringExtra(EXTRA_ID) ?: Prefs.selectedId
+                val requested = intent.getStringExtra(EXTRA_ID) ?: Prefs.selectedId
+                // شروع تکراری: اگر همین سرور در حال اتصال یا وصل است،
+                // دوباره ساخته نمی‌شود. قبلاً هر بار زدن «وصل» (یا شروع
+                // از ویجت/کاشی) یک تلاش دوم می‌ساخت و ساخت تونل دوم
+                // شکست می‌خورد؛ همین باعث می‌شد «وصل نشد» بیاید.
+                if (active && requested == serverId) {
+                    notifyText(
+                        if (Prefs.language == "en") "Connecting…" else "در حال اتصال…"
+                    )
+                    return START_STICKY
+                }
+                if (active) teardown()
+                serverId = requested
                 startForegroundSafe(getString(R.string.vpn_preparing))
                 connect(serverId)
                 return START_STICKY
@@ -205,6 +225,45 @@ class TunnelService : VpnService() {
 
     /* ---------------- اتصال ---------------- */
 
+    /**
+     * بستن کامل تونل و هستهٔ قبلی بدون دست زدن به وضعیت رابط کاربری.
+     * لازم است تا ساخت تونل تازه با «آدرس در حال استفاده» رد نشود.
+     */
+    private fun teardown() {
+        active = false
+        try { worker?.interrupt() } catch (_: Exception) { }
+        worker = null
+        try { XrayEngine.stop() } catch (_: Exception) { }
+        try { tun?.close() } catch (_: Exception) { }
+        tun = null
+        try { Thread.sleep(250) } catch (_: InterruptedException) { }
+    }
+
+    /**
+     * ساخت تونل با چند تلاش کوتاه. اندروید اگر تونل قبلی هنوز کامل بسته
+     * نشده باشد null برمی‌گرداند؛ چند تلاش ۳۰۰ میلی‌ثانیه‌ای این حالت را
+     * می‌پوشاند و اتصال را نجات می‌دهد.
+     */
+    private fun establishRetry(builder: Builder, attempts: Int = 6): ParcelFileDescriptor {
+        var last: Throwable? = null
+        repeat(attempts) { i ->
+            if (!active) throw Cancelled()
+            try {
+                val p = builder.establish()
+                if (p != null) return p
+            } catch (t: Throwable) {
+                last = t
+            }
+            if (i < attempts - 1) {
+                try { XrayEngine.stop() } catch (_: Exception) { }
+                try { Thread.sleep(300) } catch (_: InterruptedException) { }
+            }
+        }
+        throw IllegalStateException(
+            last?.message ?: "اجازهٔ ساخت تونل داده نشد"
+        )
+    }
+
     private fun connect(id: String) {
         val server: Server? = Prefs.servers().firstOrNull { it.id == id } ?: Prefs.selected()
         if (server == null) {
@@ -264,7 +323,9 @@ class TunnelService : VpnService() {
                     } catch (_: Throwable) { }
                 }
                 if (!active) throw Cancelled()
-                val p = builder.establish() ?: throw IllegalStateException("اجازهٔ ساخت تونل داده نشد")
+                // هستهٔ قبلی حتماً بسته شود؛ وگرنه تونل تازه ساخته نمی‌شود
+                try { XrayEngine.stop() } catch (_: Exception) { }
+                val p = establishRetry(builder)
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p
 
@@ -749,12 +810,14 @@ class TunnelService : VpnService() {
     private fun shutdown() {
         active = false
         Prefs.vpnWasRunning = false
+        // فقط وضعیت همین سرویس پاک می‌شود، نه حالت بدون سرور
+        val isDns = VpnState.flow.value.dnsOnly
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         tun = null
         try { worker?.interrupt() } catch (_: Exception) { }
         top.netgozar.app.core.IpInfo.lastTunnel = null
-        VpnState.setStopped()
+        if (!isDns) VpnState.setStopped()
         NgWidgetProvider.refresh(this)
         stopForegroundCompat()
         // اعلان قبلی هم صریحاً پاک می‌شود تا «وصل» روی صفحه نماند
@@ -773,11 +836,12 @@ class TunnelService : VpnService() {
 
     override fun onDestroy() {
         if (live === this) live = null
+        val wasActive = active
         active = false
         try { XrayEngine.stop() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         top.netgozar.app.core.IpInfo.lastTunnel = null
-        VpnState.setStopped()
+        if (wasActive && !VpnState.flow.value.dnsOnly) VpnState.setStopped()
         NgWidgetProvider.refresh(this)
         try { getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID) } catch (_: Throwable) { }
         super.onDestroy()

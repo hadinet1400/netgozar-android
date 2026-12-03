@@ -19,6 +19,7 @@ import top.netgozar.app.MainActivity
 import top.netgozar.app.R
 import top.netgozar.app.core.LogBook
 import top.netgozar.app.core.Prefs
+import top.netgozar.app.widget.NgWidgetProvider
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -84,7 +85,13 @@ class DnsOnlyService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                shutdown()
+                // اگر حالت بدون سرور روشن نیست، فقط سرویس بسته می‌شود و
+                // وضعیت تونل دست نمی‌خورد (قبلاً وضعیت تونل را پاک می‌کرد).
+                if (active) shutdown()
+                else {
+                    try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
+                    stopSelf()
+                }
                 return START_NOT_STICKY
             }
             ACTION_START -> {
@@ -158,6 +165,7 @@ class DnsOnlyService : VpnService() {
         active = true
         Prefs.dnsOnlyMode = true
         VpnState.setDnsRunning()
+        NgWidgetProvider.refresh(this)
         worker = Thread({
             var pfd: ParcelFileDescriptor? = null
             try {
@@ -171,7 +179,15 @@ class DnsOnlyService : VpnService() {
                 if (Build.VERSION.SDK_INT >= 29) {
                     try { b.setMetered(false) } catch (_: Exception) { }
                 }
-                pfd = b.establish() ?: throw IllegalStateException("اجازهٔ ساخت تونل DNS داده نشد")
+                // ساخت تونل با چند تلاش؛ اگر تونل قبلی هنوز بسته نشده
+                // باشد اندروید null برمی‌گرداند و حالت بدون سرور روشن نمی‌شد.
+                var established: ParcelFileDescriptor? = null
+                repeat(8) { i ->
+                    if (!active) return@Thread
+                    established = try { b.establish() } catch (_: Throwable) { null }
+                    if (established == null && i < 7) SystemClock.sleep(350)
+                }
+                pfd = established ?: throw IllegalStateException("اجازهٔ ساخت تونل DNS داده نشد")
                 tun = pfd
                 val input = FileInputStream(pfd.fileDescriptor)
                 val output = FileOutputStream(pfd.fileDescriptor)
@@ -342,10 +358,14 @@ class DnsOnlyService : VpnService() {
 
     private fun shutdown() {
         active = false
+        Prefs.dnsOnlyMode = false
         try { worker?.interrupt() } catch (_: Exception) { }
         try { tun?.close() } catch (_: Exception) { }
         tun = null
-        VpnState.setStopped()
+        // فقط وضعیت همین حالت پاک می‌شود
+        if (VpnState.flow.value.dnsOnly) VpnState.setStopped()
+        NgWidgetProvider.refresh(this)
+        try { getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID) } catch (_: Throwable) { }
         try { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
         stopSelf()
     }
@@ -357,9 +377,10 @@ class DnsOnlyService : VpnService() {
 
     override fun onDestroy() {
         if (live === this) live = null
+        val wasActive = active
         active = false
         try { tun?.close() } catch (_: Exception) { }
-        VpnState.setStopped()
+        if (wasActive && VpnState.flow.value.dnsOnly) VpnState.setStopped()
         super.onDestroy()
     }
 }
