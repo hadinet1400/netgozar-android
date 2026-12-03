@@ -73,10 +73,19 @@ object NetQuality {
     fun measure(host: String, port: Int, samples: Int = 8, timeoutMs: Int = 2500): Result {
         val times = mutableListOf<Long>()
         var lost = 0
+        // وقتی تونل روشن است، سوکت تست باید از تونل بیرون برود؛ وگرنه
+        // اندازه‌گیری از داخل تونل انجام می‌شود و همهٔ سرورها «بی‌پاسخ»
+        // دیده می‌شوند. protect باید پیش از connect صدا زده شود.
+        val bypassTunnel = try { top.netgozar.app.vpn.VpnState.flow.value.running } catch (_: Throwable) { false }
         repeat(samples) {
             val t0 = System.nanoTime()
             val ok = try {
-                java.net.Socket().use { s -> s.connect(java.net.InetSocketAddress(host, port), timeoutMs) }
+                java.net.Socket().use { s ->
+                    if (bypassTunnel) {
+                        try { top.netgozar.app.vpn.TunnelService.protectSocket(s) } catch (_: Throwable) { }
+                    }
+                    s.connect(java.net.InetSocketAddress(host, port), timeoutMs)
+                }
                 true
             } catch (_: Exception) { false }
             if (ok) times.add((System.nanoTime() - t0) / 1_000_000) else lost++

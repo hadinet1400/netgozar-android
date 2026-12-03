@@ -143,6 +143,14 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
     // موقعیت اسکرول هر صفحه جدا نگه داشته می‌شود تا با برگشت، از همان‌جا ادامه پیدا کند
     val pageStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
+    // صفحه‌های گزارش و عیب‌یابی برای فرستادن به پشتیبانی‌اند؛ فقط همان‌ها
+    // اجازهٔ عکس‌برداری دارند و بقیهٔ برنامه با FLAG_SECURE محافظت می‌شود.
+    LaunchedEffect(page) {
+        val allowShot = page == Page.LOGS || page == Page.TOOLS || page == Page.SUPPORT
+        top.netgozar.app.core.ScreenGuard.setPageAllows(allowShot)
+        (ctx as? top.netgozar.app.MainActivity)?.applySecureFlag()
+    }
+
     // با هر وصل/قطع شدن، IP تونل دوباره خوانده می‌شود
     LaunchedEffect(vpn.running, vpn.dnsOnly) { AppState.onTunnelChanged(vpn.running && !vpn.dnsOnly) }
     // تا وقتی تونل وصل است، IP خروجی هر ۳۰ ثانیه خودکار بروز می‌شود

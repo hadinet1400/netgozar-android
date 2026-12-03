@@ -48,6 +48,18 @@ object Diagnostics {
             )
         )
 
+        // ۰٫۵) خود هسته — نسخه و آمادگی تست پینگ
+        val coreVersion = try { top.netgozar.app.vpn.XrayEngine.version() } catch (_: Throwable) { "" }
+        steps.add(
+            if (coreOk)
+                Step(
+                    "هستهٔ اتصال", true,
+                    if (coreVersion.isNotBlank()) "نسخهٔ $coreVersion" else "بارگذاری شد"
+                )
+            else
+                Step("هستهٔ اتصال", false, "بارگذاری نشد — برنامه را دوباره نصب کن")
+        )
+
         // ۱) DNS — با سقف زمانی تا بررسی هیچ‌وقت معطل نماند
         val t0 = System.currentTimeMillis()
         val addr: InetAddress? = try {
@@ -105,12 +117,19 @@ object Diagnostics {
             else Step("پاسخ سرویس", false, "پاسخ نداد — آدرس سرویس یا فیلتر را بررسی کن")
         )
 
-        // ۵) سرور انتخاب‌شده — فقط اتصال TCP، بدون لمس تونل
+        // ۵) سرور انتخاب‌شده — اتصال مستقیم و بیرون از تونل
         val srv = try { Prefs.selected() } catch (_: Throwable) { null }
         if (srv != null && srv.address.isNotBlank()) {
             val t3 = System.currentTimeMillis()
             val srvOk = try {
-                Socket().use { it.connect(InetSocketAddress(srv.address, srv.port.coerceAtLeast(1)), 8000) }
+                Socket().use { s ->
+                    // اگر تونل روشن است، سوکت از تونل بیرون برود تا
+                    // «سرور جواب داد یا نه» واقعاً دربارهٔ خود سرور باشد
+                    if (vpnOn) {
+                        try { top.netgozar.app.vpn.TunnelService.protectSocket(s) } catch (_: Throwable) { }
+                    }
+                    s.connect(InetSocketAddress(srv.address, srv.port.coerceAtLeast(1)), 8000)
+                }
                 true
             } catch (_: Exception) { false }
             steps.add(

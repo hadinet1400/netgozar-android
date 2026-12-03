@@ -175,6 +175,13 @@ fun LogsScreen(ui: AppState.Ui) {
         // ---- مصرف اینترنت هر برنامه ----
         AppUsageCard()
 
+        Text(
+            tr("از همین صفحه می‌توانی عکس بگیری و برای پشتیبانی بفرستی.",
+                "You can take a screenshot of this screen and send it to support."),
+            fontSize = 10.sp, color = NG.Faint,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
         if (ui.logs.isEmpty()) {
             EmptyBox(tr("هنوز رویدادی ثبت نشده است.", "No events recorded yet."))
         } else {
