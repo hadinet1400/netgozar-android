@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -329,8 +330,22 @@ private fun DnsOnlyCard(vpn: VpnState.Snapshot, onToggle: () -> Unit) {
     val en = Lang.isEn()
     val on = vpn.running && vpn.dnsOnly
     var menu by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
     val current = Prefs.dnsOnlyServer.ifBlank { "178.22.122.100" }
-    val name = DNS_OPTIONS.firstOrNull { it.first == current }?.second ?: current
+    val label = DNS_OPTIONS.firstOrNull { it.first == current }?.second ?: (if (en) "Custom DNS" else "DNS دلخواه")
+
+    fun apply(ip: String) {
+        val clean = ip.trim()
+        if (!clean.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$"))) {
+            AppState.toast(if (en) "Enter a valid IP like 178.22.122.100" else "یک IP درست وارد کن، مثل 178.22.122.100")
+            return
+        }
+        Prefs.dnsOnlyServer = clean
+        Prefs.dnsPrimary = clean
+        // اگر همین حالا روشن است، برای اعمال، یک بار قطع/وصل می‌شود
+        if (on) onToggle()
+    }
 
     NgCard(title = tr("بدون سرور (DNS تحریم‌شکن)", "Server-free (anti-sanction DNS)"), icon = Icons.Filled.Public) {
         Text(
@@ -347,30 +362,45 @@ private fun DnsOnlyCard(vpn: VpnState.Snapshot, onToggle: () -> Unit) {
                         .background(NG.Void.copy(alpha = 0.55f))
                         .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
                         .clickable { menu = true }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(tr("DNS تحریم‌شکن", "Anti-sanction DNS"), fontSize = 10.sp, color = NG.Faint)
-                        Text(name, fontSize = 12.sp, color = NG.Text, maxLines = 1)
+                        Text(label, fontSize = 12.sp, color = NG.Text, maxLines = 1)
+                        // آدرس واقعی همین‌جا دیده می‌شود تا معلوم باشد به کدام وصل است
+                        Text(current, style = Mono.copy(fontSize = 10.sp), color = NG.Teal, maxLines = 1)
                     }
                     Text("▾", fontSize = 12.sp, color = NG.Muted)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = NG.Surface3) {
-                    DNS_OPTIONS.forEach { (ip, label) ->
+                    DNS_OPTIONS.forEach { (ip, name) ->
                         DropdownMenuItem(
-                            text = { Text(label, color = NG.Text, fontSize = 12.5.sp) },
+                            text = {
+                                Column {
+                                    Text(name, color = NG.Text, fontSize = 12.5.sp)
+                                    Text(ip, style = Mono.copy(fontSize = 10.sp), color = NG.Muted)
+                                }
+                            },
                             onClick = {
-                                Prefs.dnsOnlyServer = ip
-                                Prefs.dnsPrimary = ip
                                 menu = false
-                                if (on) onToggle() // برای اعمال، یک بار قطع/وصل
+                                apply(ip)
                             }
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(tr("DNS دلخواه…", "Custom DNS…"), color = NG.Teal, fontSize = 12.5.sp) },
+                        onClick = { menu = false; draft = current; editing = true }
+                    )
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
+            // ویرایش همان‌جا، بدون رفتن به صفحهٔ دیگر
+            SquareIconEdit {
+                draft = current
+                editing = true
+            }
+            Spacer(Modifier.width(6.dp))
             androidx.compose.material3.Switch(
                 checked = on,
                 onCheckedChange = { onToggle() },
@@ -385,7 +415,10 @@ private fun DnsOnlyCard(vpn: VpnState.Snapshot, onToggle: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(NG.Ok, 7.dp)
                 Spacer(Modifier.width(6.dp))
-                Text(tr("فعال است — سایت‌ها را دوباره باز کن", "Active — reopen the sites"), fontSize = 10.5.sp, color = NG.Ok)
+                Text(
+                    tr("فعال است — همهٔ پرس‌وجوها به $current می‌رود", "Active — all queries go to $current"),
+                    fontSize = 10.5.sp, color = NG.Ok
+                )
             }
         } else {
             Spacer(Modifier.height(7.dp))
@@ -395,6 +428,61 @@ private fun DnsOnlyCard(vpn: VpnState.Snapshot, onToggle: () -> Unit) {
                 fontSize = 10.sp, color = NG.Faint
             )
         }
+    }
+
+    if (editing) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            containerColor = NG.Surface2,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(
+                    tr("آدرس DNS تحریم‌شکن", "Anti-sanction DNS address"),
+                    color = NG.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp
+                )
+            },
+            text = {
+                Column {
+                    NgTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        placeholder = "178.22.122.100",
+                        mono = true
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr("آدرس سرور DNS را وارد کن. همین لحظه اعمال و ذخیره می‌شود.",
+                            "Enter the DNS server address. It is saved and applied right away."),
+                        fontSize = 10.5.sp, color = NG.Faint
+                    )
+                }
+            },
+            confirmButton = {
+                PrimaryButton(tr("ذخیره و اعمال", "Save & apply")) {
+                    apply(draft)
+                    editing = false
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { editing = false }) {
+                    Text(tr("انصراف", "Cancel"), color = NG.Muted)
+                }
+            }
+        )
+    }
+}
+
+/** دکمهٔ ریز ویرایش کنار انتخاب DNS */
+@Composable
+private fun SquareIconEdit(onClick: () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
+            .background(NG.Glass)
+            .border(1.dp, NG.Line2, RoundedCornerShape(10.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Filled.Edit, null, tint = NG.Teal, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -406,7 +494,10 @@ private val DNS_OPTIONS = listOf(
     "78.157.42.100" to "الکترو (Electro)",
     "185.55.226.26" to "بگذر (Begzar)",
     "94.103.125.157" to "شِلتر (Shelter)",
-    "10.202.10.202" to "۴۰۳ (403)"
+    "10.202.10.202" to "۴۰۳ (403)",
+    "94.140.14.14" to "AdGuard",
+    "1.1.1.1" to "Cloudflare",
+    "8.8.8.8" to "Google"
 )
 
 /** بنر حمایت مالی: هر سه روز یک بار بالای خانه می‌آید و قابل بستن است */

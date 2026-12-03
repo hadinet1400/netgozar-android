@@ -98,9 +98,26 @@ fun LockScreen(onUnlocked: () -> Unit) {
     // اثر انگشت خودکار باز می‌شود؛ اگر گوشی پشتیبانی نکند یا لغو شود،
     // کاربر با پین یا الگو وارد می‌شود (در حالت اثر انگشت‌تنها دوباره تلاش می‌کند).
     var bioPrompting by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (bioOk) {
-            kotlinx.coroutines.delay(350)
+    // درخواست حسگر فقط وقتی برنامه واقعاً جلو و فعال است باز می‌شود؛
+    // قبلاً با رفتن به پس‌زمینه دیالوگ باز و بسته می‌شد.
+    val lifecycleOwner = ctx as? androidx.lifecycle.LifecycleOwner
+    var resumed by remember { mutableStateOf(lifecycleOwner?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> resumed = true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> resumed = false
+                else -> { }
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(obs)
+        androidx.compose.runtime.onDispose { lifecycleOwner?.lifecycle?.removeObserver(obs) }
+    }
+    LaunchedEffect(resumed, bioOk) {
+        if (bioOk && resumed && !bioPrompting) {
+            kotlinx.coroutines.delay(400)
+            if (!resumed) return@LaunchedEffect
             bioPrompting = true
             AppLock.promptFingerprint(
                 ctx,

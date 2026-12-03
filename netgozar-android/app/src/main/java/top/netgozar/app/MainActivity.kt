@@ -126,7 +126,9 @@ class MainActivity : ComponentActivity() {
 
     private fun startVpnNow() {
         val s = AppState.selected() ?: return
-        AppState.select(s.id)
+        // انتخاب از قبل انجام شده است؛ AppState.select اگر اتصال در جریان
+        // باشد یک قطع/وصل دیگر هم می‌ساخت و دو تونل هم‌زمان با هم می‌جنگیدند.
+        Prefs.selectedId = s.id
         TunnelService.start(this, s.id)
     }
 

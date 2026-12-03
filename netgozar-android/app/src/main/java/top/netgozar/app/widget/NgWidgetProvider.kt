@@ -42,10 +42,15 @@ class NgWidgetProvider : AppWidgetProvider() {
             try {
                 val mgr = AppWidgetManager.getInstance(ctx) ?: return
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, NgWidgetProvider::class.java))
-                if (ids == null || ids.isEmpty()) return
-                val views = build(ctx)
-                ids.forEach { mgr.updateAppWidget(it, views) }
+                if (ids != null && ids.isNotEmpty()) {
+                    val views = build(ctx)
+                    ids.forEach { mgr.updateAppWidget(it, views) }
+                }
             } catch (_: Throwable) { }
+            // همهٔ نمونه‌های ویجت با هم تازه می‌شوند تا وضعیت یکی نماند
+            try { NgWidgetCompact.refresh(ctx) } catch (_: Throwable) { }
+            try { NgWidgetStats.refresh(ctx) } catch (_: Throwable) { }
+            try { NgWidgetWide.refresh(ctx) } catch (_: Throwable) { }
         }
 
         private fun build(ctx: Context): RemoteViews {
@@ -56,7 +61,18 @@ class NgWidgetProvider : AppWidgetProvider() {
             val status = when {
                 st.connecting -> if (en) "Connecting…" else "در حال اتصال…"
                 st.running && st.dnsOnly -> if (en) "Server-free mode" else "بدون سرور (DNS)"
-                st.running -> if (en) "Connected" else "وصل"
+                st.running -> {
+                    // کشور و IP خروجی داخل خود ویجت دیده شود
+                    val t = top.netgozar.app.core.IpInfo.lastTunnel
+                    val place = if (t != null) {
+                        listOf(t.flag, top.netgozar.app.core.IpInfo.countryLabel(t, !en))
+                            .filter { it.isNotBlank() }.joinToString(" ")
+                    } else ""
+                    val ip = t?.ip.orEmpty()
+                    val line = listOf(if (en) "Connected" else "وصل", place, ip)
+                        .filter { it.isNotBlank() }.joinToString("\n")
+                    line
+                }
                 else -> if (en) "Disconnected" else "قطع"
             }
             val btn = if (st.running || st.connecting) {
