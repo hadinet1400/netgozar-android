@@ -946,7 +946,7 @@ object AppState {
         if (known.isNotEmpty()) {
             val best = known.minByOrNull { it.second }!!.first
             select(best.id)
-            if (!VpnState.flow.value.running && !VpnState.flow.value.connecting) startVpnFor(best.id)
+            if (!top.netgozar.app.vpn.VpnState.flow.value.running && !top.netgozar.app.vpn.VpnState.flow.value.connecting) startVpnFor(best.id)
             toast(if (Lang.isEn()) "Fastest: ${best.name}" else "سریع‌ترین: ${best.name}")
             return
         }
@@ -963,7 +963,7 @@ object AppState {
                 toast(if (Lang.isEn()) "No server in this group answered" else "هیچ سروری در این گروه جواب نداد")
             } else {
                 select(bestId)
-                if (!VpnState.flow.value.running && !VpnState.flow.value.connecting) startVpnFor(bestId)
+                if (!top.netgozar.app.vpn.VpnState.flow.value.running && !top.netgozar.app.vpn.VpnState.flow.value.connecting) startVpnFor(bestId)
             }
         }
     }
