@@ -41,6 +41,13 @@ class TunnelService : VpnService() {
         private const val TAG = "NG-VPN"
         private const val CHANNEL = "ng_vpn"
         private const val NOTIF_ID = 2101
+
+        /**
+         * کانفیگی که برای هر سرور واقعاً ترافیک رد کرده است
+         * (`full` / `simple` / `plain`). اتصال بعدی همان را اول امتحان
+         * می‌کند تا لازم نباشد هر بار ۱۲ ثانیه با کانفیگ ناکارآمد منتظر بماند.
+         */
+        private val goodMode = java.util.concurrent.ConcurrentHashMap<String, String>()
         private const val REPORT_MS = 120_000L
 
         fun start(ctx: Context, serverId: String) {
@@ -361,19 +368,27 @@ class TunnelService : VpnService() {
                 }
 
                 if (!active) throw Cancelled()
-                var err = startCore("full")
-                if (err != null && active) {
-                    Log.w(TAG, "full config failed: $err")
-                    LogBook.warn("full config failed: $err")
-                    err = startCore("simple")
+                // اگر برای همین سرور قبلاً کانفیگ ساده جواب داده، از همان
+                // شروع می‌شود؛ وگرنه هر بار ۱۲ ثانیه با کانفیگ ناکارآمد
+                // منتظر می‌ماند و کاربر «وصل نمی‌شود» می‌بیند.
+                val order = when (goodMode[server.id]) {
+                    "simple" -> listOf("simple", "full", "plain")
+                    "plain" -> listOf("plain", "simple", "full")
+                    else -> listOf("full", "simple", "plain")
                 }
-                if (err != null && active) {
-                    Log.w(TAG, "simple config failed: $err")
-                    err = startCore("plain")
-                }
-                if (err != null) {
+                var usedMode = order.first()
+                var err: String? = null
+                for (mode in order) {
+                    if (!active) throw Cancelled()
+                    usedMode = mode
+                    err = startCore(mode)
+                    if (err == null) break
                     // خطای واقعی هسته در گزارش‌ها می‌ماند تا برای پشتیبانی
                     // قابل ارسال باشد؛ به کاربر پیام کوتاه نشان داده می‌شود.
+                    Log.w(TAG, "$mode config failed: $err")
+                    LogBook.warn("$mode config failed: $err")
+                }
+                if (err != null) {
                     LogBook.warn("all configs failed: $err")
                     throw IllegalStateException(err)
                 }
@@ -386,7 +401,7 @@ class TunnelService : VpnService() {
                 // سرورها «وصل نشد» گزارش شوند).
                 onConnected()
                 LogBook.add("VPN", "connected to ${server.name}")
-                verifyInBackground(server, p.fd, dns)
+                verifyInBackground(server, p.fd, dns, usedMode)
                 loop()
             } catch (_: Cancelled) {
                 // کاربر در حین اتصال «قطع» را زد؛ پیام خطا لازم نیست
@@ -452,14 +467,20 @@ class TunnelService : VpnService() {
      * «وصل» بلافاصله اعلام شده است؛ این‌جا فقط اگر تا ۱۲ ثانیه هیچ داده‌ای
      * از تونل رد نشود، یک بار کانفیگ ساده امتحان می‌شود. هیچ‌وقت اتصال را
      * قطع نمی‌کند تا سرور سالم به‌خاطر کندی شبکه «خراب» گزارش نشود.
+     *
+     * `usedMode` کانفیگی است که همین حالا اجرا شده؛ نتیجهٔ بررسی برای همان
+     * سرور ذخیره می‌شود تا اتصال بعدی مستقیم با کانفیگ کارآمد شروع شود.
      */
-    private fun verifyInBackground(server: Server, tunFd: Int, dns: String) {
+    private fun verifyInBackground(server: Server, tunFd: Int, dns: String, usedMode: String) {
         Thread({
             try {
                 if (!active) return@Thread
-                if (tunnelWorks(12_000)) return@Thread
+                if (tunnelWorks(12_000)) {
+                    goodMode[server.id] = usedMode
+                    return@Thread
+                }
                 if (!active) return@Thread
-                Log.w(TAG, "no traffic with the full config - trying the simple config")
+                Log.w(TAG, "no traffic with the $usedMode config - trying the simple config")
                 LogBook.warn("no traffic in 12s - simple retry")
                 try { XrayEngine.stop() } catch (_: Exception) { }
                 if (!active) return@Thread
@@ -468,6 +489,7 @@ class TunnelService : VpnService() {
                 } catch (t: Throwable) {
                     t.message ?: "کانفیگ ساخته نشد"
                 }
+                var mode = "simple"
                 if (err != null && active) {
                     LogBook.warn("simple retry failed: $err")
                     err = try {
@@ -475,13 +497,18 @@ class TunnelService : VpnService() {
                     } catch (t: Throwable) {
                         t.message ?: "کانفیگ ساخته نشد"
                     }
+                    mode = "plain"
                 }
                 if (err != null) {
                     LogBook.warn("plain retry failed: $err")
                     return@Thread
                 }
-                if (tunnelWorks(12_000)) LogBook.info("connected with the simple config")
-                else LogBook.warn("tunnel is up but no traffic passed")
+                if (tunnelWorks(12_000)) {
+                    goodMode[server.id] = mode
+                    LogBook.info("connected with the $mode config")
+                } else {
+                    LogBook.warn("tunnel is up but no traffic passed")
+                }
             } catch (_: Throwable) {
             }
         }, "ng-verify").apply { isDaemon = true; start() }
@@ -562,12 +589,17 @@ class TunnelService : VpnService() {
                 val (up, down) = traffic()
                 val now = System.currentTimeMillis()
                 val dt = ((now - prevAt).coerceAtLeast(1)) / 1000.0
+                // مجموع قبلی باید پیش از به‌روزرسانی گرفته شود؛ قبلاً
+                // مقایسه بعد از به‌روزرسانی انجام می‌شد و همیشه برابر بود،
+                // پس «داده رد شد» هیچ‌وقت ثبت نمی‌شد و برنامه هر ۹۰ ثانیه
+                // اتصال سالم را قطع و از نو وصل می‌کرد (حلقهٔ وصل/قطع).
+                val prevTotal = prevUp + prevDown
                 // سرعت فقط وقتی معنا دارد که شمارنده‌ها جلو رفته باشند
                 lastSpeedUp = ((up - prevUp).coerceAtLeast(0) / dt).toLong()
                 lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
                 prevUp = up; prevDown = down; prevAt = now
 
-                if (up + down > prevUp + prevDown) lastDataAt = now
+                if (up + down > prevTotal) lastDataAt = now
 
                 VpnState.traffic(up, down)
                 VpnState.speeds(lastSpeedUp, lastSpeedDown)
@@ -591,16 +623,23 @@ class TunnelService : VpnService() {
                 }
             }
 
-            // ترمیم خودکار: اگر ۹۰ ثانیه هیچ داده‌ای رد نشده باشد، یک بار
-            // (و حداکثر هر ۳ دقیقه) اتصال از نو ساخته می‌شود.
+            // ترمیم خودکار: «نبودِ ترافیک» به‌تنهایی یعنی خرابی نیست —
+            // وقتی گوشی بیکار است هیچ داده‌ای رد نمی‌شود. قبلاً همین حالت
+            // هر ۹۰ ثانیه اتصال سالم را قطع می‌کرد. حالا اول یک بررسی
+            // واقعی از داخل تونل انجام می‌شود و فقط اگر جواب نداد، اتصال
+            // از نو ساخته می‌شود (حداکثر هر ۳ دقیقه).
             val now2 = System.currentTimeMillis()
-            if (active && now2 - lastDataAt > 90_000 && now2 - lastHealAt > 180_000) {
+            if (active && now2 - lastDataAt > 120_000 && now2 - lastHealAt > 180_000) {
                 lastHealAt = now2
-                lastDataAt = now2
-                LogBook.warn("no traffic for 90s - reconnecting")
-                notifyText(getString(R.string.vpn_preparing))
-                reconnect()
-                return
+                if (tunnelWorks(6_000)) {
+                    // تونل سالم است؛ کاربر فقط کاری انجام نداده بود
+                    lastDataAt = System.currentTimeMillis()
+                } else if (active) {
+                    LogBook.warn("tunnel did not answer for 2min - reconnecting")
+                    notifyText(getString(R.string.vpn_preparing))
+                    reconnect()
+                    return
+                }
             }
 
             // نگهبان: اگر هسته بی‌صدا از کار افتاده باشد، دوباره وصل می‌شود

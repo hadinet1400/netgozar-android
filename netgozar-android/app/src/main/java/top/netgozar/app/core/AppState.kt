@@ -11,6 +11,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -1533,7 +1535,7 @@ object AppState {
             list.size > 8 -> 2
             else -> samples
         }
-        val gate = kotlinx.coroutines.sync.Semaphore(6)
+        val gate = Semaphore(6)
         val measured = kotlinx.coroutines.coroutineScope {
             list.map { srv ->
                 async(Dispatchers.IO) {
