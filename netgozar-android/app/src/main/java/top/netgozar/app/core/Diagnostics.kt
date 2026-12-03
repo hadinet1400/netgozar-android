@@ -200,7 +200,17 @@ object Diagnostics {
 
         val ok = steps.isNotEmpty() && steps.all { it.ok }
         val firstFail = steps.firstOrNull { !it.ok }
-        val summary = if (ok) "همه‌چیز درست است" else (firstFail?.title?.let { "مشکل در: $it" } ?: "بررسی نشد")
+        // جمع‌بندی باید به سؤال «مشکل از اینترنت من است یا از سرور؟» جواب بدهد
+        val summary = when {
+            ok -> "همه‌چیز درست است"
+            firstFail == null -> "بررسی نشد"
+            firstFail.title == "پیدا کردن آدرس سایت" -> "اینترنت یا DNS مشکل دارد"
+            firstFail.title == "اتصال به سرور" || firstFail.title == "پاسخ سرویس" ->
+                "اینترنت به سایت نمی‌رسد — فیلتر یا قطعی"
+            firstFail.title == "هستهٔ اتصال" -> "هستهٔ برنامه درست بارگذاری نشده"
+            firstFail.title == "سرور انتخاب‌شده" -> "اینترنت سالم است؛ سرور جواب نمی‌دهد"
+            else -> "مشکل در: ${firstFail.title}"
+        }
         return Report(ok, summary, steps)
     }
 
@@ -209,6 +219,7 @@ object Diagnostics {
         appendLine("NetGozar — گزارش عیب‌یابی")
         appendLine("نسخه: " + top.netgozar.app.BuildConfig.VERSION_NAME)
         appendLine("نتیجه: " + (if (rep.ok) "سالم" else "مشکل‌دار"))
+        appendLine("خلاصه: " + rep.summary)
         rep.steps.forEach { appendLine((if (it.ok) "✔ " else "✘ ") + it.title + " — " + it.detail) }
     }
 }
