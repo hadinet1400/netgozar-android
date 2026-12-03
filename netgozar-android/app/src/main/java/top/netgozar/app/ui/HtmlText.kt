@@ -55,6 +55,9 @@ private fun stripLangBadges(src: String): String {
         RegexOption.IGNORE_CASE
     )
     repeat(2) { out = re.replace(out, "") }
+    // گاهی «fa» به‌صورت متن سادهٔ ابتدای متن ذخیره شده است، نه داخل تگ
+    val head = Regex("^\\s*(fa|en|FA|EN|فا)\\s*(?:<br\\s*/?>|\n)")
+    head.find(out)?.let { out = out.substring(it.value.length) }
     return out
 }
 
