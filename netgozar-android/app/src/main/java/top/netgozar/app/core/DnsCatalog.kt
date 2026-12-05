@@ -80,6 +80,34 @@ object DnsCatalog {
         val second = Prefs.dnsSecondary.ifBlank { p.secondary }
         return listOf(first, second).filter { it.isNotBlank() }.distinct()
     }
+
+    /**
+     * DNSهای داخل ایران (رادار، شکن، الکترو، ۴۰۳، بگذر، شِلتر، هاست‌ایران،
+     * پیشگامان، شاتل، آسیاتک).
+     *
+     * این سرورها فقط از داخل ایران جواب می‌دهند: اگر پرس‌وجویشان از تونل
+     * (یعنی از خود سرور خارجی) فرستاده شود، هیچ پاسخی نمی‌آید. پس مسیر
+     * پرس‌وجو باید «مستقیم» باشد. برعکس، DNS خارجی مستقیم در ایران مسموم
+     * یا کند می‌شود و باید از تونل برود.
+     */
+    private val domesticIds = setOf(
+        "radar", "radar2", "electro-game", "403-game", "shecan", "electro",
+        "begzar", "403", "shelter", "hostiran", "pishgaman", "shatel", "asiatech"
+    )
+
+    /** آیا این آدرس IP یک DNS داخلی است؟ (مبنای انتخاب مسیر مستقیم/تونل) */
+    fun isDomestic(addr: String): Boolean {
+        val a = addr.trim()
+        if (a.isEmpty()) return false
+        return all.any { it.id in domesticIds && (it.primary == a || it.secondary == a) }
+    }
+
+    /** همهٔ IPهای DNS داخلی فهرست؛ برای قاعدهٔ «پورت ۵۳ داخلی مستقیم» */
+    fun domesticIps(): List<String> =
+        all.filter { it.id in domesticIds }
+            .flatMap { listOf(it.primary, it.secondary) }
+            .filter { it.isNotBlank() }
+            .distinct()
 }
 
 /**

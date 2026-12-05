@@ -91,6 +91,8 @@ class TunnelService : VpnService() {
     private var lastReportAt = 0L
     @Volatile private var lastSpeedUp = 0L
     @Volatile private var lastSpeedDown = 0L
+    /** هسته در حال بسته/باز شدن است (بررسی پس‌زمینه)؛ نگهبان صبر می‌کند */
+    @Volatile private var swapping = false
     // عدد پایهٔ شمارندهٔ سیستم در لحظهٔ اتصال
     @Volatile private var baseRx = -1L
     @Volatile private var baseTx = -1L
@@ -310,9 +312,15 @@ class TunnelService : VpnService() {
                     .setMtu(1500)
                     .addAddress("10.10.0.2", 32)
                     .addRoute("0.0.0.0", 0)
-                    .addAddress("fd00::2", 128)
-                    .addRoute("::", 0)
                     .setBlocking(false)
+                // IPv6 فقط وقتی روشن است که کاربر بخواهد. اگر تونل IPv6
+                // داشته باشد ولی شبکه/سرور آن را رد نکند، برنامه‌ها اول
+                // IPv6 را امتحان می‌کنند و چند ثانیه و иногда برای همیشه
+                // معطل می‌مانند؛ نتیجه «وصل است ولی کاری نمی‌کند».
+                if (Prefs.ipv6) {
+                    builder.addAddress("fd00::2", 128)
+                    builder.addRoute("::", 0)
+                }
                 // DNS گوشی فقط وقتی تغییر می‌کند که کاربر نخواسته باشد «بدون تغییر» بماند
                 if (Prefs.dnsMode != "off") {
                     DnsCatalog.tcpDns().forEach { ip ->
@@ -321,6 +329,10 @@ class TunnelService : VpnService() {
                 }
                 // انتخاب برنامه‌ها: اگر کاربر چند برنامه را انتخاب کرده باشد،
                 // فقط همان‌ها از تونل عبور می‌کنند؛ وگرنه همه به‌جز خود برنامه.
+                // ترافیک خود برنامه داخل تونل می‌ماند تا بررسی سلامت تونل
+                // (tunnelWorks) و پینگ‌ها واقعی باشند و برنامه بتواند
+                // خرابی تونل را بفهمد؛ اگر بیرون بماند، تست‌ها همیشه
+                // «موفق» می‌شوند و اتصال خراب هرگز ترمیم نمی‌شود.
                 val allowed = Prefs.allowedApps
                 if (allowed.isNotEmpty()) {
                     val set = allowed + packageName
@@ -473,6 +485,10 @@ class TunnelService : VpnService() {
      */
     private fun verifyInBackground(server: Server, tunFd: Int, dns: String, usedMode: String) {
         Thread({
+            // در طول این تابع هسته یک بار بسته و دوباره باز می‌شود؛ نگهبانِ
+            // حلقه نباید در همین فاصله وضعیت «خاموش» ببیند و اتصال را از نو
+            // بسازد (دو رشته هم‌زمان هسته را دست‌کاری می‌کردند).
+            swapping = true
             try {
                 if (!active) return@Thread
                 if (tunnelWorks(12_000)) {
@@ -510,6 +526,8 @@ class TunnelService : VpnService() {
                     LogBook.warn("tunnel is up but no traffic passed")
                 }
             } catch (_: Throwable) {
+            } finally {
+                swapping = false
             }
         }, "ng-verify").apply { isDaemon = true; start() }
     }
@@ -646,7 +664,9 @@ class TunnelService : VpnService() {
             val now = System.currentTimeMillis()
             if (now - lastWatchdog >= 12_000) {
                 lastWatchdog = now
-                if (active) {
+                // اگر همین حالا بررسی پس‌زمینه هسته را بسته تا کانفیگ
+                // دیگری را امتحان کند، «خاموش» دیدنِ گذرا طبیعی است.
+                if (active && !swapping) {
                     // null یعنی «وضعیت معلوم نشد» (هسته دیر جواب داد)؛
                     // فقط خاموشی قطعی باعث اتصال دوباره می‌شود.
                     if (XrayEngine.running() == false) {

@@ -213,6 +213,23 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
         }
 
+        // ---- شبکه ----
+        NgCard(title = if (en) "Network" else "شبکه", icon = Icons.Filled.Cloud) {
+            var v6 by remember { mutableStateOf(Prefs.ipv6) }
+            SwitchRow(if (en) "IPv6 in the tunnel" else "IPv6 داخل تونل", v6) {
+                v6 = it; Prefs.ipv6 = it
+            }
+            Text(
+                if (en) "Off is safer: when the tunnel carries IPv6 but the network or server doesn't, " +
+                    "apps wait on IPv6 first and look stuck. Turn on only if your network supports it and " +
+                    "the server is reachable over IPv6."
+                else "خاموش‌بودن مطمئن‌تر است: اگر تونل IPv6 داشته باشد ولی شبکه یا سرور آن را رد نکند، " +
+                    "برنامه‌ها اول IPv6 را امتحان می‌کنند و گیر می‌کنند. فقط وقتی روشن کن که شبکه‌ات " +
+                    "IPv6 دارد و سرور هم از مسیر IPv6 در دسترس است.",
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+        }
+
         // ---- قفل برنامه ----
         NgCard(title = if (en) "App lock" else "قفل برنامه", icon = Icons.Filled.Lock) {
             var lockOn by remember { mutableStateOf(AppLock.enabled()) }

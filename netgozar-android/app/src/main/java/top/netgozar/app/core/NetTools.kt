@@ -113,6 +113,7 @@ object NetTools {
         o.put("irDirect", Prefs.irDirect)
         o.put("muxEnabled", Prefs.muxEnabled)
         o.put("muxConcurrency", Prefs.muxConcurrency)
+        o.put("ipv6", Prefs.ipv6)
         o.put("rulesDirect", Prefs.rulesDirect)
         o.put("rulesProxy", Prefs.rulesProxy)
         o.put("rulesBlock", Prefs.rulesBlock)
@@ -150,6 +151,7 @@ object NetTools {
         if (o.has("irDirect")) Prefs.irDirect = o.optBoolean("irDirect", true)
         if (o.has("muxEnabled")) Prefs.muxEnabled = o.optBoolean("muxEnabled", false)
         if (o.has("muxConcurrency")) Prefs.muxConcurrency = o.optInt("muxConcurrency", 8)
+        if (o.has("ipv6")) Prefs.ipv6 = o.optBoolean("ipv6", false)
         o.optString("rulesDirect", "").let { if (it.isNotBlank()) Prefs.rulesDirect = it }
         o.optString("rulesProxy", "").let { if (it.isNotBlank()) Prefs.rulesProxy = it }
         o.optString("rulesBlock", "").let { if (it.isNotBlank()) Prefs.rulesBlock = it }
