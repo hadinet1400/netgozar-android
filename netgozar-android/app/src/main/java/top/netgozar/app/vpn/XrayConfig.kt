@@ -22,26 +22,37 @@ object XrayConfig {
         cfg.put("log", JSONObject().put("loglevel", "warning"))
 
         // ---- ورودی TUN ----
+        // نام و mtu دقیقاً همان چیزی است که خود Xray می‌خواند (proxy/tun).
+        // sniffing دامنه را از HTTPS و HTTP و QUIC بیرون می‌کشد؛ بدون آن
+        // مقصد فقط IP است و قاعده‌های دامنه‌ای (ایرانی/تحریمی) هرگز
+        // مطابقت نمی‌کنند.
         val inbound = JSONObject()
             .put("tag", "tun-in")
             .put("protocol", "tun")
-            .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))
+            .put("settings", JSONObject()
+                .put("name", "xray0")
+                .put("mtu", 1500))
             .put("sniffing", JSONObject()
                 .put("enabled", true)
-                .put("destOverride", JSONArray().put("http").put("tls")))
+                .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
         cfg.put("inbounds", JSONArray().put(inbound))
 
         // ---- خروجی‌ها ----
         val outs = JSONArray()
         outs.put(proxyOutboundFor(s))
-        outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+        // خروجی مستقیم: مقصدهای دامنه‌ای را با خود Xray و از روی DNS
+        // تنظیم‌شده resolve می‌کند؛ قبلاً resolver سیستم (که هنگام اتصال
+        // عوض می‌شود) استفاده می‌شد و ممکن بود مسموم یا کند باشد.
+        outs.put(JSONObject()
+            .put("tag", "direct")
+            .put("protocol", "freedom")
+            .put("settings", JSONObject().put("domainStrategy", "UseIPv4")))
         outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
-        val dnsServers = dnsList()
-        outs.put(JSONObject().put("tag", "dns-out").put("protocol", "dns")
-            .put("settings", JSONObject().put("address", dnsServers.firstOrNull() ?: "1.1.1.1").put("network", "udp")))
         cfg.put("outbounds", outs)
 
         // ---- DNS داخلی ----
+        // فقط برای resolve کردن مقصدهای «مستقیم» و ساخت کانفیگ پروکسی
+        // استفاده می‌شود؛ پرس‌وجوی خود گوشی از مسیریابی پایین می‌رود.
         val dns = JSONObject()
         val servers = JSONArray()
         // اگر برای بازی‌ها DNS جدا انتخاب شده، پرس‌وجوی دامنه‌های بازی از آن برود
@@ -54,7 +65,7 @@ object XrayConfig {
                     .put("domains", JSONArray(gDomains)))
             }
         }
-        dnsServers.forEach { servers.put(it) }
+        dnsList().forEach { servers.put(it) }
         dns.put("servers", servers)
         dns.put("queryStrategy", "UseIPv4")
         cfg.put("dns", dns)
@@ -85,11 +96,35 @@ object XrayConfig {
         cfg.put("inbounds", JSONArray().put(JSONObject()
             .put("tag", "tun-in")
             .put("protocol", "tun")
-            .put("settings", JSONObject().put("name", "tun0").put("mtu", 1500))))
+            .put("settings", JSONObject()
+                .put("name", "xray0")
+                .put("mtu", 1500))
+            .put("sniffing", JSONObject()
+                .put("enabled", true)
+                .put("destOverride", JSONArray().put("http").put("tls").put("quic")))))
         cfg.put("outbounds", JSONArray()
             .put(proxyOutboundFor(target, noMux = true))
-            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+            .put(JSONObject()
+                .put("tag", "direct")
+                .put("protocol", "freedom")
+                .put("settings", JSONObject().put("domainStrategy", "UseIPv4")))
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
+        // بدون هیچ قاعده‌ای همه‌چیز از پروکسی می‌رود؛ فقط شبکهٔ محلی و
+        // DNS داخلی (که از بیرون ایران جواب نمی‌دهد) مستقیم می‌مانند.
+        val rules = JSONArray()
+            .put(JSONObject().put("type", "field")
+                .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12")
+                    .put("192.168.0.0/16").put("169.254.0.0/16")
+                    .put("127.0.0.0/8"))
+                .put("outboundTag", "direct"))
+        val domesticDns = dnsList().filter { DnsCatalog.isDomestic(it) }
+        if (domesticDns.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("ip", JSONArray(domesticDns))
+                .put("port", 53)
+                .put("outboundTag", "direct"))
+        }
+        cfg.put("routing", JSONObject().put("domainStrategy", "AsIs").put("rules", rules))
         return cfg.toString()
     }
 
@@ -121,11 +156,32 @@ object XrayConfig {
         val rules = JSONArray()
         val smart = Prefs.routingMode != "global"
 
-        // DNS تونل
+        // شبکهٔ محلی همیشه مستقیم — باید قبل از قاعدهٔ DNS بیاید تا DNS
+        // مودم/شبکهٔ محلی (مثلاً 192.168.1.1) از تونل نرود.
         rules.put(JSONObject().put("type", "field")
-            .put("inboundTag", JSONArray().put("tun-in"))
+            .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12")
+                .put("192.168.0.0/16").put("169.254.0.0/16")
+                .put("127.0.0.0/8"))
+            .put("outboundTag", "direct"))
+
+        // ---- DNS ----
+        // پرس‌وجوهای DNS گوشی باید از داخل تونل بروند: در ایران پاسخ
+        // DNS خارجی که مستقیم پرسیده شود مسموم می‌شود و برنامه‌ها هم
+        // «وصل نمی‌شوند» حتی وقتی تونل سالم است. قبلاً یک خروجی dns با
+        // آدرس ثابت 1.1.1.1 ساخته می‌شد که همین کار را نمی‌کرد و
+        // پرس‌وجو مستقیم و از شبکهٔ محلی می‌رفت.
+        // فقط DNSهای داخل ایران مستقیم می‌مانند؛ آن‌ها از بیرون ایران
+        // جواب نمی‌دهند.
+        val domestic = DnsCatalog.domesticIps()
+        if (domestic.isNotEmpty()) {
+            rules.put(JSONObject().put("type", "field")
+                .put("ip", JSONArray(domestic))
+                .put("port", 53)
+                .put("outboundTag", "direct"))
+        }
+        rules.put(JSONObject().put("type", "field")
             .put("port", 53)
-            .put("outboundTag", "dns-out"))
+            .put("outboundTag", "proxy"))
 
         // QUIC مسدود (اگر کاربر خواسته) — جلوگیری از افت سرعت در بعضی شبکه‌ها
         if (Prefs.blockQuic) {
@@ -133,13 +189,6 @@ object XrayConfig {
                 .put("network", "udp").put("port", 443)
                 .put("outboundTag", "block"))
         }
-
-        // شبکهٔ محلی همیشه مستقیم
-        rules.put(JSONObject().put("type", "field")
-            .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12")
-                .put("192.168.0.0/16").put("169.254.0.0/16")
-                .put("127.0.0.0/8"))
-            .put("outboundTag", "direct"))
 
         if (!smart) {
             rules.put(JSONObject().put("type", "field")

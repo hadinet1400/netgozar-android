@@ -182,6 +182,18 @@ object Prefs {
         get() = s().getBoolean("kill_switch", false)
         set(v) = s().edit().putBoolean("kill_switch", v).apply()
 
+    /**
+     * IPv6 روی تونل. پیش‌فرض خاموش است.
+     *
+     * اگر تونل آدرس و مسیر IPv6 داشته باشد ولی شبکه/سرور IPv6 را رد نکند،
+     * برنامه‌ها ابتدا IPv6 را امتحان می‌کنند، جواب نمی‌گیرند و چند ثانیه
+     * معطل می‌مانند؛ نتیجه «وصل است ولی کاری نمی‌کند» می‌شود. به همین دلیل
+     * مثل v2rayNG فقط وقتی روشن می‌شود که کاربر خودش بخواهد.
+     */
+    var ipv6: Boolean
+        get() = s().getBoolean("ipv6", false)
+        set(v) = s().edit().putBoolean("ipv6", v).apply()
+
     var notifyNew: Boolean
         get() = s().getBoolean("notify_new", true)
         set(v) = s().edit().putBoolean("notify_new", v).apply()

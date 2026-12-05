@@ -85,7 +85,7 @@ TASK="${1:-assembleDebug}"
 echo "build: $TASK"
 chmod +x gradlew
 # سرور Maven گاهی درخواست‌ها را موقتاً محدود می‌کند (429 Too Many Requests).
-# یک تلاش مجدد با فاصله، این خطای گذرا را می‌پوشاند. خطای واقعی کد باز هم
+# یک تلاش مجدد با فاصله، این خطای گذرا را می‌پوشاند؛ خطای واقعی کد باز هم
 # در تلاش دوم شکست می‌خورد و گزارش می‌شود.
 if ! ./gradlew "$TASK" --no-daemon --stacktrace; then
   echo "first attempt failed - retrying once in 30s"
