@@ -419,9 +419,9 @@ fun HelpScreen(ui: AppState.Ui) {
             "«افزودن سرور» برای لینک vless/vmess/trojan و «لینک اشتراک» برای آدرس اشتراک است. «ورود QR» دوربین را باز می‌کند و پایین آن دکمهٔ گالری دارد. «تست همه» پینگ همه را می‌گیرد و سریع‌ترین را انتخاب می‌کند.",
             "Add server for vless/vmess/trojan links, Subscription link for a sub URL. Add QR opens the camera with a gallery button at the bottom. Test all pings every server and picks the fastest."
         ),
-        tr("اشتراک من", "My plan") to tr(
-            "سریال را اینجا وارد یا بازیابی کن (با شمارهٔ موبایل). خرید و تمدید هم همین‌جاست: پلن را انتخاب کن، شمارهٔ موبایل و عکس رسید را بفرست. تا مدیر تأیید نکند حجمی فعال نمی‌شود.",
-            "Enter or recover your serial here (by phone). Buy and renew are here too: pick a plan, enter your mobile number and send the receipt photo. Nothing activates before the admin approves."
+        tr("بدون اشتراک", "No subscription") to tr(
+            "این نسخه حساب، سریال و خرید ندارد. سرورها را از تب «سرورها» با لینک، لینک اشتراک یا کد QR اضافه کن؛ برای اتصال امروز فقط همین کافی است.",
+            "This version has no account, serial or checkout. Add servers from the Servers tab by link, subscription link or QR code; that is all you need to connect."
         ),
         tr("ابزارها", "Tools") to tr(
             "سنجش کامل شبکه، تست دسترسی سایت‌ها، انتخاب بهترین DNS، بررسی دامنه، دانلود از سایت تحریمی، امنیت و پشتیبانی همه در این تب هستند.",

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Speed
@@ -186,9 +187,9 @@ private fun WelcomeStep(en: Boolean) {
             ),
             Triple(
                 Icons.Filled.VpnKey,
-                if (en) "Free 1 GB on first install" else "۱ گیگ هدیهٔ نصب اول",
-                if (en) "No purchase needed to try. Add a serial or subscription link anytime."
-                else "برای شروع لازم نیست چیزی بخری؛ هر وقت خواستی سریال یا لینک اشتراک اضافه کن."
+                if (en) "No account, no subscription" else "بدون حساب و بدون اشتراک",
+                if (en) "Nothing to buy or activate. Add your server link or QR code and connect."
+                else "چیزی برای خرید یا فعال‌سازی نیست؛ لینک یا کد QR سرورت را اضافه کن و وصل شو."
             ),
             Triple(
                 Icons.Filled.Shield,
@@ -282,10 +283,10 @@ private fun TourStep(en: Boolean) {
             "Add servers by link, QR or subscription. Test all pings and picks the fastest. Starred servers appear at the top."
         ),
         TourItem(
-            Icons.Filled.ShoppingCart,
-            "۳) اشتراک و خرید", "3) Plan & purchase",
-            "در تب «اشتراک من» سریال را وارد یا بازیابی کن و پلن بخر. تا مدیر تأیید نکند حجمی فعال نمی‌شود.",
-            "In My plan enter or recover your serial and buy a plan. Nothing activates before the admin approves."
+            Icons.Filled.Security,
+            "۳) بدون اشتراک", "3) No subscription",
+            "برنامه حساب و سریال ندارد. سرورها را خودت با لینک یا QR اضافه می‌کنی و همه‌چیز روی گوشی خودت می‌ماند.",
+            "The app has no account or serial. You add servers by link or QR and everything stays on your phone."
         ),
         TourItem(
             Icons.Filled.Speed,

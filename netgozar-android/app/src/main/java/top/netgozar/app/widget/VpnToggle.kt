@@ -70,7 +70,8 @@ object VpnToggle {
             return
         }
         if (Prefs.selected() == null) { openApp(ctx); return }
-        if (needsConsent(ctx)) { openApp(ctx); return }
+        // حالت روت اجازهٔ VPN نمی‌خواهد
+        if (!Prefs.rootMode && needsConsent(ctx)) { openApp(ctx); return }
         startTunnel(ctx)
     }
 

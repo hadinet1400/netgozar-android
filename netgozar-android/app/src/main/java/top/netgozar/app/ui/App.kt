@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -74,7 +73,6 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     HOME("DASHBOARD", "خانه", "Home"),
     SERVERS("SERVERS", "سرورها", "Servers"),
     SHOP("TOOLS", "ابزارها", "Tools"),
-    ACCOUNT("ACCOUNT", "اشتراک من", "My plan"),
     NOTICES("NOTICES", "اعلان‌ها", "Notices"),
     MORE("MORE", "بیشتر", "More"),
     DNS("DNS", "DNS", "DNS"),
@@ -94,7 +92,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download");
 
     val title: String get() = if (Lang.isEn()) titleEn else titleFa
-    val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == ACCOUNT || this == MORE
+    val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == MORE
 }
 
 private data class Tab(val page: Page, val icon: ImageVector, val label: Int)
@@ -174,7 +172,6 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
         Tab(Page.HOME, Icons.Filled.Home, R.string.nav_home),
         Tab(Page.SERVERS, Icons.Filled.Dns, R.string.nav_servers),
         Tab(Page.SHOP, Icons.Filled.Build, R.string.nav_tools),
-        Tab(Page.ACCOUNT, Icons.Filled.VpnKey, R.string.nav_account),
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
 
@@ -235,12 +232,10 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
                     Page.HOME -> HomeScreen(
                         ui, vpn, onToggleVpn,
                         onGoServers = { go(Page.SERVERS) },
-                        onGoAccount = { go(Page.ACCOUNT) },
                         onToggleDnsOnly = onToggleDnsOnly
                     )
                     Page.SERVERS -> ServersScreen(ui)
                     Page.SHOP -> ShopScreen(ui, onOpen = { go(it) })
-                    Page.ACCOUNT -> AccountScreen(ui, onOpen = { go(it) })
                     Page.NOTICES -> NoticesScreen(ui)
                     Page.MORE -> MoreScreen(ui) { go(it) }
                     Page.DNS -> DnsScreen(ui)
@@ -319,10 +314,6 @@ private fun TopBar(
                 maxLines = 1, modifier = Modifier.weight(1f)
             )
             if (!sub) {
-                if (ui.plan.active) {
-                    StatusChip(if (en) "Active" else "فعال", NG.Ok, compact = true)
-                    Spacer(Modifier.width(5.dp))
-                }
                 when {
                     vpn.running -> StatusChip(if (en) "On" else "وصل", NG.Ok, compact = true)
                     vpn.connecting -> StatusChip("…", NG.Amber, compact = true)

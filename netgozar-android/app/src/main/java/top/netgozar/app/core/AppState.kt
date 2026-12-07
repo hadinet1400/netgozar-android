@@ -33,15 +33,6 @@ data class NetCheck(
 /** یک ردیف از تست دسترسی سایت‌ها */
 data class SitePingRow(val label: String, val host: String, val ok: Boolean, val ms: Long)
 
-/** پیش‌نویس خرید: تا پیش از تأیید مدیر هیچ چیزی فعال نمی‌شود */
-data class Checkout(
-    val planId: Int,
-    val gb: Double,
-    val days: Int,
-    val amount: Int,
-    val title: String
-)
-
 /** وضعیت مشترک برنامه؛ همهٔ درخواست‌های شبکه روی Dispatchers.IO اجرا می‌شوند */
 object AppState {
     data class Ui(
@@ -49,7 +40,6 @@ object AppState {
         val selectedId: String = "",
         val groups: List<String> = emptyList(),
         val collapsed: Set<String> = emptySet(),
-        val plan: PlanState = PlanState(),
         val notices: List<Notice> = emptyList(),
         val unread: Int = 0,
         val noticesError: String = "",
@@ -62,26 +52,11 @@ object AppState {
         val pingLoss: Map<String, Int> = emptyMap(),
         val pinging: Boolean = false,
         val busy: String = "",
-        val loadingPlan: Boolean = false,
         val loadingSub: Boolean = false,
+        /** «اتصال هوشمند» در جریان است */
+        val smartBusy: Boolean = false,
         val coreReady: Boolean = false,
         val siteInfo: Api.SiteInfo = Api.SiteInfo(),
-        /** لینک کوتاه اشتراک همین دستگاه؛ خالی یعنی سرور هنوز پشتیبانی نمی‌کند */
-        val subLink: String = "",
-        // ---- فروشگاه ----
-        val catalog: Catalog = Catalog(),
-        val loadingCatalog: Boolean = false,
-        val orders: List<Order> = emptyList(),
-        val loadingOrders: Boolean = false,
-        val activeOrder: Orders.Created? = null,
-        val sendingReceipt: Boolean = false,
-        /** پنجرهٔ خرید: انتخاب پلن، شمارهٔ موبایل و رسید */
-        val checkout: Checkout? = null,
-        val checkoutBusy: Boolean = false,
-        val checkoutError: String = "",
-        // ---- هدیهٔ نصب ----
-        val showTrialBanner: Boolean = false,
-        val trialGb: Double = 1.0,
         // ---- پایداری اینترنت ----
         val stability: NetQuality.Result? = null,
         val stabilityDns: Long = -1L,
@@ -92,7 +67,6 @@ object AppState {
         val ticketsLoading: Boolean = false,
         val ticketBusy: Boolean = false,
         val ticketUnread: Int = 0,
-        val recoverBusy: Boolean = false,
         // ---- عیب‌یابی / تست / لاگ ----
         val diag: Diagnostics.Report? = null,
         val diagnosing: Boolean = false,
@@ -165,9 +139,7 @@ object AppState {
                 logs = LogBook.list(),
                 notices = visibleNotices(Prefs.noticeCache(), Prefs.hasSerial),
                 noticesAt = Prefs.notesAt,
-                coreReady = top.netgozar.app.vpn.XrayEngine.availableCached(),
-                showTrialBanner = Prefs.trialBanner,
-                trialGb = 1.0
+                coreReady = top.netgozar.app.vpn.XrayEngine.availableCached()
             )
         }
         recountUnread()
@@ -177,57 +149,36 @@ object AppState {
             val ok = try { top.netgozar.app.vpn.XrayEngine.available() } catch (_: Throwable) { false }
             upd { it.copy(coreReady = ok) }
         }
-        refreshPlan(quiet = true)
         refreshNotices(manual = false)
         scope.launch {
             val info = Api.siteInfo()
             upd { it.copy(siteInfo = info) }
         }
-        upd { it.copy(subLink = Prefs.shortSubLink) }
-        refreshSubLink()
         refreshIp()
         loadActiveDns()
         loadSanctionSites()
-        // مشخصات دستگاه در پنل سایت ثبت می‌شود تا مدیر بتواند اعلان/سرور بفرستد
-        scope.launch {
-            Prefs.launchCount = Prefs.launchCount + 1
-            try { Api.registerDevice() } catch (_: Throwable) { }
-        }
-        // هدیهٔ نصب: هر دستگاه یک بار
-        ensureTrial()
+        Prefs.launchCount = Prefs.launchCount + 1
+        cleanupRootRules()
         // تیکت‌های پشتیبانی و پاسخ‌های خوانده‌نشده
         loadTickets()
     }
 
     /**
-     * هدیهٔ ۱ گیگ برای نصب تازه.
-     * فقط وقتی سریال نداریم اجرا می‌شود؛ سرور هم برای هر دستگاه فقط یک بار می‌دهد.
+     * اگر اجرای قبلی در حالت روت بود و اکنون هیچ اتصالی برقرار نیست،
+     * قواعد iptables جا‌مانده پاک می‌شوند.
+     *
+     * بدون این کار، اگر برنامه/سرویس هنگام اتصال کشته شود، ترافیک گوشی
+     * تا ری‌استارت بعدی قطع می‌ماند.
      */
-    fun ensureTrial() {
-        if (Prefs.hasSerial || Prefs.trialDone) return
+    private fun cleanupRootRules() {
+        if (!Prefs.rootActive) return
         scope.launch {
-            try {
-                val t = Api.appTrial()
-                if (!Prefs.SERIAL_RE.matches(t.serial)) return@launch
-                Prefs.serial = t.serial
-                Prefs.trialDone = true
-                // اگر خودمان تازه گرفتیم، بنر خوش‌آمد نمایش داده می‌شود
-                if (!t.existing) {
-                    Prefs.trialBanner = true
-                    LogBook.info("trial issued: ${t.gb}GB")
-                }
-                upd { it.copy(showTrialBanner = Prefs.trialBanner, trialGb = t.gb.coerceAtLeast(1.0)) }
-                refreshPlan(quiet = true)
-                refreshSub(silent = true)
-            } catch (e: Exception) {
-                LogBook.warn("trial failed: ${e.message}")
-            }
+            // اتصال در جریان است؟ دست نزن
+            if (top.netgozar.app.vpn.VpnState.flow.value.running) return@launch
+            top.netgozar.app.vpn.RootNat.clear()
+            Prefs.rootActive = false
+            LogBook.warn("stale root rules were cleared")
         }
-    }
-
-    fun dismissTrialBanner() {
-        Prefs.trialBanner = false
-        upd { it.copy(showTrialBanner = false) }
     }
 
     /**
@@ -494,7 +445,6 @@ object AppState {
         val en = Lang.isEn()
         val b = StringBuilder()
         b.appendLine(if (en) "NetGozar network report" else "گزارش شبکهٔ NetGozar")
-        b.appendLine("serial: " + Prefs.serial.ifBlank { "—" })
         b.appendLine("network: " + NetTools.activeNetworkName())
         b.appendLine("dns: " + (ui.activeDns.joinToString(", ").ifBlank { "—" }))
         b.appendLine("tunnel: " + if (top.netgozar.app.vpn.VpnState.flow.value.running) "on" else "off")
@@ -631,7 +581,6 @@ object AppState {
             .put("version", top.netgozar.app.BuildConfig.VERSION_NAME)
             .put("android", android.os.Build.VERSION.RELEASE ?: "")
             .put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
-            .put("serial", Prefs.serial)
             .put("logs", logs)
             .toString()
         sendTicket(
@@ -642,193 +591,11 @@ object AppState {
         )
     }
 
-    /* ---------------- بازیابی سریال ---------------- */
-
-    fun recoverSerial(phone: String, email: String = "") {
-        if (flow.value.recoverBusy) return
-        val p = normalizePhone(phone)
-        val em = email.trim().lowercase()
-        if (p.isEmpty() && em.isEmpty()) {
-            toast(if (Lang.isEn()) "Enter your mobile number or email" else "شمارهٔ موبایل یا ایمیل خرید را بزن")
-            return
-        }
-        if (em.isNotEmpty() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(em)) {
-            toast(if (Lang.isEn()) "Enter a valid email" else "ایمیل معتبر نیست")
-            return
-        }
-        upd { it.copy(recoverBusy = true) }
-        scope.launch {
-            try {
-                val serial = Api.recoverSerial(p, em)
-                Prefs.serial = serial
-                if (p.isNotEmpty()) Prefs.phone = p
-                upd { it.copy(recoverBusy = false) }
-                toast(if (Lang.isEn()) "Serial recovered" else "سریال بازیابی شد")
-                refreshPlan(quiet = true)
-                refreshSub()
-            } catch (e: Exception) {
-                upd { it.copy(recoverBusy = false) }
-                toast(e.message ?: (if (Lang.isEn()) "Not found" else "پیدا نشد"))
-            }
-        }
-    }
-
     /* ---------------- زبان ---------------- */
 
     fun setLang(code: String) {
         Prefs.language = code
         upd { it.copy(lang = Prefs.language) }
-    }
-
-    /* ---------------- سریال و اشتراک ---------------- */
-
-    fun activate(raw: String) {
-        val serial = raw.trim().uppercase().replace(" ", "")
-        if (!Prefs.SERIAL_RE.matches(serial)) {
-            toast(if (Lang.isEn()) "Serial format is not valid (NG-XXXX-XXXX-XXXX)" else "فرمت سریال درست نیست (نمونه: NG-A1B2-C3D4-E5F6)")
-            return
-        }
-        upd { it.copy(loadingPlan = true) }
-        scope.launch {
-            try {
-                Api.activate(serial, Prefs.machineId)
-                Prefs.serial = serial
-                val plan = Api.status(serial, Prefs.machineId)
-                upd { it.copy(plan = plan, loadingPlan = false) }
-                toast(if (Lang.isEn()) "Serial activated" else "سریال با موفقیت فعال شد")
-                refreshSub()
-                refreshSubLink()
-                refreshNotices(manual = false)
-            } catch (e: Exception) {
-                upd { it.copy(loadingPlan = false, plan = PlanState(active = false, serial = serial, reason = e.message.orEmpty())) }
-                toast(e.message ?: "خطا")
-            }
-        }
-    }
-
-    /** ساخت سریال رایگان با شمارهٔ موبایل و فعال‌سازی خودکار */
-    fun createSerial(phone: String, name: String = "") {
-        if (flow.value.busy.isNotEmpty()) return
-        val clean = phone.filter(Char::isDigit)
-        if (clean.length < 10) {
-            toast(if (Lang.isEn()) "Enter a valid phone number" else "شمارهٔ موبایل را درست وارد کن")
-            return
-        }
-        upd { it.copy(loadingPlan = true) }
-        scope.launch {
-            try {
-                val serial = Orders.createSerial(clean, name)
-                Prefs.serial = serial
-                val plan = try { Api.status(serial, Prefs.machineId) } catch (_: Exception) {
-                    PlanState(active = true, serial = serial)
-                }
-                upd { it.copy(plan = plan, loadingPlan = false) }
-                LogBook.info("serial created")
-                toast(if (Lang.isEn()) "Serial created and activated" else "سریال ساخته و فعال شد")
-                refreshSub()
-                refreshSubLink()
-            } catch (e: Exception) {
-                upd { it.copy(loadingPlan = false) }
-                toast(e.message ?: "ساخت سریال ناموفق بود")
-            }
-        }
-    }
-
-    fun refreshPlan(quiet: Boolean = false) {
-        val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) {
-            upd { it.copy(plan = PlanState(active = false)) }
-            return
-        }
-        if (!quiet) upd { it.copy(loadingPlan = true) }
-        scope.launch {
-            try {
-                val plan = Api.status(serial, Prefs.machineId)
-                upd { it.copy(plan = plan, loadingPlan = false) }
-            } catch (e: Exception) {
-                val cached = flow.value.plan
-                upd {
-                    it.copy(
-                        loadingPlan = false,
-                        plan = if (cached.active) cached.copy(offline = true)
-                        else PlanState(active = false, serial = serial, reason = e.message.orEmpty())
-                    )
-                }
-            }
-        }
-    }
-
-    fun refreshSub(silent: Boolean = false) {
-        val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) {
-            if (!silent) toast(if (Lang.isEn()) "Activate a serial first" else "اول سریال را فعال کن")
-            return
-        }
-        upd { it.copy(loadingSub = true) }
-        scope.launch {
-            try {
-                var sub = Api.subscription(serial, Prefs.machineId)
-                // اگر اشتراک کاربر خالی بود، سرورهای پیش‌فرض سایت را بردار
-                // تا کاربری که سریال/اشتراک خریده بدون هیچ لینکی نماند.
-                if (sub.links.isEmpty()) {
-                    val fallback = try { Api.defaultServers() } catch (_: Exception) { emptyList() }
-                    if (fallback.isNotEmpty()) {
-                        sub = Api.SubResult(fallback, sub.info, false, "")
-                    } else {
-                        upd { it.copy(loadingSub = false) }
-                        toast(sub.note.ifBlank { if (Lang.isEn()) "No servers in subscription" else "سروری در اشتراک نیست" })
-                        return@launch
-                    }
-                }
-                val old = Prefs.servers()
-                val favKeys = old.filter { it.favorite }.map { it.key() }.toSet()
-                val groupByKey = old.associate { it.key() to it.group }
-                // هر اشتراک گروه خودش را دارد تا با سرورهای دیگر قاطی نشود
-                // نام پایدار تا هر بروزرسانی گروه تکراری نسازد
-                val subGroup = "اشتراک"
-                Prefs.addGroup(subGroup)
-                val merged = mutableListOf<Server>()
-                var unparsed = 0
-                sub.links.forEach { link ->
-                    val s = Links.parse(link)
-                    if (s == null) { unparsed++; return@forEach }
-                    val k = s.key()
-                    val prev = old.firstOrNull { it.key() == k }
-                    s.id = prev?.id ?: s.id
-                    s.favorite = prev?.favorite ?: favKeys.contains(k)
-                    // سرور تازه در گروه همان اشتراک می‌رود؛ سرور قبلی گروه خودش را نگه می‌دارد
-                    s.group = prev?.group?.takeIf { it.isNotBlank() } ?: subGroup
-                    s.fromSub = true
-                    merged.add(s)
-                }
-                // اگر هیچ لینکی خوانده نشد، فهرست قبلی پاک نمی‌شود
-                if (merged.isEmpty()) {
-                    upd { it.copy(loadingSub = false) }
-                    toast(
-                        if (Lang.isEn())
-                            "The subscription arrived but none of its links could be read ($unparsed). Paste them manually in Servers."
-                        else
-                            "اشتراک آمد ولی هیچ‌کدام از لینک‌هایش خوانده نشد ($unparsed). در صفحهٔ سرورها دستی اضافه کن."
-                    )
-                    return@launch
-                }
-                // سرورهایی که خود کاربر دستی اضافه کرده و در اشتراک نیستند هم می‌مانند
-                old.forEach { s ->
-                    if (merged.none { it.key() == s.key() } && !s.fromSub) merged.add(s)
-                }
-                Prefs.saveServers(merged)
-                val sel = Prefs.selectedId.takeIf { id -> merged.any { it.id == id } } ?: merged.firstOrNull()?.id.orEmpty()
-                Prefs.selectedId = sel
-                upd { it.copy(servers = merged, selectedId = sel, loadingSub = false, groups = Prefs.groups()) }
-                LogBook.info("subscription: ${merged.size} servers, group=$subGroup")
-                if (!silent) toast(
-                    if (Lang.isEn()) "${merged.size} servers loaded" else "${merged.size} سرور بارگذاری شد"
-                )
-            } catch (e: Exception) {
-                upd { it.copy(loadingSub = false) }
-                toast(e.message ?: "خطا")
-            }
-        }
     }
 
     /**
@@ -981,11 +748,10 @@ object AppState {
         toast(if (Lang.isEn()) "Subscription link removed" else "لینک اشتراک حذف شد")
     }
 
-    /** بروزرسانی همهٔ اشتراک‌ها: اشتراک سریال + لینک‌های خارجی ذخیره‌شده */
+    /** بروزرسانی همهٔ لینک‌های اشتراک ذخیره‌شده */
     fun refreshAllSubs() {
-        refreshSub()
         val urls = Prefs.subUrls.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-        if (urls.isEmpty() && Prefs.serial.isBlank()) {
+        if (urls.isEmpty()) {
             toast(if (Lang.isEn()) "No subscription link saved yet" else "هنوز لینک اشتراکی ذخیره نشده")
         }
         urls.forEach { u ->
@@ -997,28 +763,6 @@ object AppState {
                     }
                 } catch (_: Exception) { }
             }
-        }
-    }
-
-    /** لینک اشتراک همین سریال برای کپی/کیو‌آر */
-    fun mySubscriptionLink(): String {
-        val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) return ""
-        return Prefs.shortSubLink.ifBlank { Api.subscriptionLink(serial, Prefs.machineId) }
-    }
-
-    /** لینک کوتاه را از سرور می‌گیرد؛ سرور قدیمی این مسیر را ندارد و خالی می‌ماند */
-    fun refreshSubLink() {
-        val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) return
-        scope.launch {
-            try {
-                val short = Api.shortSubscriptionLink(serial, Prefs.machineId)
-                if (short.isNotBlank()) {
-                    Prefs.shortSubLink = short
-                    upd { it.copy(subLink = short) }
-                }
-            } catch (_: Throwable) { }
         }
     }
 
@@ -1110,6 +854,137 @@ object AppState {
         copyText(ctx, text, if (Lang.isEn()) "Group links copied" else "لینک‌های گروه کپی شد")
     }
 
+    /* ---------------- اتصال هوشمند ---------------- */
+
+    /**
+     * اتصال مطمئن: همهٔ سرورها واقعاً تست می‌شوند، بعد به سریع‌ترین وصل
+     * می‌شود و خود اتصال با یک درخواست واقعی سنجیده می‌شود. اگر جواب
+     * نداد، سرور بعدی امتحان می‌شود — «وصل شدن» به‌معنای رد شدن ترافیک است،
+     * نه فقط بالا آمدن هسته.
+     */
+    fun connectSmart() {
+        if (flow.value.smartBusy) return
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (st.running || st.connecting) {
+            toast(if (Lang.isEn()) "Disconnect first" else "اول اتصال فعلی را قطع کن")
+            return
+        }
+        val list = flow.value.servers
+        if (list.isEmpty()) {
+            toast(if (Lang.isEn()) "Add a server first" else "اول یک سرور اضافه کن")
+            return
+        }
+        upd { it.copy(smartBusy = true) }
+        scope.launch {
+            try {
+                toast(if (Lang.isEn()) "Testing ${list.size} servers…" else "تست ${list.size} سرور…")
+                val ms = try { pingServers(list, 2) } catch (_: Throwable) { emptyMap() }
+                upd { it.copy(pings = it.pings + ms) }
+                // سالم‌ها اول، بعد بقیه؛ ترتیب بر اساس تأخیر واقعی
+                val ranked = list.sortedWith(
+                    compareBy<Server> { (ms[it.id] ?: -1L) <= 0 }
+                        .thenBy { ms[it.id]?.takeIf { v -> v > 0 } ?: Long.MAX_VALUE }
+                )
+                if (vpnNeedsConsent()) {
+                    toast(
+                        if (Lang.isEn()) "Allow VPN access in the app, then try again"
+                        else "اول در برنامه اجازهٔ VPN را تأیید کن، بعد دوباره بزن"
+                    )
+                    return
+                }
+                val tries = ranked.take(5)
+                for ((i, srv) in tries.withIndex()) {
+                    if (!flow.value.smartBusy) return
+                    toast(
+                        if (Lang.isEn()) "Connecting to ${srv.name} (${i + 1}/${tries.size})…"
+                        else "اتصال به ${srv.name} (${i + 1} از ${tries.size})…"
+                    )
+                    select(srv.id)
+                    startVpnFor(srv.id)
+                    if (!awaitVpnRunning(25_000L)) {
+                        stopVpnHard()
+                        continue
+                    }
+                    if (awaitRealTraffic(14_000L)) {
+                        LogBook.info("smart connect: ${srv.name}")
+                        toast(if (Lang.isEn()) "Connected and checked: ${srv.name}"
+                              else "وصل شد و تست شد: ${srv.name}")
+                        return
+                    }
+                    LogBook.warn("smart connect: ${srv.name} did not pass traffic")
+                    stopVpnHard()
+                }
+                toast(
+                    if (Lang.isEn()) "No server passed the real check. Try another network or server."
+                    else "هیچ سروری تست واقعی را پاس نکرد؛ شبکه یا سرور دیگری امتحان کن"
+                )
+            } catch (t: Throwable) {
+                LogBook.warn("smart connect failed: ${t.message}")
+                toast(t.message ?: (if (Lang.isEn()) "Smart connect failed" else "اتصال هوشمند انجام نشد"))
+            } finally {
+                upd { it.copy(smartBusy = false) }
+            }
+        }
+    }
+
+    private fun vpnNeedsConsent(): Boolean {
+        if (Prefs.rootMode) return false
+        val ctx = appCtx ?: return true
+        return try { android.net.VpnService.prepare(ctx) != null } catch (_: Throwable) { true }
+    }
+
+    private suspend fun awaitVpnRunning(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val st = top.netgozar.app.vpn.VpnState.flow.value
+            if (st.running) return true
+            if (!st.connecting && st.error.isNotEmpty()) return false
+            kotlinx.coroutines.delay(150)
+        }
+        return top.netgozar.app.vpn.VpnState.flow.value.running
+    }
+
+    /** یک درخواست واقعی از مسیر تونل؛ در حالت روت از SOCKS هسته */
+    fun probeTunnel(timeoutMs: Int = 5000): Boolean {
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        if (!st.running) return false
+        val urls = listOf(
+            "https://www.gstatic.com/generate_204",
+            "https://cp.cloudflare.com/generate_204"
+        )
+        for (u in urls) {
+            val r = if (Prefs.rootMode) {
+                Net.callSocks(
+                    top.netgozar.app.vpn.RootNat.SOCKS_PORT, u, "GET", null, timeoutMs, "NetGozar/3.5"
+                )
+            } else {
+                Net.call(u, "GET", null, timeoutMs, "NetGozar/3.5")
+            }
+            if (r.error.isEmpty() && r.status in 200..299) return true
+        }
+        return false
+    }
+
+    private suspend fun awaitRealTraffic(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (probeTunnel(4_000)) return true
+            kotlinx.coroutines.delay(400)
+        }
+        return false
+    }
+
+    private suspend fun stopVpnHard() {
+        val ctx = appCtx ?: return
+        top.netgozar.app.vpn.TunnelService.stop(ctx)
+        val deadline = System.currentTimeMillis() + 6_000
+        while (System.currentTimeMillis() < deadline) {
+            val st = top.netgozar.app.vpn.VpnState.flow.value
+            if (!st.running && !st.connecting) return
+            kotlinx.coroutines.delay(150)
+        }
+    }
+
     /**
      * شروع تونل روی سرور مشخص. اگر اجازهٔ VPN داده نشده، فقط انتخاب می‌شود
      * تا کاربر با دکمهٔ اصلی اجازه را تأیید کند.
@@ -1131,174 +1006,6 @@ object AppState {
         val nowCollapsed = !flow.value.collapsed.contains(name)
         Prefs.setGroupCollapsed(name, nowCollapsed)
         upd { it.copy(collapsed = Prefs.collapsedGroups()) }
-    }
-
-    /* ---------------- فروشگاه ---------------- */
-
-    fun loadCatalog(force: Boolean = false) {
-        if (flow.value.loadingCatalog) return
-        if (!force && flow.value.catalog.plans.isNotEmpty()) return
-        upd { it.copy(loadingCatalog = true) }
-        scope.launch {
-            try {
-                val c = Orders.catalog()
-                upd { it.copy(catalog = c, loadingCatalog = false) }
-            } catch (e: Exception) {
-                upd { it.copy(loadingCatalog = false) }
-                toast(e.message ?: "دریافت پلن‌ها ناموفق بود")
-            }
-        }
-    }
-
-    fun buyPlan(plan: Plan) = openCheckout(plan.id, plan.gb, plan.days, plan.price, plan.name)
-
-    fun buyCustom(gb: Double) {
-        val perGb = flow.value.catalog.pricePerGb
-        if (perGb <= 0) {
-            toast(if (Lang.isEn()) "Custom traffic is not available" else "خرید حجم دلخواه فعلاً فعال نیست")
-            return
-        }
-        openCheckout(0, gb, 30, (gb * perGb).toInt(), if (Lang.isEn()) "Custom traffic" else "حجم دلخواه")
-    }
-
-    /** باز کردن فرم خرید: شمارهٔ موبایل، کارت و رسید — بدون فعال‌سازی فوری */
-    fun openCheckout(planId: Int, gb: Double, days: Int, amount: Int, title: String) {
-        upd {
-            it.copy(
-                checkout = Checkout(planId, gb, days, amount, title),
-                checkoutBusy = false,
-                checkoutError = ""
-            )
-        }
-    }
-
-    fun closeCheckout() = upd { it.copy(checkout = null, checkoutBusy = false, checkoutError = "") }
-
-    fun setCheckoutError(msg: String) = upd { it.copy(checkoutError = msg) }
-
-    /**
-     * ثبت سفارش + ارسال رسید در یک مرحله.
-     * تا تأیید مدیر هیچ حجمی فعال نمی‌شود؛ سریال فقط برای پیگیری ساخته می‌شود.
-     */
-    fun submitCheckout(phoneRaw: String, receipt: ByteArray?, note: String = "", emailRaw: String = "") {
-        val c = flow.value.checkout ?: return
-        if (flow.value.checkoutBusy) return
-        val phone = normalizePhone(phoneRaw)
-        if (phone.isEmpty()) {
-            upd { it.copy(checkoutError = if (Lang.isEn()) "Enter a valid mobile number (09…)" else "شمارهٔ موبایل معتبر بزن (۰۹…)") }
-            return
-        }
-        if (receipt == null) {
-            upd { it.copy(checkoutError = if (Lang.isEn()) "Attach the payment receipt photo" else "عکس رسید پرداخت را انتخاب کن") }
-            return
-        }
-        Prefs.phone = phone
-        val em = emailRaw.trim().lowercase()
-        if (em.isNotEmpty() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(em)) {
-            upd { it.copy(checkoutError = if (Lang.isEn()) "Enter a valid email" else "ایمیل معتبر نیست") }
-            return
-        }
-        if (em.isNotEmpty()) Prefs.recoverEmail = em
-        upd { it.copy(checkoutBusy = true, checkoutError = "") }
-        scope.launch {
-            try {
-                val o = Orders.create(c.planId, c.gb, phone, em)
-                if (Prefs.SERIAL_RE.matches(o.serial)) Prefs.serial = o.serial
-                upd { it.copy(checkoutBusy = false, checkout = null, activeOrder = o) }
-                LogBook.info("order created #${o.orderId}")
-                var receiptOk = false
-                try {
-                    Orders.sendReceipt(o.orderId, receipt, note)
-                    receiptOk = true
-                    upd { it.copy(activeOrder = null) }
-                } catch (e: Exception) {
-                    LogBook.warn("receipt failed: ${e.message}")
-                    upd {
-                        it.copy(
-                            activeOrder = o,
-                            checkoutError = (e.message ?: "").ifBlank {
-                                if (Lang.isEn()) "Receipt upload failed; try again below" else "ارسال رسید ناموفق بود؛ پایین دوباره بفرست"
-                            }
-                        )
-                    }
-                }
-                toast(
-                    when {
-                        receiptOk && Lang.isEn() -> "Order #${o.orderId} sent — waiting for admin approval"
-                        receiptOk -> "سفارش #${o.orderId} ثبت و رسید ارسال شد — منتظر تأیید مدیر"
-                        Lang.isEn() -> "Order #${o.orderId} created — send the receipt"
-                        else -> "سفارش #${o.orderId} ثبت شد — رسید را بفرست"
-                    }
-                )
-                loadOrders()
-                refreshPlan(quiet = true)
-            } catch (e: Exception) {
-                upd {
-                    it.copy(
-                        checkoutBusy = false,
-                        checkoutError = e.message.orEmpty().ifBlank {
-                            if (Lang.isEn()) "Could not create the order" else "ثبت سفارش ناموفق بود"
-                        }
-                    )
-                }
-                LogBook.warn("checkout failed: ${e.message}")
-            }
-        }
-    }
-
-    /** 09123456789 / +98912… / 912… → 09123456789 */
-    fun normalizePhone(raw: String): String {
-        var d = raw.filter(Char::isDigit)
-        if (d.length == 10 && d.startsWith("9")) d = "0$d"
-        if (d.length == 12 && d.startsWith("98")) d = "0" + d.substring(2)
-        return if (Regex("^09\\d{9}$").matches(d)) d else ""
-    }
-
-    fun loadOrders() {
-        if (!Prefs.hasSerial && Prefs.phone.isBlank()) return
-        upd { it.copy(loadingOrders = true) }
-        scope.launch {
-            val prev = flow.value.orders.associate { it.id to it.status }
-            val list = Orders.list()
-            val approved = list.any { o -> o.status == "approved" && prev[o.id] != null && prev[o.id] != "approved" }
-            upd { it.copy(orders = list, loadingOrders = false) }
-            if (approved) {
-                toast(if (Lang.isEn()) "Order approved — traffic added" else "سفارش تأیید شد — حجم اضافه شد")
-                refreshPlan(quiet = true)
-                // سرورهای اشتراک هم تازه شوند تا کاربر بلافاصله وصل شود
-                refreshSub(silent = true)
-            }
-        }
-    }
-
-    fun openPayFor(order: Order) {
-        upd {
-            it.copy(activeOrder = Orders.Created(
-                orderId = order.id, code = order.code, amount = order.amount,
-                gb = order.gb, days = order.days, type = order.type, title = "", card = "",
-                holder = "", message = ""
-            ))
-        }
-    }
-
-    fun closePay() = upd { it.copy(activeOrder = null) }
-
-    fun sendReceipt(orderId: Int, bytes: ByteArray, note: String) {
-        if (flow.value.sendingReceipt) return
-        upd { it.copy(sendingReceipt = true) }
-        scope.launch {
-            try {
-                Orders.sendReceipt(orderId, bytes, note)
-                upd { it.copy(sendingReceipt = false, activeOrder = null) }
-                toast(if (Lang.isEn()) "Receipt sent — waiting for review" else "رسید ثبت شد و برای بررسی ارسال شد")
-                loadOrders()
-                LogBook.info("receipt sent #$orderId")
-            } catch (e: Exception) {
-                upd { it.copy(sendingReceipt = false) }
-                toast(e.message ?: "ارسال رسید ناموفق بود")
-                LogBook.warn("receipt failed: ${e.message}")
-            }
-        }
     }
 
     /* ---------------- عیب‌یابی، تست سرعت، لاگ ---------------- */

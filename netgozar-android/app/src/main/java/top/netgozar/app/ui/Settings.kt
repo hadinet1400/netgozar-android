@@ -228,6 +228,74 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                     "IPv6 دارد و سرور هم از مسیر IPv6 در دسترس است.",
                 fontSize = 10.5.sp, color = NG.Faint
             )
+
+            Spacer(Modifier.height(10.dp))
+            HLine()
+            Spacer(Modifier.height(10.dp))
+
+            // ---- تفکیک TLS (fragment) ----
+            var frag by remember { mutableStateOf(Prefs.fragmentTls) }
+            SwitchRow(if (en) "Split the TLS handshake" else "شکستن بستهٔ آغازین TLS", frag) {
+                frag = it; Prefs.fragmentTls = it
+            }
+            Text(
+                if (en) "The start of each TLS connection leaves in a few small pieces. It helps " +
+                    "where the network filter reads the server name (SNI). Works on TCP servers " +
+                    "(VLESS/VMess/Trojan/Shadowsocks) and applies on the next connect. Turn it off " +
+                    "if a server stops connecting."
+                else "ابتدای هر اتصال TLS چند تکهٔ کوچک فرستاده می‌شود تا فیلتری که نام دامنه (SNI) را " +
+                    "می‌خواند گیج شود. برای سرورهای TCP (VLESS/VMess/Trojan/Shadowsocks) کار می‌کند و " +
+                    "با اتصال بعدی اعمال می‌شود. اگر سروری وصل نشد، خاموشش کن.",
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+
+            Spacer(Modifier.height(10.dp))
+            HLine()
+            Spacer(Modifier.height(10.dp))
+
+            // ---- حالت روت ----
+            var rootOn by remember { mutableStateOf(Prefs.rootMode) }
+            var rootBusy by remember { mutableStateOf(false) }
+            SwitchRow(if (en) "Root mode (TPROXY)" else "حالت روت (TPROXY)", rootOn) {
+                rootOn = it; Prefs.rootMode = it
+            }
+            Text(
+                if (en) "For a rooted phone. Traffic of every app goes through the core with " +
+                    "iptables, without the virtual tunnel or the VPN permission window; apps that " +
+                    "refuse VpnService are covered too. Su is needed. Per-app selection is ignored. " +
+                    "The tunnel reconnects on the next connect."
+                else "برای گوشی روت‌شده. ترافیک همهٔ برنامه‌ها با iptables از هسته عبور می‌کند، " +
+                    "بدون تونل مجازی و بدون پنجرهٔ اجازهٔ VPN؛ برنامه‌هایی که VpnService را قبول " +
+                    "نمی‌کنند هم پوشش داده می‌شوند. به دسترسی روت نیاز دارد و انتخاب برنامه‌ها در " +
+                    "این حالت اعمال نمی‌شود. اتصال فعلی با اتصال بعدی عوض می‌شود.",
+                fontSize = 10.5.sp, color = NG.Faint
+            )
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = if (rootBusy) (if (en) "Checking…" else "در حال بررسی…")
+                       else (if (en) "Test root access" else "تست دسترسی روت"),
+                enabled = !rootBusy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                rootBusy = true
+                // su ممکن است پنجرهٔ اجازه باز کند و چند ثانیه طول بکشد؛
+                // بررسی روی رشتهٔ جدا و نتیجه روی رشتهٔ اصلی اعمال می‌شود.
+                val main = android.os.Handler(android.os.Looper.getMainLooper())
+                Thread({
+                    val why = top.netgozar.app.vpn.RootNat.diagnose(!en)
+                    main.post {
+                        rootBusy = false
+                        AppState.toast(
+                            why ?: if (en) "Root is ready — root mode will work"
+                                  else "دسترسی روت آماده است — حالت روت کار می‌کند"
+                        )
+                        if (why == null) {
+                            rootOn = true
+                            Prefs.rootMode = true
+                        }
+                    }
+                }, "ng-root-test").apply { isDaemon = true }.start()
+            }
         }
 
         // ---- قفل برنامه ----
@@ -538,12 +606,10 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             listOf(
                 if (en) "All traffic is encrypted and only goes through your chosen server."
                 else "همهٔ ترافیک رمزنگاری می‌شود و فقط از سرور انتخابی تو عبور می‌کند.",
-                if (en) "Copied links and serials are cleared from the clipboard after 90 seconds."
-                else "لینک و سریال کپی‌شده بعد از ۹۰ ثانیه از کلیپ‌بورد پاک می‌شود.",
+                if (en) "Copied links are cleared from the clipboard after 90 seconds."
+                else "لینک کپی‌شده بعد از ۹۰ ثانیه از کلیپ‌بورد پاک می‌شود.",
                 if (en) "The app never stores your browsing history or the sites you visit."
-                else "برنامه تاریخچهٔ مرور یا سایت‌های بازدیدشده را ذخیره نمی‌کند.",
-                if (en) "Serials are hashed and device-bound; the app cannot read them back."
-                else "سریال‌ها هش و به دستگاه بسته می‌شوند و برنامه نمی‌تواند آن‌ها را باز بخواند."
+                else "برنامه تاریخچهٔ مرور یا سایت‌های بازدیدشده را ذخیره نمی‌کند."
             ).forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     Icon(Icons.Filled.Check, null, tint = NG.Ok, modifier = Modifier.size(13.dp))

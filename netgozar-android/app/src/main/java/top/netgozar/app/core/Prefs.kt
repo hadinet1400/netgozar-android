@@ -194,6 +194,34 @@ object Prefs {
         get() = s().getBoolean("ipv6", false)
         set(v) = s().edit().putBoolean("ipv6", v).apply()
 
+    /**
+     * حالت روت (TPROXY): بدون VpnService، با iptables و خود هسته.
+     *
+     * برای گوشی روت‌شده. همهٔ برنامه‌ها پوشش داده می‌شوند و نیازی به
+     * پنجرهٔ اجازهٔ VPN نیست؛ انتخاب برنامه‌ها در این حالت اعمال نمی‌شود.
+     */
+    var rootMode: Boolean
+        get() = s().getBoolean("root_mode", false)
+        set(v) = s().edit().putBoolean("root_mode", v).apply()
+
+    /**
+     * علامت «قواعد iptables همین حالا نوشته شده‌اند».
+     *
+     * اگر برنامه یا سرویس ناگهانی کشته شود، قواعد در حافظهٔ گوشی می‌مانند
+     * و ترافیک را قطع می‌کنند؛ در اجرای بعدی با همین پرچم پاک می‌شوند.
+     */
+    var rootActive: Boolean
+        get() = s().getBoolean("root_active", false)
+        set(v) = s().edit().putBoolean("root_active", v).apply()
+
+    /**
+     * شکستن بستهٔ آغازین TLS (fragment) برای رد شدن از فیلتر SNI.
+     * پیش‌فرض خاموش؛ روی سرورهای TCP (VLESS/VMess/Trojan/SS) کار می‌کند.
+     */
+    var fragmentTls: Boolean
+        get() = s().getBoolean("fragment_tls", false)
+        set(v) = s().edit().putBoolean("fragment_tls", v).apply()
+
     var notifyNew: Boolean
         get() = s().getBoolean("notify_new", true)
         set(v) = s().edit().putBoolean("notify_new", v).apply()

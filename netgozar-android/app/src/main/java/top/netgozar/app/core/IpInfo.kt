@@ -65,9 +65,24 @@ object IpInfo {
         }
     }
 
+    /**
+     * درخواست از مسیر درست: در «حالت روت» ترافیک خود برنامه از قواعد
+     * iptables بیرون است، پس مستقیم می‌رود مگر اینکه صریحاً از SOCKS
+     * هسته فرستاده شود.
+     */
+    private fun callViaTunnel(url: String, timeoutMs: Int, ua: String): Net.Res {
+        val st = top.netgozar.app.vpn.VpnState.flow.value
+        val root = Prefs.rootMode && st.running && !st.dnsOnly
+        return if (root) {
+            Net.callSocks(top.netgozar.app.vpn.RootNat.SOCKS_PORT, url, "GET", null, timeoutMs, ua)
+        } else {
+            Net.call(url, "GET", null, timeoutMs, ua)
+        }
+    }
+
     fun fetch(timeoutMs: Int = 7000): Info? {
         for ((url, _, name) in endpoints) {
-            val r = Net.call(url, "GET", null, timeoutMs, "NetGozar/1.8")
+            val r = callViaTunnel(url, timeoutMs, "NetGozar/1.8")
             if (r.error.isNotEmpty() || r.status !in 200..299) continue
             val info = parseIp(r.body)
             if (info.ip.isNotEmpty()) return info.copy(source = name)
@@ -89,7 +104,7 @@ object IpInfo {
             endpoints.forEach { (url, _, name) ->
                 pool.execute {
                     try {
-                        val r = Net.call(url, "GET", null, timeoutMs, "NetGozar/1.8")
+                        val r = callViaTunnel(url, timeoutMs, "NetGozar/1.8")
                         if (r.error.isEmpty() && r.status in 200..299) {
                             val info = parseIp(r.body)
                             if (info.ip.isNotEmpty()) queue.offer(info.copy(source = name))
@@ -118,10 +133,10 @@ object IpInfo {
     fun reachable(domain: String, timeoutMs: Int = 6000): Boolean {
         val host = domain.trim().removePrefix("http://").removePrefix("https://").substringBefore('/')
         if (host.isEmpty()) return false
-        val r = Net.call("https://$host/", "HEAD", null, timeoutMs, "Mozilla/5.0 NetGozar")
+        val r = callViaTunnel("https://$host/", timeoutMs, "Mozilla/5.0 NetGozar")
         if (r.error.isEmpty() && r.status in 200..499) return true
         // بعضی سایت‌ها HEAD را نمی‌پذیرند؛ با GET دوباره امتحان می‌شود
-        val g = Net.call("https://$host/", "GET", null, timeoutMs, "Mozilla/5.0 NetGozar")
+        val g = callViaTunnel("https://$host/", timeoutMs, "Mozilla/5.0 NetGozar")
         return g.error.isEmpty() && g.status in 200..499
     }
 

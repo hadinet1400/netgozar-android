@@ -231,15 +231,13 @@ internal object LegalTexts {
 NetGozar برای ارائهٔ سرویس فقط داده‌هایی را جمع می‌کند که در همین متن آمده است. هیچ داده‌ای فروخته نمی‌شود و محتوای ترافیک شما ثبت یا بررسی نمی‌شود.
 
 ۱) چه اطلاعاتی جمع می‌کنیم
-• شناسهٔ ناشناس دستگاه (HWID): رشتهٔ هش‌شده از شناسهٔ نصب و مشخصات فنی دستگاه. فقط برای قفل اشتراک روی دستگاه‌های شما و جلوگیری از استفادهٔ هم‌زمان بیش از حد مجاز.
+• شناسهٔ ناشناس دستگاه (HWID): رشتهٔ هش‌شده از شناسهٔ نصب و مشخصات فنی دستگاه. فقط برای تیکت‌های پشتیبانی و اعلان‌ها استفاده می‌شود.
 • شناسهٔ نصب: یک شناسهٔ تصادفی برای شناخت نصب در پنل، ارسال اعلان و پشتیبانی.
-• شمارهٔ موبایل: فقط اگر خودتان آن را در خرید، بازیابی سریال یا تیکت وارد کنید.
-• سریال اشتراک و وضعیت آن: فعال یا منقضی، تاریخ انقضا و حجم باقی‌مانده.
-• حجم مصرفی آپلود و دانلود: فقط برای محاسبهٔ سهمیه. این عدد فقط وقتی ثبت می‌شود که از سرورهای اشتراک استفاده می‌کنید؛ سرورهایی که خودتان اضافه کرده‌اید حجم اشتراک را کم نمی‌کنند.
+• شمارهٔ موبایل: فقط اگر خودتان آن را در تیکت پشتیبانی وارد کنید.
+• حجم مصرفی آپلود و دانلود: فقط به‌صورت محلی روی گوشی و برای نمایش در برنامه؛ جایی ارسال نمی‌شود.
 • مشخصات فنی برای پشتیبانی: نسخهٔ برنامه، مدل دستگاه، نسخهٔ اندروید، معماری پردازنده، زبان، منطقهٔ زمانی و اندازهٔ صفحه.
 • تنظیمات اختیاری: وضعیت اتصال، کیل سوئیچ، حالت بازی و تعداد دفعات اجرای برنامه.
 • پیام‌های پشتیبانی و گزارش خطا: متن پیام شما و در گزارش خطا، نسخهٔ برنامه و آخرین لاگ فنی برنامه. این‌ها فقط وقتی ارسال می‌شوند که خودتان دکمهٔ ارسال را بزنید.
-• عکس رسید پرداخت: فقط اگر خرید انجام دهید و رسید بفرستید.
 
 ۲) چه چیزی جمع نمی‌کنیم
 • محتوای ترافیک شما (سایت‌ها، پیام‌ها، فایل‌ها، ویدیوها) نه ذخیره می‌شود، نه خوانده می‌شود و نه به کسی نشان داده می‌شود.
@@ -250,19 +248,17 @@ NetGozar برای ارائهٔ سرویس فقط داده‌هایی را جمع
 
 ۳) چرا این داده‌ها را جمع می‌کنیم
 • ارائه و نگهداری سرویس و برقراری اتصال
-• احراز هویت اشتراک و محاسبهٔ دقیق حجم
 • پشتیبانی و پاسخ به تیکت‌ها
 • جلوگیری از سوءاستفاده، اشتراک‌گذاری غیرمجاز و تقلب
 • اطلاع‌رسانی دربارهٔ اعلان‌ها و نسخه‌های جدید
 
 ۴) اشتراک‌گذاری داده
 • داده‌های شما فروخته، اجاره یا برای تبلیغات به شرکت دیگری داده نمی‌شود.
-• فقط در حد لازم با ارائه‌دهندهٔ سرور یا پنل، برای ساخت و مدیریت اشتراک شما.
+• با پنل مدیریت پروژه، فقط برای اعلان‌ها و پاسخ به تیکت شما.
 • در صورت الزام قانونی، فقط با مرجع صلاحیت‌دار و در حد همان الزام.
 
 ۵) نگهداری و حذف
-• داده‌های اشتراک تا زمانی که اشتراک فعال است و حداکثر تا ۱۲ ماه پس از پایان آن نگه داشته می‌شود.
-• عکس رسید پس از بررسی سفارش و حداکثر تا ۹۰ روز نگه داشته می‌شود.
+• دادهٔ تیکت‌های پشتیبانی حداکثر تا ۱۲ ماه پس از بسته‌شدن تیکت نگه داشته می‌شود.
 • می‌توانید از پشتیبانی حذف داده‌هایتان را بخواهید. حذف حداکثر تا ۳۰ روز انجام می‌شود، مگر داده‌ای که قانون نگهداری آن را الزام کرده باشد.
 
 ۶) امنیت داده
@@ -289,15 +285,13 @@ Last updated: December 2026
 NetGozar collects only the data described here. We never sell your data, and the content of your traffic is never logged or inspected.
 
 1) What we collect
-• Anonymous device ID (HWID): a hashed string built from the install ID and device details. Used only to bind your subscription to your devices and to prevent simultaneous use beyond your limit.
+• Anonymous device ID (HWID): a hashed string built from the install ID and device details. Used only for support tickets and notices.
 • Install ID: a random identifier used to recognise this installation for the panel, notifications and support.
-• Mobile number: only if you enter it yourself when buying, recovering a serial, or opening a ticket.
-• Subscription serial and its status: active or expired, expiry date and remaining traffic.
-• Upload and download totals: used only to calculate your quota. This is recorded only while you use subscription servers; servers you added yourself do not use your subscription quota.
+• Mobile number: only if you enter it yourself in a support ticket.
+• Upload and download totals: kept only on the phone, to show them in the app; they are never sent anywhere.
 • Technical details for support: app version, device model, Android version, CPU architecture, language, time zone and screen size.
 • Optional settings: connection state, kill switch, game mode and launch count.
 • Support messages and error reports: your message text and, for error reports, the app version and recent technical logs. These are sent only when you press the send button yourself.
-• Payment receipt photo: only if you make a purchase and upload a receipt.
 
 2) What we never collect
 • The content of your traffic (websites, messages, files, videos) is never stored, read or shown to anyone.
@@ -308,19 +302,17 @@ NetGozar collects only the data described here. We never sell your data, and the
 
 3) Why we collect it
 • To provide and maintain the service and keep the connection running
-• To authenticate your subscription and calculate traffic accurately
 • To provide support and answer tickets
 • To prevent abuse, unauthorised sharing and fraud
 • To inform you about notices and new versions
 
 4) Data sharing
 • Your data is never sold, rented or shared with advertisers.
-• Only as much as needed with the server or panel provider that creates and manages your subscription.
+• With the project's admin panel, only for notices and answering your tickets.
 • If legally required, only with the competent authority and only to the extent required.
 
 5) Retention and deletion
-• Subscription data is kept while the subscription is active and for up to 12 months after it ends.
-• Receipt photos are kept after the order is reviewed for up to 90 days.
+• Support ticket data is kept for up to 12 months after the ticket is closed.
 • You can ask support to delete your data. Deletion is completed within 30 days, except for data we are legally required to keep.
 
 6) Data security
@@ -347,35 +339,29 @@ NetGozar collects only the data described here. We never sell your data, and the
 با نصب یا استفاده از برنامه، این شرایط را می‌پذیرید. اگر با آن موافق نیستید، برنامه را نصب یا استفاده نکنید.
 
 ۱) توضیح سرویس
-NetGozar یک نرم‌افزار دسترسی امن است که ترافیک دستگاه شما را از یک تونل رمزنگاری‌شده عبور می‌دهد. سرویس با سریال، لینک اشتراک یا کد QR سرور فعال می‌شود.
+NetGozar یک نرم‌افزار آزاد و بدون اشتراک است که ترافیک دستگاه شما را از یک تونل رمزنگاری‌شده عبور می‌دهد. برنامه هیچ حساب، سریال یا خریدی ندارد؛ سرورها را خودتان با لینک یا کد QR اضافه می‌کنید.
 
-۲) حساب و سریال
-• هر سریال فقط برای تعداد محدودی دستگاه است (پیش‌فرض ۳ دستگاه). سقف هر سریال در پنل قابل تغییر است.
-• مسئولیت نگهداری و محرمانه بودن سریال با شماست.
-• اگر دستگاهتان عوض شد، در ربات بله دستور /reset را بزنید تا جایگاه دستگاه آزاد شود.
-• اگر سریال را فراموش کردید، با شمارهٔ موبایل یا ایمیلی که خرید کرده‌اید می‌توانید آن را در برنامه بازیابی کنید.
+۲) حساب کاربری
+• این نسخه حساب کاربری و اشتراک ندارد. هیچ سریالی در برنامه فعال نمی‌شود و چیزی از شما کسر نمی‌شود.
+• مدیریت سرورها کاملاً روی گوشی خودتان است.
 
-۳) خرید، پرداخت و فعال‌سازی
-• پرداخت به‌صورت کارت‌به‌کارت انجام می‌شود و عکس رسید باید از داخل برنامه ارسال شود.
-• سفارش پس از بررسی و تأیید مدیر فعال می‌شود. تا پیش از تأیید، هیچ حجمی فعال نمی‌شود.
-• قیمت‌ها به تومان و در صفحهٔ خرید برنامه نمایش داده می‌شوند و ممکن است تغییر کنند. قیمت لحظهٔ ثبت سفارش ملاک است.
-• شمارهٔ موبایلی که وارد می‌کنید باید واقعی و در اختیار خودتان باشد؛ برای بازیابی و پشتیبانی از همان استفاده می‌شود.
+۳) سرورها و کارکرد
+• سرور یا لینک اشتراک را خودتان اضافه می‌کنید و مسئولیت آن با شماست.
+• برنامه فقط واسطهٔ اتصال است؛ کیفیت و سرعت به سرور و شبکهٔ شما بستگی دارد.
 
 ۴) بازگشت وجه
-• خرید پس از فعال‌سازی قابل بازگشت نیست.
-• اگر سرویس به دلیل نقص فنی از سمت ما کار نکند و مشکل در مدت معقول حل نشود، می‌توانید درخواست بازگشت وجه بدهید.
-• حجم مصرف‌شده در هیچ حالتی قابل بازگشت نیست.
+• این نسخه رایگان است و خریدی در برنامه انجام نمی‌شود؛ درخواست بازگشت وجهی وجود ندارد.
 
 ۵) استفادهٔ مجاز و موارد ممنوع
 استفاده فقط برای دسترسی شخصی و قانونی مجاز است. موارد زیر ممنوع است و باعث قطع دسترسی بدون بازگشت وجه می‌شود:
-• فروش مجدد، توزیع یا اشتراک‌گذاری عمومی سریال و لینک اشتراک
+• فروش مجدد یا توزیع عمومی لینک‌های سرور دیگران
 • استفادهٔ تجاری بدون اجازهٔ کتبی
 • حمله، اسکن پورت، ارسال هرزنامه، توزیع بدافزار یا هر فعالیت مخرب
 • نقض حقوق اشخاص ثالث، نقض حق نشر یا محتوای غیرقانونی
 • تلاش برای دور زدن محدودیت حجم، دستگاه یا سرعت
 
 ۶) محدودیت‌های سرویس
-• سرعت، حجم و تعداد دستگاه طبق پلنی است که خریده‌اید.
+• سرعت و حجم طبق سرور و اشتراکی است که خودتان استفاده می‌کنید.
 • برای حفظ پایداری سرویس، ممکن است سرورها تغییر کنند یا موقتاً محدود شوند.
 • سرعت واقعی به شبکهٔ اپراتور، فاصلهٔ جغرافیایی و شرایط کشور بستگی دارد و عدد ثابتی تضمین نمی‌شود.
 
@@ -406,35 +392,29 @@ Last updated: December 2026
 By installing or using the app you accept these terms. If you do not agree, please do not install or use the app.
 
 1) The service
-NetGozar is a secure access app that routes your device traffic through an encrypted tunnel. It is activated with a serial, a subscription link or a server QR code.
+NetGozar is a free app with no subscription that routes your device traffic through an encrypted tunnel. The app has no account, serial or checkout; you add your own servers by link or QR code.
 
-2) Account and serial
-• Each serial is valid for a limited number of devices (3 by default). The limit can be changed by the service administrator.
-• You are responsible for keeping your serial confidential.
-• If you change devices, send /reset to the Bale bot to free a device slot.
-• If you forget your serial, you can recover it in the app using the mobile number or email you purchased with.
+2) Account
+• This version has no account and no subscription. No serial is activated and nothing is deducted from you.
+• Your servers are managed entirely on your own phone.
 
-3) Purchase, payment and activation
-• Payment is by card-to-card transfer and the receipt photo must be sent from inside the app.
-• An order is activated after the administrator reviews and approves it. Nothing is activated before approval.
-• Prices are shown in Toman on the in-app purchase page and may change. The price at the moment of ordering applies.
-• The mobile number you enter must be real and belong to you; it is used for recovery and support.
+3) Servers and operation
+• You add the servers or subscription links yourself and are responsible for them.
+• The app is only the connection layer; quality and speed depend on your server and your network.
 
 4) Refunds
-• Purchases are non-refundable once activated.
-• If the service does not work because of a technical fault on our side and the problem is not resolved within a reasonable time, you may request a refund.
-• Traffic already consumed is never refundable.
+• This version is free and nothing is purchased inside the app, so there is nothing to refund.
 
 5) Acceptable use and prohibited conduct
 The service is for personal and lawful access only. The following are prohibited and lead to termination without refund:
-• Reselling, redistributing or publicly sharing the serial or subscription link
+• Reselling or publicly redistributing someone else's server links
 • Commercial use without written permission
 • Attacks, port scanning, spam, malware distribution or any destructive activity
 • Infringing third-party rights, copyright infringement or illegal content
 • Attempting to bypass traffic, device or speed limits
 
 6) Service limits
-• Speed, traffic and device count follow the plan you purchased.
+• Speed and traffic follow the server and subscription you use yourself.
 • Servers may change or be temporarily limited to keep the service stable.
 • Actual speed depends on your carrier network, distance and country conditions; no fixed number is guaranteed.
 
@@ -539,11 +519,10 @@ The service is for personal and lawful access only. The following are prohibited
 
     const val ABOUT_FA = """دربارهٔ NetGozar
 
-NetGozar یک برنامهٔ دسترسی امن برای کاربران ایرانی است. با یک سریال، لینک اشتراک یا کد QR سرور وصل می‌شوید و همهٔ ترافیک دستگاه از یک تونل رمزنگاری‌شده عبور می‌کند.
+NetGozar یک برنامهٔ رایگان دسترسی امن برای کاربران ایرانی است. با لینک اشتراک یا کد QR سرور وصل می‌شوید و همهٔ ترافیک دستگاه از یک تونل رمزنگاری‌شده عبور می‌کند.
 
 چه چیزی به شما می‌دهد
 • اتصال سریع با VLESS، VMess، Trojan و Shadowsocks
-• هدیهٔ ۱ گیگابایتی برای هر نصب تازه، بدون نیاز به خرید
 • مسیریابی هوشمند: سایت‌های ایرانی مستقیم، بقیه از تونل
 • «سایت‌های من»: هر سایتی که باز نمی‌شود را اضافه کنید تا از تونل عبور کند
 • فهرست سایت‌های تحریمی با تست باز یا بسته بودن
@@ -554,7 +533,6 @@ NetGozar یک برنامهٔ دسترسی امن برای کاربران ایر�
 • تست سرعت و کارت پایداری اینترنت
 • شبکه‌سنج، بررسی دامنه و دانلود امن
 • قفل برنامه با پین، الگو و اثر انگشت
-• خرید و تمدید از داخل برنامه، بازیابی سریال با شمارهٔ موبایل یا ایمیل
 • پشتیبانی و تیکت از داخل برنامه
 
 چرا NetGozar
@@ -564,15 +542,14 @@ NetGozar یک برنامهٔ دسترسی امن برای کاربران ایر�
 • بروزرسانی نسخه از داخل برنامه
 
 پشتیبانی
-• بخش «پشتیبانی» در برنامه یا ربات بله. برای پاسخ سریع‌تر، سریال و نسخهٔ برنامه را بنویسید."""
+• بخش «پشتیبانی» در برنامه یا ربات بله. برای پاسخ سریع‌تر، نسخهٔ برنامه و مدل گوشی را بنویسید."""
 
     const val ABOUT_EN = """About NetGozar
 
-NetGozar is a secure access app built for users in Iran. Connect with a serial, a subscription link or a server QR code and all device traffic goes through an encrypted tunnel.
+NetGozar is a free secure access app built for users in Iran. Connect with a subscription link or a server QR code and all device traffic goes through an encrypted tunnel.
 
 What you get
 • Fast connections with VLESS, VMess, Trojan and Shadowsocks
-• A 1 GB gift for every fresh install, no purchase needed
 • Smart routing: Iranian sites direct, everything else through the tunnel
 • "My sites": add any site that does not open so it goes through the tunnel
 • A blocked-sites list with open/blocked checks
@@ -583,7 +560,6 @@ What you get
 • Speed test and a connection-stability score
 • Network check, domain check and safe download
 • App lock with PIN, pattern and fingerprint
-• In-app purchase and renewal, serial recovery by mobile number or email
 • In-app support and tickets
 
 Why NetGozar
@@ -593,7 +569,7 @@ Why NetGozar
 • Version updates from inside the app
 
 Support
-• The Support section in the app or the Bale bot. Include your serial and app version for a faster answer."""
+• The Support section in the app or the Bale bot. Include your app version and phone model for a faster answer."""
 }
 
 @Composable

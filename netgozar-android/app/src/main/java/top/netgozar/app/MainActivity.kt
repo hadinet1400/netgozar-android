@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
             AppState.toast(if (Lang.isEn()) "Add a server first" else "اول یک سرور اضافه کن")
             return
         }
+        // حالت روت به VpnService و اجازهٔ VPN نیازی ندارد
+        if (Prefs.rootMode) { startVpnNow(); return }
         val prep = try { VpnService.prepare(this) } catch (e: Exception) { null }
         if (prep == null) startVpnNow() else vpnPermission.launch(prep)
     }
@@ -141,7 +143,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        AppState.refreshPlan(quiet = true)
         top.netgozar.app.core.ScreenGuard.onForeground()
         applySecureFlag()
     }

@@ -56,6 +56,9 @@ fun bytesText(v: Long): String {
     return String.format(Locale.US, if (x >= 100 || i == 0) "%.0f %s" else "%.1f %s", x, units[i])
 }
 
+/** سرعت لحظه‌ای بر ثانیه؛ وقتی ترافیکی رد نمی‌شود «—» */
+fun speedText(perSec: Long): String = if (perSec <= 0) "—" else bytesText(perSec) + "/s"
+
 private val CardShape = RoundedCornerShape(15.dp)
 private val BigCardShape = RoundedCornerShape(24.dp)
 

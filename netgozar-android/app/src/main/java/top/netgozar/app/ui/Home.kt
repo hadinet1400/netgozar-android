@@ -28,17 +28,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -80,7 +80,6 @@ fun HomeScreen(
     vpn: VpnState.Snapshot,
     onToggle: () -> Unit,
     onGoServers: () -> Unit,
-    onGoAccount: () -> Unit = onGoServers,
     onToggleDnsOnly: () -> Unit = onToggle
 ) {
     val en = Lang.isEn()
@@ -90,11 +89,6 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
     ) {
         Spacer(Modifier.height(4.dp))
-
-        // ---- بنر هدیهٔ تحریم‌شکن ----
-        if (ui.showTrialBanner) {
-            TrialBanner(gb = ui.trialGb, onClose = { AppState.dismissTrialBanner() })
-        }
 
         // ---- بنر حمایت مالی: هر سه روز یک بار ----
         DonateBanner(ui)
@@ -177,6 +171,17 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) { onToggle() }
                 } else {
+                    // اتصال هوشمند: تست همه، اتصال به بهترین و سنجش واقعی
+                    GhostButton(
+                        text = when {
+                            ui.smartBusy -> if (en) "Working…" else "در حال کار…"
+                            else -> tr("اتصال هوشمند (تست همه و بهترین)", "Smart connect (test all, best one)")
+                        },
+                        icon = Icons.Filled.Bolt,
+                        enabled = !ui.smartBusy && ui.servers.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { AppState.connectSmart() }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PrimaryButton(
                             text = stringResource(R.string.connect),
@@ -235,16 +240,14 @@ fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard(
-                if (en) "Traffic" else "حجم",
-                if (ui.plan.total > 0) bytesText(ui.plan.used) else "—",
-                foot = if (ui.plan.total > 0) (if (en) "of " else "از ") + bytesText(ui.plan.total)
-                else (if (en) "Unlimited" else "نامحدود"),
-                icon = Icons.Filled.DataUsage, tone = NG.Amber, modifier = Modifier.weight(1f)
+                if (en) "Download speed" else "سرعت دانلود",
+                speedText(vpn.downSpeed),
+                icon = Icons.Filled.Speed, tone = NG.Blue, modifier = Modifier.weight(1f)
             )
             MetricCard(
-                stringResource(R.string.days_left),
-                if (ui.plan.daysLeft >= 0) "${ui.plan.daysLeft}" else "—",
-                icon = Icons.Filled.CalendarMonth, tone = NG.Acid, modifier = Modifier.weight(1f)
+                if (en) "Upload speed" else "سرعت آپلود",
+                speedText(vpn.upSpeed),
+                icon = Icons.Filled.Speed, tone = NG.Teal, modifier = Modifier.weight(1f)
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -766,58 +769,6 @@ private fun SessionTimer(since: Long) {
         Dot(NG.Teal, 6.dp)
         Spacer(Modifier.width(6.dp))
         Text(text, style = Mono.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal), color = NG.Muted)
-    }
-}
-
-/** بنر خوش‌آمد هدیهٔ ۱ گیگ */
-@Composable
-private fun TrialBanner(gb: Double, onClose: () -> Unit) {
-    val en = Lang.isEn()
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(NG.Teal.copy(alpha = 0.22f), NG.Cyan.copy(alpha = 0.10f), NG.Surface)
-                )
-            )
-            .border(1.dp, NG.Teal.copy(alpha = 0.45f), shape)
-            .padding(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                    .background(NG.Teal.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.CardGiftcard, null, tint = NG.Teal, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (en) "Your anti-sanction plan is active" else "اشتراک تحریم‌شکن شما فعال شد",
-                    fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NG.Text
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    if (en) "${fmtGb(gb)} GB gift is ready — connect and browse freely."
-                    else "${fmtGb(gb)} گیگ هدیه آماده است — وصل شو و راحت استفاده کن.",
-                    fontSize = 11.5.sp, color = NG.Muted
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(28.dp).clip(CircleShape)
-                    .background(NG.Glass2)
-                    .clickable { onClose() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("✕", fontSize = 12.sp, color = NG.Muted)
-            }
-        }
     }
 }
 

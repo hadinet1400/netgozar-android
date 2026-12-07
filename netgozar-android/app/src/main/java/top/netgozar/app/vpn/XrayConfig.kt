@@ -38,7 +38,7 @@ object XrayConfig {
         cfg.put("inbounds", JSONArray().put(inbound))
 
         // ---- خروجی‌ها ----
-        val outs = JSONArray()
+        val outs = fragmentOutbounds(s)
         outs.put(proxyOutboundFor(s))
         // خروجی مستقیم: مقصدهای دامنه‌ای را با خود Xray و از روی DNS
         // تنظیم‌شده resolve می‌کند؛ قبلاً resolver سیستم (که هنگام اتصال
@@ -102,13 +102,14 @@ object XrayConfig {
             .put("sniffing", JSONObject()
                 .put("enabled", true)
                 .put("destOverride", JSONArray().put("http").put("tls").put("quic")))))
-        cfg.put("outbounds", JSONArray()
-            .put(proxyOutboundFor(target, noMux = true))
-            .put(JSONObject()
-                .put("tag", "direct")
-                .put("protocol", "freedom")
-                .put("settings", JSONObject().put("domainStrategy", "UseIPv4")))
-            .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
+        val outs = fragmentOutbounds(target)
+        outs.put(proxyOutboundFor(target, noMux = true))
+        outs.put(JSONObject()
+            .put("tag", "direct")
+            .put("protocol", "freedom")
+            .put("settings", JSONObject().put("domainStrategy", "UseIPv4")))
+        outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        cfg.put("outbounds", outs)
         // بدون هیچ قاعده‌ای همه‌چیز از پروکسی می‌رود؛ فقط شبکهٔ محلی و
         // DNS داخلی (که از بیرون ایران جواب نمی‌دهد) مستقیم می‌مانند.
         val rules = JSONArray()
@@ -132,7 +133,7 @@ object XrayConfig {
     fun buildProbe(s: Server): String {
         val cfg = JSONObject()
         cfg.put("log", JSONObject().put("loglevel", "warning"))
-        val outs = JSONArray()
+        val outs = fragmentOutbounds(s)
         outs.put(proxyOutboundFor(s))
         outs.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
         outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
@@ -143,6 +144,109 @@ object XrayConfig {
             .put("rules", JSONArray().put(
                 JSONObject().put("type", "field").put("network", "tcp,udp").put("outboundTag", "proxy"))))
         return cfg.toString()
+    }
+
+    /**
+     * کانفیگ «حالت روت»: به‌جای TUN، یک ورودی tproxy روی 127.0.0.1.
+     * بسته‌ها با iptables به همین پورت هدایت می‌شوند (RootNat).
+     */
+    fun buildRoot(s: Server, port: Int): String {
+        val cfg = JSONObject()
+        cfg.put("log", JSONObject().put("loglevel", "warning"))
+        val inbound = JSONObject()
+            .put("tag", "tproxy-in")
+            .put("protocol", "tproxy")
+            .put("listen", "127.0.0.1")
+            .put("port", port)
+            .put("settings", JSONObject()
+                .put("network", "tcp,udp")
+                .put("followRedirect", false))
+            .put("streamSettings", JSONObject()
+                .put("sockopt", JSONObject().put("tproxy", "tproxy")))
+            .put("sniffing", JSONObject()
+                .put("enabled", true)
+                .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
+        // SOCKS محلی: برنامهٔ خودمان از همین مسیر IP خروجی را می‌خواند و
+        // می‌تواند «آیا واقعاً از تونل رد می‌شوم؟» را بسنجد.
+        val socks = JSONObject()
+            .put("tag", "socks-in")
+            .put("protocol", "socks")
+            .put("listen", "127.0.0.1")
+            .put("port", RootNat.SOCKS_PORT)
+            .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+            .put("sniffing", JSONObject()
+                .put("enabled", true)
+                .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
+        cfg.put("inbounds", JSONArray().put(inbound).put(socks))
+
+        val outs = fragmentOutbounds(s)
+        outs.put(proxyOutboundFor(s))
+        outs.put(JSONObject()
+            .put("tag", "direct")
+            .put("protocol", "freedom")
+            .put("settings", JSONObject().put("domainStrategy", "UseIPv4")))
+        outs.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        cfg.put("outbounds", outs)
+
+        // همان DNS و مسیریابی حالت VPN؛ در حالت روت هم DNSهای داخلی
+        // باید مستقیم بمانند و بقیه از تونل بروند.
+        val dns = JSONObject()
+        val servers = JSONArray()
+        if (Prefs.gameMode && Prefs.gameDnsId.isNotBlank()) {
+            val gp = DnsCatalog.byId(Prefs.gameDnsId)
+            val gDomains = GameCatalog.directDomains().map { it.removePrefix("domain:") }
+            if (gp != null && gDomains.isNotEmpty()) {
+                servers.put(JSONObject().put("address", gp.primary).put("domains", JSONArray(gDomains)))
+            }
+        }
+        dnsList().forEach { servers.put(it) }
+        dns.put("servers", servers)
+        dns.put("queryStrategy", "UseIPv4")
+        cfg.put("dns", dns)
+
+        cfg.put("routing", JSONObject()
+            .put("domainStrategy", "AsIs")
+            .put("rules", routingRules()))
+        return cfg.toString()
+    }
+
+    /* ---------------- تفکیک TLS (fragment) ---------------- */
+
+    /**
+     * شکستن بستهٔ آغازین TLS به چند تکه.
+     *
+     * فیلتر ایران نام دامنه (SNI) را از بایت‌های اول دست‌دادن TLS
+     * می‌خواند؛ فرستادن آن به چند تکهٔ کوچک با فاصله، اتصال را در
+     * بسیاری از شبکه‌ها از فیلتر رد می‌کند. فقط برای پروتکل‌های
+     * TCP معنا دارد (QUIC/Hysteria پروتکل خودشان را دارند).
+     */
+    private fun fragmentOn(s: Server): Boolean {
+        if (!Prefs.fragmentTls) return false
+        return s.type.lowercase() in setOf("vless", "vmess", "trojan", "ss", "shadowsocks", "socks", "http")
+    }
+
+    /** خروجی‌های تازه: اگر تفکیک روشن است، خروجی fragment اول ساخته می‌شود */
+    private fun fragmentOutbounds(s: Server): JSONArray {
+        val outs = JSONArray()
+        if (fragmentOn(s)) outs.put(fragmentOutbound())
+        return outs
+    }
+
+    private fun fragmentOutbound(): JSONObject = JSONObject()
+        .put("tag", "fragment")
+        .put("protocol", "freedom")
+        .put("settings", JSONObject()
+            .put("domainStrategy", "AsIs")
+            .put("fragment", JSONObject()
+                .put("packets", "tlshello")
+                .put("length", "10-20")
+                .put("interval", "10-20")))
+
+    /** اتصال پروکسی از مسیر خروجی fragment می‌رود (dialerProxy) */
+    private fun attachDialer(out: JSONObject) {
+        val st = out.optJSONObject("streamSettings") ?: JSONObject().also { out.put("streamSettings", it) }
+        val sock = st.optJSONObject("sockopt") ?: JSONObject().also { st.put("sockopt", it) }
+        sock.put("dialerProxy", "fragment")
     }
 
     /** سرورهای DNS از تنظیمات؛ «بدون DNS» یعنی پیش‌فرض امن */
@@ -281,6 +385,7 @@ object XrayConfig {
         val core = try { XrayEngine.outboundFromLink(s.raw) } catch (_: Throwable) { null }
         val out = core ?: proxyOutbound(s, noMux = true)
         out.put("tag", "proxy")
+        if (fragmentOn(s)) attachDialer(out)
         if (Prefs.muxEnabled && !noMux) {
             out.put("mux", JSONObject()
                 .put("enabled", true)

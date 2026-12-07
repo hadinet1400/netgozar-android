@@ -14,10 +14,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.runBlocking
 import top.netgozar.app.MainActivity
 import top.netgozar.app.R
-import top.netgozar.app.core.Api
 import top.netgozar.app.core.DnsCatalog
 import top.netgozar.app.core.LogBook
 import top.netgozar.app.core.Prefs
@@ -48,7 +46,6 @@ class TunnelService : VpnService() {
          * می‌کند تا لازم نباشد هر بار ۱۲ ثانیه با کانفیگ ناکارآمد منتظر بماند.
          */
         private val goodMode = java.util.concurrent.ConcurrentHashMap<String, String>()
-        private const val REPORT_MS = 120_000L
 
         fun start(ctx: Context, serverId: String) {
             val i = Intent(ctx, TunnelService::class.java)
@@ -86,13 +83,16 @@ class TunnelService : VpnService() {
     private var worker: Thread? = null
     private var serverId: String = ""
     private var ifaceName: String? = null
-    private var lastSentUp = 0L
-    private var lastSentDown = 0L
-    private var lastReportAt = 0L
     @Volatile private var lastSpeedUp = 0L
     @Volatile private var lastSpeedDown = 0L
     /** هسته در حال بسته/باز شدن است (بررسی پس‌زمینه)؛ نگهبان صبر می‌کند */
     @Volatile private var swapping = false
+    /** این اتصال در «حالت روت» است (بدون VpnService، با iptables) */
+    @Volatile private var rootActive = false
+    /** پاک‌سازی پس‌زمینهٔ قواعد؛ اتصال تازه پیش از نوشتن، منتظرش می‌ماند */
+    @Volatile private var rootCleanup: Thread? = null
+    /** شمارهٔ اتصال روت؛ پاک‌سازی اتصال قدیمی نباید قواعد تازه را ببرد */
+    @Volatile private var rootSession = 0
     // عدد پایهٔ شمارندهٔ سیستم در لحظهٔ اتصال
     @Volatile private var baseRx = -1L
     @Volatile private var baseTx = -1L
@@ -288,6 +288,8 @@ class TunnelService : VpnService() {
         }
         VpnState.setConnecting(server.id, server.name)
         startForegroundSafe(if (Prefs.language == "en") "Connecting to ${server.name}…" else "در حال اتصال به ${server.name}…")
+        // حالت روت مسیر جداگانه دارد: تونل مجازی ساخته نمی‌شود
+        if (Prefs.rootMode) { connectRoot(server); return }
         // پایهٔ شمارنده در همین لحظه گرفته می‌شود تا آمار از صفر شروع شود
         baseRx = -1L
         baseTx = -1L
@@ -424,6 +426,163 @@ class TunnelService : VpnService() {
                 }
             }
         }, "ng-tunnel").apply { isDaemon = true; start() }
+    }
+
+    /* ---------------- حالت روت (TPROXY) ---------------- */
+
+    /**
+     * اتصال در حالت روت.
+     *
+     * ترتیب کار مهم است: اول هسته با ورودی tproxy بالا می‌آید، بعد قواعد
+     * iptables نوشته می‌شوند. اگر قواعد پیش از آماده‌شدن پورت نوشته
+     * شوند، ترافیک گوشی جای جواب‌گرفتن قطع می‌شود.
+     */
+    private fun connectRoot(server: Server) {
+        baseRx = -1L
+        baseTx = -1L
+        try {
+            baseRx = android.net.TrafficStats.getTotalRxBytes()
+            baseTx = android.net.TrafficStats.getTotalTxBytes()
+        } catch (_: Throwable) { }
+        val session = rootSession + 1
+        rootSession = session
+        active = true
+        rootActive = true
+        worker = Thread({
+            try {
+                try { XrayEngine.stop() } catch (_: Exception) { }
+                try { Thread.sleep(200) } catch (_: InterruptedException) { }
+                if (!active) throw Cancelled()
+                if (!XrayEngine.available()) throw IllegalStateException(getString(R.string.core_missing))
+                // روت، ip و iptables — پیام دقیق برای کاربر
+                RootNat.diagnose(Prefs.language != "en")?.let { throw IllegalStateException(it) }
+                // پاک‌سازی پس‌زمینهٔ اتصال قبلی نباید قواعد تازه را پاک کند
+                try { rootCleanup?.join(9_000) } catch (_: InterruptedException) { }
+                // قواعد مانده از اجرای قبلی پاک می‌شوند
+                RootNat.clear()
+                if (!active) throw Cancelled()
+                // protect لازم نیست: ترافیک خود برنامه با uid مستثنی است
+                XrayEngine.install { false }
+                val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
+                var err = try {
+                    XrayEngine.start(XrayConfig.buildRoot(server, RootNat.PORT), "$dns:53")
+                } catch (t: Throwable) {
+                    t.message ?: "کانفیگ ساخته نشد"
+                }
+                if (err == null) {
+                    err = RootNat.apply()
+                    if (err != null) { try { XrayEngine.stop() } catch (_: Exception) { } }
+                }
+                if (err != null) throw IllegalStateException(err)
+                Prefs.rootActive = true
+                if (!active) throw Cancelled()
+                onConnected()
+                LogBook.add("VPN", "root mode connected to ${server.name}")
+                rootLoop()
+            } catch (_: Cancelled) {
+                cleanupRoot(session)
+            } catch (t: Throwable) {
+                if (active && rootActive) {
+                    Log.e(TAG, "root connect failed", t)
+                    fail(t.message ?: "اتصال برقرار نشد")
+                } else {
+                    cleanupRoot(session)
+                }
+            }
+        }, "ng-root").apply { isDaemon = true; start() }
+    }
+
+    /** حلقهٔ حالت روت: آمار، اعلان و نگهبان */
+    private fun rootLoop() {
+        var prevUp = 0L
+        var prevDown = 0L
+        var prevAt = System.currentTimeMillis()
+        var lastNotify = 0L
+        var lastWatch = System.currentTimeMillis()
+        var lastRules = System.currentTimeMillis()
+        while (active) {
+            try {
+                Thread.sleep(2000)
+            } catch (_: InterruptedException) {
+                if (!active) break
+            }
+            if (!active) break
+            try {
+                val (up, down) = traffic()
+                val now = System.currentTimeMillis()
+                val dt = ((now - prevAt).coerceAtLeast(1)) / 1000.0
+                lastSpeedUp = ((up - prevUp).coerceAtLeast(0) / dt).toLong()
+                lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
+                prevUp = up; prevDown = down; prevAt = now
+                VpnState.traffic(up, down)
+                VpnState.speeds(lastSpeedUp, lastSpeedDown)
+                if (now - lastNotify >= 5000) {
+                    lastNotify = now
+                    if (Prefs.notifySpeed) notifyText(liveText(up, down))
+                    else notifyText(getString(R.string.vpn_running))
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "root loop: ${t.message}")
+            }
+
+            val now = System.currentTimeMillis()
+            // هستهٔ خاموش در حالت روت یعنی ترافیک بدون مسیر؛ فوری ترمیم
+            if (now - lastWatch >= 10_000) {
+                lastWatch = now
+                if (XrayEngine.running() == false) {
+                    LogBook.warn("root: core is down - reconnecting")
+                    reconnectRoot()
+                    return
+                }
+            }
+            // بعضی ROMها زنجیر را پس از تغییر شبکه پاک می‌کنند
+            if (now - lastRules >= 30_000) {
+                lastRules = now
+                if (!RootNat.applied()) {
+                    LogBook.warn("root: rules were removed - applying again")
+                    RootNat.apply()
+                }
+            }
+        }
+    }
+
+    private fun reconnectRoot() {
+        if (!active) return
+        LogBook.warn("root connection lost; reconnecting")
+        RootNat.clear()
+        try { XrayEngine.stop() } catch (_: Exception) { }
+        VpnState.setConnecting(serverId, VpnState.flow.value.serverName)
+        notifyText(getString(R.string.vpn_preparing))
+        NgWidgetProvider.refresh(this)
+        connect(serverId.ifBlank { Prefs.selectedId })
+    }
+
+    /**
+     * پاک‌کردن قواعد — مسدودکننده؛ فقط روی رشتهٔ کارگر.
+     * اگر اتصال تازه‌تری شروع شده باشد (شمارهٔ session عوض شده)، دست نمی‌زند.
+     */
+    private fun cleanupRoot(session: Int = rootSession) {
+        if (session != rootSession) return
+        try { RootNat.clear() } catch (_: Throwable) { }
+        Prefs.rootActive = false
+        rootActive = false
+    }
+
+    /** پاک‌کردن در پس‌زمینه (برای onDestroy/shutdown که روی رشتهٔ اصلی‌اند) */
+    private fun cleanupRootAsync() {
+        if (!rootActive && !Prefs.rootActive) return
+        Prefs.rootActive = false
+        rootActive = false
+        val session = rootSession
+        val t = Thread({
+            // اتصال تازه در همین فاصله شروع شده؟ قواعدش پاک نمی‌شود
+            if (session == rootSession) {
+                try { RootNat.clear() } catch (_: Throwable) { }
+            }
+        }, "ng-root-clear")
+        t.isDaemon = true
+        rootCleanup = t
+        t.start()
     }
 
     /**
@@ -629,7 +788,6 @@ class TunnelService : VpnService() {
                     else if (++ticks % 6 == 0) notifyText(getString(R.string.vpn_running))
                 }
 
-                if (now - lastReportAt >= REPORT_MS) reportUsage(up, down)
                 failures = 0
             } catch (t: Throwable) {
                 failures++
@@ -759,51 +917,16 @@ class TunnelService : VpnService() {
         File("/sys/class/net/$name/statistics/$file").readText().trim().toLong()
     } catch (_: Exception) { 0L }
 
-    /**
-     * ثبت مصرف.
-     *
-     * قاعدهٔ اصلی: فقط وقتی از سروری که جزو اشتراک است استفاده می‌کنیم،
-     * از حجم اشتراک کم می‌شود. اگر کاربر سرور خودش را اضافه کرده و از آن
-     * استفاده می‌کند، فقط آمار محلی ثبت می‌شود و چیزی از اشتراک کم نمی‌شود.
-     */
-    private fun reportUsage(up: Long, down: Long) {
-        lastReportAt = System.currentTimeMillis()
-        val serial = Prefs.serial
-        if (!Prefs.SERIAL_RE.matches(serial)) return
-        if (up < lastSentUp || down < lastSentDown) { lastSentUp = 0; lastSentDown = 0 }
-        val dUp = (up - lastSentUp).coerceAtLeast(0)
-        val dDown = (down - lastSentDown).coerceAtLeast(0)
-        if (dUp + dDown < 65_536) return
-
-        val srv = Prefs.servers().firstOrNull { it.id == serverId }
-        val fromSub = srv?.fromSub == true
-        if (!fromSub) {
-            // سرور خارج از اشتراک: فقط آمار، بدون کسر حجم
-            Prefs.usageOtherBytes = Prefs.usageOtherBytes + dUp + dDown
-            lastSentUp = up
-            lastSentDown = down
-            return
-        }
-        try {
-            runBlocking {
-                val r = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                    Api.reportUsage(serial, Prefs.machineId, dUp, dDown)
-                }
-                if (r != null) {
-                    Prefs.usageSubBytes = Prefs.usageSubBytes + dUp + dDown
-                    lastSentUp = up
-                    lastSentDown = down
-                }
-            }
-        } catch (_: Exception) { }
-    }
-
     private fun fail(message: String) {
         LogBook.add("VPN", "failed: $message")
         val human = friendly(message)
         VpnState.setError(human)
         top.netgozar.app.core.IpInfo.lastTunnel = null
         val kill = Prefs.killSwitch
+        // در حالت روت «کیل سوئیچ» یعنی قواعد بمانند تا ترافیک بیرون نرود
+        if (rootActive || Prefs.rootActive) {
+            if (!kill) cleanupRoot() else rootActive = false
+        }
         if (!kill) {
             try { tun?.close() } catch (_: Exception) { }
             tun = null
@@ -892,6 +1015,7 @@ class TunnelService : VpnService() {
     private fun shutdown() {
         active = false
         Prefs.vpnWasRunning = false
+        cleanupRootAsync()
         // فقط وضعیت همین سرویس پاک می‌شود، نه حالت بدون سرور
         val isDns = VpnState.flow.value.dnsOnly
         try { tun?.close() } catch (_: Exception) { }
@@ -920,6 +1044,7 @@ class TunnelService : VpnService() {
         if (live === this) live = null
         val wasActive = active
         active = false
+        cleanupRootAsync()
         try { tun?.close() } catch (_: Exception) { }
         stopCoreAsync()
         top.netgozar.app.core.IpInfo.lastTunnel = null
