@@ -890,11 +890,11 @@ object AppState {
                         if (Lang.isEn()) "Allow VPN access in the app, then try again"
                         else "اول در برنامه اجازهٔ VPN را تأیید کن، بعد دوباره بزن"
                     )
-                    return
+                    return@launch
                 }
                 val tries = ranked.take(5)
                 for ((i, srv) in tries.withIndex()) {
-                    if (!flow.value.smartBusy) return
+                    if (!flow.value.smartBusy) return@launch
                     toast(
                         if (Lang.isEn()) "Connecting to ${srv.name} (${i + 1}/${tries.size})…"
                         else "اتصال به ${srv.name} (${i + 1} از ${tries.size})…"
@@ -909,7 +909,7 @@ object AppState {
                         LogBook.info("smart connect: ${srv.name}")
                         toast(if (Lang.isEn()) "Connected and checked: ${srv.name}"
                               else "وصل شد و تست شد: ${srv.name}")
-                        return
+                        return@launch
                     }
                     LogBook.warn("smart connect: ${srv.name} did not pass traffic")
                     stopVpnHard()
