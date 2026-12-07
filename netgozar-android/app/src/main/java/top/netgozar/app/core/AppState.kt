@@ -876,9 +876,14 @@ object AppState {
         }
         upd { it.copy(smartBusy = true) }
         scope.launch {
+            val previous = flow.value.selectedId
             try {
                 toast(if (Lang.isEn()) "Testing ${list.size} servers…" else "تست ${list.size} سرور…")
-                val ms = try { pingServers(list, 2) } catch (_: Throwable) { emptyMap() }
+                // تست «اتصال هوشمند» عمداً از مسیر سبک TCP انجام می‌شود:
+                // تست هسته برای همهٔ سرورها چند نمونهٔ Xray هم‌زمان می‌سازد
+                // و روی گوشی کم‌حافظه باعث بسته‌شدن برنامه می‌شد. بررسی
+                // واقعیِ رد شدن ترافیک در پایان هر اتصال انجام می‌شود.
+                val ms = try { pingServers(list, 2, useCore = false) } catch (_: Throwable) { emptyMap() }
                 upd { it.copy(pings = it.pings + ms) }
                 // سالم‌ها اول، بعد بقیه؛ ترتیب بر اساس تأخیر واقعی
                 val ranked = list.sortedWith(
@@ -892,6 +897,9 @@ object AppState {
                     )
                     return@launch
                 }
+                // هر تست بومی که هنوز در جریان است باید تمام شود، وگرنه
+                // اجرای هستهٔ تونل هم‌زمان با آن برنامه را می‌بندد.
+                top.netgozar.app.vpn.NativeLane.awaitProbeIdle(3_000L)
                 val tries = ranked.take(5)
                 for ((i, srv) in tries.withIndex()) {
                     if (!flow.value.smartBusy) return@launch
@@ -922,6 +930,11 @@ object AppState {
                 LogBook.warn("smart connect failed: ${t.message}")
                 toast(t.message ?: (if (Lang.isEn()) "Smart connect failed" else "اتصال هوشمند انجام نشد"))
             } finally {
+                // اگر هیچ سروری جواب نداد، انتخاب قبلی کاربر برنمی‌گردد
+                // سرور آزمایشی؛ فهرست دست‌نخورده می‌ماند.
+                if (previous.isNotBlank() && !top.netgozar.app.vpn.VpnState.flow.value.running) {
+                    try { select(previous) } catch (_: Throwable) { }
+                }
                 upd { it.copy(smartBusy = false) }
             }
         }
@@ -1205,7 +1218,7 @@ object AppState {
         val out = HashMap<String, Long>()
         var answered = false
         // دسته‌های کوچک تا یک فراخوانی بومی هیچ‌وقت خیلی طول نکشد
-        for (chunk in items.chunked(8)) {
+        for (chunk in items.chunked(4)) {
             val r = try {
                 top.netgozar.app.vpn.XrayEngine.pingBatch(chunk, timeout, url)
             } catch (_: Throwable) { null } ?: break
@@ -1227,10 +1240,19 @@ object AppState {
      * طول نکشد؛ قبلاً یکی‌یکی بود و «پینگ همه» می‌توانست دقیقه‌ها طول بکشد
      * و در این مدت دکمه‌ها قفل بمانند.
      */
-    private suspend fun pingServers(list: List<Server>, samples: Int = 3): Map<String, Long> {
+    private suspend fun pingServers(
+        list: List<Server>,
+        samples: Int = 3,
+        useCore: Boolean = true
+    ): Map<String, Long> {
         if (list.isEmpty()) return emptyMap()
         val out = HashMap<String, Long>()
-        val core = try { corePingMap(list) } catch (_: Throwable) { null }
+        // تست هسته برای هر سرور یک نمونهٔ Xray می‌سازد؛ روی فهرست بلند
+        // حافظه بالا می‌رود و «اتصال هوشمند» می‌توانست برنامه را ببندد.
+        // بالای ۲۴ سرور از همان ابتدا مسیر سبک TCP استفاده می‌شود.
+        val core = if (useCore && list.size <= 24) {
+            try { corePingMap(list) } catch (_: Throwable) { null }
+        } else null
         if (core != null && core.values.any { it > 0 }) {
             list.forEach { srv -> out[srv.id] = core[srv.id] ?: -1L }
             LogBook.info("ping core: ${out.values.count { it > 0 }}/${list.size}")

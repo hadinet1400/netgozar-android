@@ -51,6 +51,29 @@ object NativeLane {
     /** آیا مسیر سنجش الان مشغول/قفل است؟ */
     fun busy(): Boolean = System.currentTimeMillis() < busyUntil
 
+    /** چند فراخوانی سنجش هنوز در حال اجراست (حتی اگر از سقف زمانی گذشته باشد) */
+    fun probeRunning(): Boolean = probeInFlight.get() > 0
+
+    /**
+     * صبر تا آزادشدن مسیر سنجش.
+     *
+     * هستهٔ Xray هم‌زمان دو کار سنگین را تحمل نمی‌کند: اگر `pingBatch`
+     * هنوز داخل کتابخانهٔ بومی باشد و همان لحظه `runXray` صدا زده شود،
+     * پردازه ممکن است به‌طور کامل بسته شود (کرش بدون پیام). «اتصال
+     * هوشمند» دقیقاً همین ترتیب را دارد: اول تست، بعد اتصال. این تابع
+     * بین آن دو، فاصلهٔ امن می‌سازد.
+     */
+    fun awaitProbeIdle(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (probeInFlight.get() > 0) {
+            if (System.currentTimeMillis() >= deadline) return false
+            try { Thread.sleep(100) } catch (_: InterruptedException) {
+                return probeInFlight.get() == 0
+            }
+        }
+        return true
+    }
+
     /** چه مدت از آخرین فراخوانی گذشته است */
     fun idleFor(): Long = System.currentTimeMillis() - lastCallAt
 

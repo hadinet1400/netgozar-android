@@ -35,7 +35,7 @@ object Links {
     fun parse(link: String): Server? = try {
         val raw = link.trim()
         val lower = raw.lowercase()
-        when {
+        val parsed = when {
             lower.startsWith("vmess://") -> parseVmess(raw)
             lower.startsWith("vless://") -> parseVless(raw, false)
             lower.startsWith("trojan://") -> parseVless(raw, true)
@@ -45,7 +45,49 @@ object Links {
                 parseGeneric(raw)
             else -> null
         }
+        parsed?.normalize()
     } catch (_: Exception) { null }
+
+    /**
+     * پاک‌سازی لینک خام پیش از دادنش به هسته.
+     *
+     * پنل‌های اشتراک گاهی پارامتر خالی می‌فرستند — نمونهٔ واقعی:
+     * `vless://…?encryption=none&security=&type=tcp`. هسته مقدار خالی را
+     * «نوع امنیت ناشناخته» می‌خواند و کل کانفیگ را رد می‌کند. این‌جا
+     * پارامترهای خالی حذف و مقدارهای پیش‌فرض معتبر جایگزین می‌شوند تا
+     * همان لینک بدون خطا به خروجی معتبر تبدیل شود.
+     */
+    fun repairLink(raw: String): String {
+        val scheme = raw.substringBefore("://").lowercase()
+        if (scheme != "vless" && scheme != "trojan") return raw
+        val body = raw.substringAfter("://")
+        val hashAt = body.indexOf('#')
+        val fragment = if (hashAt >= 0) body.substring(hashAt) else ""
+        val noHash = if (hashAt >= 0) body.substring(0, hashAt) else body
+        val qAt = noHash.indexOf('?')
+        if (qAt < 0) return raw
+        val authority = noHash.substring(0, qAt)
+        val params = LinkedHashMap<String, String>()
+        noHash.substring(qAt + 1).split('&').forEach { kv ->
+            if (kv.isEmpty()) return@forEach
+            val i = kv.indexOf('=')
+            val k = if (i < 0) kv else kv.substring(0, i)
+            val v = if (i < 0) "" else kv.substring(i + 1)
+            if (k.isBlank() || v.isBlank()) return@forEach
+            params[k] = v
+        }
+        fun put(k: String, v: String) { if (params[k].isNullOrBlank()) params[k] = v }
+        val sec = params["security"].orEmpty().lowercase()
+        if (sec != "tls" && sec != "reality" && sec != "none") {
+            params["security"] = if (scheme == "trojan") "tls" else "none"
+        }
+        if (scheme == "vless") put("encryption", "none")
+        put("type", "tcp")
+        if (params["type"] != "tcp") params.remove("flow")
+        if (params["security"] != "none") put("fp", "chrome")
+        val query = params.entries.joinToString("&") { (k, v) -> "$k=$v" }
+        return "$scheme://$authority?$query$fragment"
+    }
 
     /**
      * پروتکل‌های دیگر: فقط نام و آدرس برای نمایش خوانده می‌شود؛ ساخت
@@ -159,8 +201,9 @@ object Links {
         }
         if (host.isEmpty()) return null
 
-        var sec = (q["security"] ?: if (trojan) "tls" else "none").lowercase()
-        var network = (q["type"] ?: "tcp").lowercase()
+        var sec = (q["security"] ?: if (trojan) "tls" else "none").lowercase().trim()
+        if (sec != "tls" && sec != "reality" && sec != "none") sec = if (trojan) "tls" else "none"
+        var network = (q["type"] ?: "tcp").lowercase().trim().ifBlank { "tcp" }
         val pbk = q["pbk"].orEmpty()
         if (pbk.isNotEmpty()) sec = "reality"
         var path = q["path"].orEmpty()
@@ -172,7 +215,7 @@ object Links {
             address = host, port = port,
             uuid = if (trojan) "" else dec(user),
             password = if (trojan) dec(user) else "",
-            encryption = q["encryption"] ?: "none",
+            encryption = q["encryption"]?.trim()?.ifBlank { "none" } ?: "none",
             flow = q["flow"].orEmpty(),
             network = network,
             security = sec,

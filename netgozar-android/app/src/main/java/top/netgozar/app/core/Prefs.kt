@@ -239,7 +239,7 @@ object Prefs {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val sv = Server.fromJson(o)
-                if (sv.address.isNotEmpty()) out.add(sv)
+                if (sv.address.isNotEmpty()) out.add(sv.normalize())
             }
         } catch (_: Exception) { }
         return out

@@ -36,6 +36,33 @@ data class Server(
 ) {
     fun key(): String = if (raw.isNotEmpty()) raw else "$type/$address/$port/$uuid$password"
 
+    /**
+     * پرکردن مقدارهای خالی/ناشناخته با پیش‌فرض معتبر.
+     *
+     * لینک‌های بعضی پنل‌ها پارامتر را خالی می‌فرستند (مثلاً `security=`)؛
+     * همان مقدار خالی در کانفیگ می‌نشیند و هسته با «unknown security type»
+     * آن را رد می‌کند. هم هنگام خواندن لینک و هم هنگام خواندن سرورهای
+     * ذخیره‌شده این تابع صدا زده می‌شود تا سرورهای قبلی هم درست شوند.
+     */
+    fun normalize(): Server {
+        type = type.trim().lowercase().ifBlank { "vless" }
+        network = network.trim().lowercase().ifBlank { "tcp" }
+        security = security.trim().lowercase()
+        if (security != "tls" && security != "reality" && security != "none") {
+            security = when {
+                pbk.isNotBlank() -> "reality"
+                type == "trojan" -> "tls"
+                else -> "none"
+            }
+        }
+        if (pbk.isNotBlank() && security == "tls") security = "reality"
+        encryption = encryption.trim().ifBlank { "none" }
+        fp = fp.trim().ifBlank { "chrome" }
+        if (network != "tcp") flow = ""
+        if (alterId < 0) alterId = 0
+        return this
+    }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("name", name); put("type", type)
         put("address", address); put("port", port)

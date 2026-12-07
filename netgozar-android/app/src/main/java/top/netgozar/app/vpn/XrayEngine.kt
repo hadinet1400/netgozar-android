@@ -84,6 +84,21 @@ object XrayEngine {
 
     /** اجرای هسته؛ در صورت خطا پیام برمی‌گرداند (null یعنی موفق) */
     fun start(xrayJson: String, dnsServer: String = "1.1.1.1:53"): String? {
+        // اگر تست پینگ هنوز داخل کتابخانهٔ بومی باشد، اجرای هم‌زمان هسته
+        // می‌تواند پردازه را ببندد. کمی صبر می‌کنیم تا مسیر سنجش آزاد شود.
+        NativeLane.awaitProbeIdle(8_000L)
+        val first = startOnce(xrayJson, dnsServer)
+        // «already running» یعنی نمونهٔ قبلی هنوز بسته نشده؛ یک بار دیگر
+        // با فاصلهٔ کوتاه امتحان می‌شود تا اتصال سالم به‌خاطر این خطا رد نشود.
+        if (first != null && first.contains("already running", ignoreCase = true)) {
+            invoke("stopXray", JSONObject(), 6_000L)
+            try { Thread.sleep(500) } catch (_: InterruptedException) { }
+            return startOnce(xrayJson, dnsServer)
+        }
+        return first
+    }
+
+    private fun startOnce(xrayJson: String, dnsServer: String): String? {
         return try {
             // اگر نمونهٔ قبلی هنوز بسته نشده، runXray خطای «already running» می‌دهد
             invoke("stopXray", JSONObject(), 6_000L)
@@ -120,8 +135,11 @@ object XrayEngine {
     fun outboundFromLink(raw: String): JSONObject? {
         if (raw.isBlank()) return null
         cache[raw]?.let { return JSONObject(it) }
+        // لینک‌های ناقص (پارامتر خالی) پیش از تبدیل پاک می‌شوند؛ وگرنه هسته
+        // خروجی نامعتبر می‌سازد و اتصال با «تنظیمات معتبر نیست» رد می‌شود.
+        val fixed = try { top.netgozar.app.core.Links.repairLink(raw) } catch (_: Throwable) { raw }
         return try {
-            val res = invoke("convertShareLinksToXrayJson", JSONObject().put("text", raw), 6_000L)
+            val res = invoke("convertShareLinksToXrayJson", JSONObject().put("text", fixed), 6_000L)
             if (res?.optBoolean("success", false) != true) return null
             val data = res.opt("data")
             val outs = when (data) {
@@ -130,6 +148,9 @@ object XrayEngine {
                 else -> null
             } ?: return null
             val first = outs.optJSONObject(0) ?: return null
+            // خروجی هسته هم اعتبارسنجی می‌شود: مقدار خالی/ناشناخته در
+            // security و network باعث خطای parse در اجرا می‌شود.
+            if (!normalizeOutbound(first)) return null
             first.put("tag", "proxy")
             // نسخهٔ متنی برای کش؛ هر بار یک شیء تازه به caller داده می‌شود
             val text = first.toString()
@@ -138,6 +159,88 @@ object XrayEngine {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /* ---------------- اعتبارسنجی خروجی ---------------- */
+
+    private val knownProtocols = setOf(
+        "vless", "vmess", "trojan", "shadowsocks", "socks", "http",
+        "wireguard", "hysteria2", "tuic"
+    )
+    private val knownNetworks = setOf(
+        "tcp", "kcp", "ws", "http", "h2", "grpc", "quic",
+        "httpupgrade", "splithttp", "xhttp"
+    )
+    private val knownSecurity = setOf("none", "tls", "reality")
+
+    /**
+     * درست‌کردن خروجی ساخته‌شده توسط هسته.
+     *
+     * هستهٔ Xray در اجرا مقدار `security` را فقط none/tls/reality می‌پذیرد؛
+     * رشتهٔ خالی یا ناشناخته کل کانفیگ را رد می‌کند. همین‌طور `network`
+     * ناشناخته خطای «unknown transport protocol» می‌دهد. این‌جا مقدارهای
+     * خالی با معادل درست پر و مقدارهای ناشناخته به tcp/none برگردانده
+     * می‌شوند تا اتصال برقرار شود.
+     *
+     * `false` یعنی خروجی حتی بعد از اصلاح قابل استفاده نیست (مثلاً بدون
+     * شناسه یا رمز) و باید سازندهٔ دستی جای آن را بگیرد.
+     */
+    private fun normalizeOutbound(out: JSONObject): Boolean {
+        val protocol = out.optString("protocol").lowercase().trim()
+        if (protocol !in knownProtocols) return false
+        val settings = out.optJSONObject("settings")
+        when (protocol) {
+            "vless", "vmess" -> {
+                val node = settings?.optJSONArray("vnext")?.optJSONObject(0) ?: return false
+                val user = node.optJSONArray("users")?.optJSONObject(0) ?: return false
+                if (user.optString("id").isBlank()) return false
+                if (protocol == "vless") {
+                    if (user.optString("encryption").isBlank()) user.put("encryption", "none")
+                } else {
+                    if (user.optString("security").isBlank()) user.put("security", "auto")
+                }
+            }
+            "trojan" -> {
+                val node = settings?.optJSONArray("servers")?.optJSONObject(0) ?: return false
+                if (node.optString("password").isBlank()) return false
+            }
+            "shadowsocks" -> {
+                val node = settings?.optJSONArray("servers")?.optJSONObject(0) ?: return false
+                if (node.optString("method").isBlank()) return false
+            }
+        }
+
+        val st = out.optJSONObject("streamSettings")
+        if (st == null) {
+            // hysteria2/tuic/wireguard پروتکل انتقال خودشان را دارند و
+            // streamSettings نمی‌خواهند؛ افزودنش بی‌اثر و گاهی مضر است.
+            if (protocol != "hysteria2" && protocol != "tuic" && protocol != "wireguard") {
+                out.put("streamSettings", JSONObject().put("network", "tcp").put("security", "none"))
+            }
+            return true
+        }
+        var sec = st.optString("security").lowercase().trim()
+        if (sec.isBlank()) {
+            sec = when {
+                st.optJSONObject("realitySettings") != null -> "reality"
+                st.optJSONObject("tlsSettings") != null -> "tls"
+                else -> "none"
+            }
+        }
+        if (sec !in knownSecurity) sec = "none"
+        if (sec == "reality") {
+            val r = st.optJSONObject("realitySettings")
+            if (r == null || r.optString("publicKey").isBlank()) {
+                sec = if (st.optJSONObject("tlsSettings") != null) "tls" else "none"
+            }
+        }
+        st.put("security", sec)
+
+        var nw = st.optString("network").lowercase().trim()
+        if (nw == "mkcp") nw = "kcp"
+        if (nw !in knownNetworks) nw = "tcp"
+        st.put("network", nw)
+        return true
     }
 
     private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()

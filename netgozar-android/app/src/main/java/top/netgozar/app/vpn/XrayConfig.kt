@@ -397,9 +397,17 @@ object XrayConfig {
 
     /** خروجی اتصال، مطابق همان ساختاری که نسخهٔ ویندوز می‌سازد */
     private fun proxyOutbound(s: Server, noMux: Boolean = false): JSONObject {
-        val nw = s.network.lowercase().ifBlank { "tcp" }
+        val nw = when (val n = s.network.lowercase().ifBlank { "tcp" }) {
+            "mkcp" -> "kcp"
+            "tcp", "kcp", "ws", "http", "h2", "grpc", "quic", "httpupgrade",
+            "splithttp", "xhttp" -> n
+            else -> "tcp"
+        }
         var sec = s.security.lowercase().ifBlank { "none" }
         if (s.pbk.isNotEmpty()) sec = "reality"
+        // reality بدون کلید عمومی معتبر نیست؛ هسته چنین کانفیگی را رد می‌کند
+        if (sec == "reality" && s.pbk.isBlank()) sec = "tls"
+        if (sec != "tls" && sec != "reality") sec = "none"
 
         val st = JSONObject().put("network", nw).put("security", sec)
         when (sec) {
