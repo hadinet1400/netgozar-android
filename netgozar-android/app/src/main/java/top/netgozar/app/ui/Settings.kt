@@ -861,6 +861,41 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
 }
 
 /** ذخیره و اعمال فوری تم؛ فعالیت دوباره ساخته می‌شود تا نوار وضعیت هم هم‌رنگ شود */
+/** ردیف ناوبری داخل کارت تنظیمات */
+@Composable
+private fun SetRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 7.dp)
+            .clip(shape)
+            .background(NG.Glass)
+            .border(1.dp, NG.Line, shape)
+            .clickable { onClick() }
+            .padding(horizontal = 11.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(RoundedCornerShape(9.dp))
+                .background(NG.Teal.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, contentDescription = null, tint = NG.Teal, modifier = Modifier.size(15.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = NG.Text, maxLines = 1)
+            Text(subtitle, fontSize = 10.5.sp, color = NG.Muted, maxLines = 1)
+        }
+        Icon(
+            Icons.Filled.ChevronRight, contentDescription = null, tint = NG.Faint,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
 private fun applyTheme(mode: String, ctx: Context) {
     Prefs.themeMode = mode
     NgThemeState.mode = mode

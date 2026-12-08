@@ -171,7 +171,7 @@ object WifiInfo {
             widthMhz = if (scan != null) widthOf(scan) else 0,
             rssi = safeInt { info?.rssi } ?: 0,
             linkMbps = safeInt { info?.linkSpeed } ?: 0,
-            maxMbps = if (Build.VERSION.SDK_INT >= 30) (safeInt { info?.maxSupportedRxLinkSpeed } ?: 0) else 0,
+            maxMbps = if (Build.VERSION.SDK_INT >= 30) (safeInt { info?.maxSupportedRxLinkSpeedMbps } ?: 0) else 0,
             security = if (scan != null) securityOf(scan) else "",
             standard = if (scan != null) standardOf(scan) else "",
             ip = ip,
