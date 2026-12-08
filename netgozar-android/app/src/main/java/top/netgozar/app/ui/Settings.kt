@@ -24,22 +24,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +70,7 @@ import top.netgozar.app.R
 import top.netgozar.app.core.AppLock
 import top.netgozar.app.core.AppState
 import top.netgozar.app.core.Lang
+import top.netgozar.app.core.NetTools
 import top.netgozar.app.core.Prefs
 
 private fun Context.activity(): Activity? {
@@ -619,31 +630,164 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
         }
 
-        // ---- راهنما و گزارش خطا ----
-        NgCard(title = if (en) "Help & support" else "راهنما و پشتیبانی", icon = Icons.Filled.SmartToy) {
-            Text(
-                if (en) "See every button of the app, or send an error report to the admin."
-                else "همهٔ دکمه‌های برنامه را ببین، یا گزارش خطا برای مدیر بفرست.",
-                fontSize = 11.5.sp, color = NG.Muted
-            )
-            Spacer(Modifier.height(10.dp))
-            GhostButton(
-                text = if (en) "Full app guide" else "راهنمای کامل برنامه",
-                icon = Icons.Filled.SmartToy,
-                modifier = Modifier.fillMaxWidth()
+        // ---- پشتیبانی و نگهداری ----
+        // این کارت از تب «ابزارها» به تنظیمات منتقل شده و با راهنمای قبلی
+        // همین صفحه یکی شده است تا هر چیز یک جای مشخص داشته باشد.
+        var showBackup by remember { mutableStateOf(false) }
+        var showRestore by remember { mutableStateOf(false) }
+        var restoreText by remember { mutableStateOf("") }
+        var backupText by remember { mutableStateOf("") }
+
+        NgCard(title = if (en) "Support & maintenance" else "پشتیبانی و نگهداری", icon = Icons.Filled.SupportAgent) {
+            SetRow(
+                Icons.Filled.MenuBook,
+                if (en) "Full app guide" else "راهنمای کامل برنامه",
+                if (en) "Every tab, every button and common fixes"
+                else "هر تب، هر دکمه و رفع مشکل‌های رایج"
             ) { onOpen(Page.HELP) }
+            SetRow(
+                Icons.Filled.SmartToy,
+                if (en) "Support tickets" else "پشتیبانی و تیکت",
+                if (en) "Send a message and see the reply" else "پیام بفرست و پاسخ را همین‌جا ببین"
+            ) { onOpen(Page.SUPPORT) }
+            SetRow(
+                Icons.Filled.Speed,
+                if (en) "Diagnostics & speed test" else "عیب‌یابی و تست سرعت",
+                if (en) "Step-by-step check and a speed test" else "بررسی مرحله‌به‌مرحله و تست سرعت"
+            ) { onOpen(Page.TOOLS) }
+            SetRow(
+                Icons.Filled.Article,
+                if (en) "Logs" else "گزارش‌ها",
+                if (en) "Recent app events" else "آخرین رویدادهای برنامه"
+            ) { onOpen(Page.LOGS) }
+
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton(
+                text = if (en) "Send network report to support" else "ارسال گزارش شبکه به پشتیبانی",
+                icon = Icons.Filled.Send,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !ui.ticketBusy
+            ) { AppState.sendNetworkReport() }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(
+                    text = if (en) "Backup" else "پشتیبان‌گیری",
+                    icon = Icons.Filled.Backup,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    backupText = NetTools.backup()
+                    showBackup = true
+                }
+                GhostButton(
+                    text = if (en) "Restore" else "بازیابی",
+                    icon = Icons.Filled.Restore,
+                    modifier = Modifier.weight(1f)
+                ) { restoreText = ""; showRestore = true }
+            }
             Spacer(Modifier.height(8.dp))
             GhostButton(
                 text = if (en) "Send error report" else "ارسال گزارش خطا",
                 icon = Icons.Filled.Warning,
                 modifier = Modifier.fillMaxWidth()
             ) { AppState.sendErrorReport() }
-            Spacer(Modifier.height(8.dp))
-            GhostButton(
-                text = if (en) "Support tickets" else "تیکت‌های پشتیبانی",
-                icon = Icons.Filled.SmartToy,
-                modifier = Modifier.fillMaxWidth()
-            ) { onOpen(Page.SUPPORT) }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (en) "The backup holds servers, groups, DNS and settings and stays on your phone."
+                else "پشتیبان شامل سرورها، گروه‌ها، DNS و تنظیمات است و فقط روی گوشی خودت می‌ماند.",
+                fontSize = 10.sp, color = NG.Faint
+            )
+        }
+
+        if (showBackup) {
+            AlertDialog(
+                onDismissRequest = { showBackup = false },
+                containerColor = NG.Surface2,
+                titleContentColor = NG.Text,
+                shape = RoundedCornerShape(20.dp),
+                title = {
+                    Text(
+                        if (en) "Settings backup" else "پشتیبان تنظیمات",
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp
+                    )
+                },
+                text = {
+                    Column {
+                        Box(
+                            Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(11.dp))
+                                .background(NG.Void.copy(alpha = 0.55f))
+                                .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
+                                .padding(9.dp)
+                        ) {
+                            Text(
+                                backupText,
+                                style = Mono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Normal),
+                                color = NG.Muted
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        GhostButton(
+                            text = if (en) "Copy backup text" else "کپی متن پشتیبان",
+                            icon = Icons.Filled.ContentCopy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            AppState.copyText(
+                                ctx, backupText,
+                                if (en) "Backup copied" else "پشتیبان کپی شد"
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showBackup = false }) {
+                        Text(if (en) "Close" else "بستن", color = NG.Muted)
+                    }
+                }
+            )
+        }
+
+        if (showRestore) {
+            AlertDialog(
+                onDismissRequest = { showRestore = false },
+                containerColor = NG.Surface2,
+                titleContentColor = NG.Text,
+                shape = RoundedCornerShape(20.dp),
+                title = {
+                    Text(
+                        if (en) "Restore settings" else "بازیابی تنظیمات",
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp
+                    )
+                },
+                text = {
+                    Column {
+                        NgTextField(
+                            value = restoreText,
+                            onValueChange = { restoreText = it },
+                            placeholder = if (en) "Paste the backup text here" else "متن پشتیبان را اینجا بچسبان",
+                            singleLine = false, minLines = 6, mono = true, fontSize = 9.sp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (en) "Current servers and settings will be replaced by the backup."
+                            else "سرورها و تنظیمات فعلی با محتوای پشتیبان جایگزین می‌شوند.",
+                            fontSize = 10.sp, color = NG.Amber
+                        )
+                    }
+                },
+                confirmButton = {
+                    PrimaryButton(
+                        text = if (en) "Restore" else "بازیابی",
+                        enabled = restoreText.isNotBlank()
+                    ) {
+                        AppState.restoreBackup(restoreText)
+                        showRestore = false
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRestore = false }) {
+                        Text(if (en) "Cancel" else "انصراف", color = NG.Muted)
+                    }
+                }
+            )
         }
 
         // ---- عیب‌یابی ----

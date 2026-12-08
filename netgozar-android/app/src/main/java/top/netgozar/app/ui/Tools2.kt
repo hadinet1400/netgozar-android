@@ -411,6 +411,10 @@ fun SupportScreen(ui: AppState.Ui) {
 @Composable
 fun HelpScreen(ui: AppState.Ui) {
     val sections = listOf(
+        tr("شروع سریع", "Quick start") to tr(
+            "۱) برنامه را باز کن و اجازه‌های لازم را بده. ۲) از تب «سرورها» یک سرور اضافه کن (لینک، لینک اشتراک یا QR). ۳) به «خانه» برگرد و دکمهٔ بزرگ را بزن. وقتی IP بالای دکمه با IP تونل فرق داشت، اتصال برقرار است. ۴) اگر سایتی باز نشد، از «ابزارها ← بررسی دسترسی» امتحانش کن.",
+            "1) Open the app and grant the permissions. 2) Add a server from Servers (link, subscription or QR). 3) Go back to Home and tap the big button. When the IP above it differs from the tunnel IP, you are connected. 4) If a site does not open, test it in Tools → Access check."
+        ),
         tr("خانه", "Home") to tr(
             "دکمهٔ بزرگ وسط، اتصال و قطع اتصال است. بالای آن IP فعلی و IP تونل را می‌بینی؛ اگر یکی نباشند یعنی تونل کار می‌کند. کارت «پایداری اینترنت» کیفیت اتصال را با یک عدد ۰ تا ۱۰۰ نشان می‌دهد.",
             "The big button connects and disconnects. Above it you see the current and tunnel IP; if they differ, the tunnel is working. The stability card scores your connection from 0 to 100."
@@ -423,9 +427,25 @@ fun HelpScreen(ui: AppState.Ui) {
             "این نسخه حساب، سریال و خرید ندارد. سرورها را از تب «سرورها» با لینک، لینک اشتراک یا کد QR اضافه کن؛ برای اتصال امروز فقط همین کافی است.",
             "This version has no account, serial or checkout. Add servers from the Servers tab by link, subscription link or QR code; that is all you need to connect."
         ),
+        tr("سیگنال (دو سیم‌کارت)", "Signal (dual SIM)") to tr(
+            "بالای صفحه، دو کارت زنده برای هر دو سیم‌کارت هست: عدد قدرت ۰ تا ۱۰۰، نمودار یک‌دقیقه‌ای، RSRP و SINR. هر ثانیه تازه می‌شوند و سیم‌کارت دیتا اول می‌آید. پایین‌تر مشخصات کامل هر سیم‌کارت (شماره، اپراتور، باند، EARFCN، PCI، TAC، Cell ID) و بعد سنجش سرعت و پینگ، مقایسهٔ «اینجا / ۱۰ متر جلوتر» و راهنمای قفل باند آمده است.",
+            "At the top, two live cards show both SIMs: a 0–100 strength score, a one-minute chart, RSRP and SINR. They refresh every second with the data SIM first. Below are full details of each SIM (number, carrier, band, EARFCN, PCI, TAC, Cell ID), then speed and ping, the Here / 10 m ahead comparison and the band-lock guide."
+        ),
         tr("ابزارها", "Tools") to tr(
-            "سنجش کامل شبکه، تست دسترسی سایت‌ها، انتخاب بهترین DNS، بررسی دامنه، دانلود از سایت تحریمی، امنیت و پشتیبانی همه در این تب هستند.",
-            "Full network check, site reachability, best DNS, domain check, blocked-site download, security and support are all in this tab."
+            "چهار بخش دارد: شبکه (سنجش کامل شبکه، بررسی دسترسی سایت‌ها و پورت‌ها، بهترین DNS)، دستگاه (آنالیز وای‌فای و اطلاعات دستگاه)، دانلود (دانلودر، دانلود از سایت تحریمی، فهرست سایت‌های تحریمی) و امنیت (وضعیت قفل، DNS، تونل و پاک‌کردن رد پا).",
+            "It has four sections: Network (full network check, site and port access, best DNS), Device (Wi-Fi analyzer and device info), Download (downloader, blocked-site download, blocked-site list) and Security (lock, DNS, tunnel status and clearing traces)."
+        ),
+        tr("آنالیز وای‌فای", "Wi-Fi analyzer") to tr(
+            "شبکهٔ متصل را با SSID، BSSID، باند (۲٫۴/۵/۶ گیگاهرتز)، فرکانس دقیق، کانال، پهنای کانال، امنیت، سرعت لینک، IP، دروازه و DNS نشان می‌دهد. پایین‌تر همهٔ شبکه‌های اطراف را به ترتیب قدرت می‌بینی و نمودار شلوغی کانال‌ها خلوت‌ترین کانال را پیشنهاد می‌دهد. اندروید اسکن پس‌زمینه را محدود می‌کند؛ برای فهرست تازه دکمهٔ «اسکن» را بزن.",
+            "It shows the connected network with SSID, BSSID, band (2.4/5/6 GHz), exact frequency, channel, channel width, security, link speed, IP, gateway and DNS. Below, every nearby network is listed by signal strength, and the channel congestion chart suggests the least crowded channel. Android limits background scans; tap Scan for a fresh list."
+        ),
+        tr("اطلاعات دستگاه", "Device info") to tr(
+            "مدل، برند، اندروید، پچ امنیتی، کرنل، معماری، مدت روشن‌بودن و روت؛ پردازنده با فرکانس لحظه‌ای هر هسته؛ رم و فضای داخلی؛ باتری با درصد، دما، ولتاژ و سلامت؛ نمایشگر با رزولوشن، اینچ و نرخ نوسازی؛ فهرست سنسورها و تعداد برنامه‌ها. با دکمهٔ کپی می‌توانی همه را برای پشتیبانی بفرستی.",
+            "Model, brand, Android, security patch, kernel, architecture, uptime and root; CPU with live frequency per core; RAM and internal storage; battery percentage, temperature, voltage and health; display resolution, inches and refresh rate; sensor list and app count. The copy button gives you all of it for support."
+        ),
+        tr("دانلودر", "Downloader") to tr(
+            "در «لینک مستقیم» هر آدرس فایل را بچسبان؛ پیشرفت زنده، سرعت و ادامهٔ خودکار در صورت قطعی دارد و فایل در Downloads/NetGozar ذخیره می‌شود. در «اینستاگرام» لینک پست یا ریلز عمومی را بچسبان و «پیدا کردن رسانه» را بزن؛ سپس ویدیو یا عکس را دانلود کن. استوری و پست خصوصی بدون ورود به حساب باز نمی‌شوند و برنامه رمز حساب را نمی‌گیرد.",
+            "In Direct link, paste any file URL; you get live progress, speed and automatic resume, saved to Downloads/NetGozar. In Instagram, paste a public post or reel link and tap Find media, then download the video or image. Stories and private posts need a login, and the app never asks for your account."
         ),
         tr("مسیریابی و DNS", "Routing & DNS") to tr(
             "در «بیشتر» می‌توانی DNS را عوض کنی، سایت‌های ایرانی را مستقیم بفرستی و سایت‌های خودت را اضافه کنی. «سایت‌های من» هر دامنه‌ای را که باز نمی‌شود از تونل عبور می‌دهد.",
@@ -440,16 +460,20 @@ fun HelpScreen(ui: AppState.Ui) {
             "Turn on the Server-free card on Home; only DNS goes through the anti-sanction route, so sites that open with DNS work without a server. For all sites and steady speed, the normal connection is better."
         ),
         tr("قفل و امنیت", "Lock & security") to tr(
-            "در تنظیمات پین یا الگو بگذار؛ با اثر انگشت هم باز می‌شود. با رفتن به پس‌زمینه دوباره قفل می‌شود.",
-            "Set a PIN or pattern in Settings; fingerprint also unlocks. It re-locks when the app goes to the background."
+            "در تنظیمات پین یا الگو بگذار؛ با اثر انگشت هم باز می‌شود. با رفتن به پس‌زمینه دوباره قفل می‌شود. «محافظت از صفحه» عکس‌برداری را می‌بندد و پیش‌نمایش برنامه را در فهرست برنامه‌ها پنهان می‌کند.",
+            "Set a PIN or pattern in Settings; fingerprint also unlocks. It re-locks when the app goes to the background. Screen protection blocks screenshots and hides the app preview in the recents list."
+        ),
+        tr("پشتیبانی و نگهداری", "Support & maintenance") to tr(
+            "همه‌چیز در «تنظیمات ← پشتیبانی و نگهداری» است: راهنمای کامل، تیکت پشتیبانی، گزارش‌ها، ارسال گزارش شبکه یا خطا، و پشتیبان‌گیری و بازیابی تنظیمات. پشتیبان فقط روی گوشی خودت می‌ماند.",
+            "Everything is in Settings → Support & maintenance: the full guide, support tickets, logs, sending a network or error report, and backup/restore. The backup stays on your phone."
         ),
         tr("عیب‌یابی سریع", "Quick fixes") to tr(
-            "اینترنت قطع است: اول سرور دیگری را انتخاب کن و «تست همه» را بزن؛ اگر همه قرمز بودند، شبکهٔ خودت را عوض کن. وصل می‌شود ولی سایت باز نمی‌شود: در «ابزارها» سنجش شبکه را بزن و اگر DNS کند بود «بهترین DNS» را انتخاب کن. کند است: سرور نزدیک‌تر انتخاب کن و جیتر را در «کیفیت اتصال» ببین.",
-            "No internet: pick another server and tap Test all; if every server fails, switch your network. Connects but sites do not open: run the network check in Tools and pick the best DNS if DNS is slow. Slow: choose a closer server and check jitter in Connection quality."
+            "اینترنت قطع است: اول سرور دیگری را انتخاب کن و «تست همه» را بزن؛ اگر همه قرمز بودند، شبکهٔ خودت را عوض کن. وصل می‌شود ولی سایت باز نمی‌شود: در «ابزارها» سنجش شبکه را بزن و اگر DNS کند بود «بهترین DNS» را انتخاب کن. کند است: سرور نزدیک‌تر انتخاب کن و جیتر را در «کیفیت اتصال» ببین. دانلود اینستاگرام نشد: اول تحریم‌شکن را روشن کن و دوباره امتحان کن.",
+            "No internet: pick another server and tap Test all; if every server fails, switch your network. Connects but sites do not open: run the network check in Tools and pick the best DNS if DNS is slow. Slow: choose a closer server and check jitter in Connection quality. Instagram download failed: turn the tunnel on and try again."
         ),
-        tr("پشتیبانی و گزارش خطا", "Support & error report") to tr(
-            "در تب «ابزارها» تیکت بفرست. در تنظیمات هم «ارسال گزارش خطا» هست که مشخصات دستگاه و آخرین لاگ‌ها را برای مدیر می‌فرستد.",
-            "Send a ticket from Tools. Settings also has Send error report which sends device details and recent logs to the admin."
+        tr("معنی اصطلاح‌ها", "Glossary") to tr(
+            "RSRP: قدرت سیگنال (هرچه به صفر نزدیک‌تر، بهتر؛ -۸۰ خوب و -۱۱۰ ضعیف است). SINR: کیفیت سیگنال نسبت به نویز؛ بالای ۱۳ عالی است. باند: محدودهٔ فرکانسی اپراتور (مثل B3 یا n78). کانال: شمارهٔ کانال وای‌فای. DNS: سرویسی که نام سایت را به IP تبدیل می‌کند. تونل: مسیر رمزنگاری‌شده‌ای که ترافیک از آن عبور می‌کند. پینگ: زمان رفت‌وبرگشت بسته (کمتر بهتر). جیتر: نوسان پینگ (کمتر بهتر).",
+            "RSRP: signal power (closer to zero is better; -80 is good, -110 is weak). SINR: signal quality versus noise; above 13 is excellent. Band: the carrier's frequency range (e.g. B3 or n78). Channel: the Wi-Fi channel number. DNS: turns a site name into an IP. Tunnel: the encrypted path your traffic takes. Ping: round-trip time (lower is better). Jitter: ping variation (lower is better)."
         )
     )
 
@@ -457,8 +481,8 @@ fun HelpScreen(ui: AppState.Ui) {
         Spacer(Modifier.height(4.dp))
         NgCard(title = tr("راهنمای برنامه", "App guide"), icon = Icons.Filled.SupportAgent) {
             Text(
-                tr("هر بخش برنامه و دکمه‌هایش را اینجا توضیح دادیم.",
-                    "Every section of the app and its buttons is explained here."),
+                tr("هر بخش برنامه و دکمه‌هایش را اینجا توضیح دادیم. اگر تازه نصب کردی، از «شروع سریع» بخوان.",
+                    "Every section of the app and its buttons is explained here. If you just installed it, start with Quick start."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
         }

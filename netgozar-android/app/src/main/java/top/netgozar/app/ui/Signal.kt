@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -79,14 +81,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun SignalScreen() {
     val ctx = LocalContext.current
-    val en = Lang.isEn()
     val scope = rememberCoroutineScope()
 
     var snap by remember { mutableStateOf<SignalInfo.Snap?>(null) }
     var perm by remember {
         mutableStateOf(SignalInfo.hasPermission(ctx) && SignalInfo.hasPhonePermission(ctx))
     }
-    val history = remember { mutableStateListOf<Int>() }
+    // تاریخچهٔ زندهٔ هر سیم‌کارت جدا نگه داشته می‌شود (کلید = شمارهٔ شیار)
+    val simHistory = remember {
+        mutableStateMapOf<Int, androidx.compose.runtime.snapshots.SnapshotStateList<Int>>()
+    }
     val points = remember { mutableStateListOf<Point>() }
 
     var measuring by remember { mutableStateOf(false) }
@@ -105,19 +109,22 @@ fun SignalScreen() {
         perm = SignalInfo.hasPermission(ctx) && SignalInfo.hasPhonePermission(ctx)
     }
 
-    // خواندن هر ۲ ثانیه: نمودار زنده و مقدارهای تازه
+    // خواندن هر ۱ ثانیه: هر دو سیم‌کارت هم‌زمان و زنده
     LaunchedEffect(perm) {
         while (true) {
             val s = withContext(Dispatchers.IO) { runCatching { SignalInfo.read(ctx) }.getOrNull() }
             if (s != null) {
                 snap = s
-                val v = s.main?.strength ?: -1
-                if (v >= 0) {
-                    history.add(v)
-                    while (history.size > 72) history.removeAt(0)
+                s.sims.forEach { sim ->
+                    val list = simHistory.getOrPut(sim.slot) { mutableStateListOf() }
+                    val v = sim.strength
+                    if (v >= 0) {
+                        list.add(v)
+                        while (list.size > 60) list.removeAt(0)
+                    }
                 }
             }
-            delay(2000)
+            delay(1000)
         }
     }
 
@@ -208,6 +215,11 @@ fun SignalScreen() {
 
         val s = snap
 
+        // ---- هر دو سیم‌کارت، زنده و در صدر صفحه ----
+        if (s != null && s.sims.isNotEmpty()) {
+            LiveSimsSection(s.sims, simHistory)
+        }
+
         // ---- کارت خلاصهٔ شبکه ----
         NgCard(title = tr("وضعیت شبکه", "Network"), icon = Icons.Filled.SignalCellularAlt) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -256,35 +268,6 @@ fun SignalScreen() {
 
         // ---- کارت هر سیم‌کارت ----
         s?.sims?.forEach { sim -> SimCard(sim) }
-
-        // ---- گیج قدرت + نمودار زنده ----
-        NgCard(title = tr("قدرت سیگنال (زنده)", "Live signal strength")) {
-            val current = s?.main?.strength ?: 0
-            SignalGauge(
-                value = current,
-                label = SignalInfo.qualityLabel(current, en),
-                sub = s?.main?.let { c ->
-                    buildString {
-                        if (c.rsrp != Int.MIN_VALUE) append("RSRP ${c.rsrp} dBm")
-                        if (c.sinr != Int.MIN_VALUE) {
-                            if (isNotEmpty()) append(" · ")
-                            append("SINR ${c.sinr} dB")
-                        }
-                        if (isEmpty()) append(tr("بدون مقدار", "no value"))
-                    }
-                } ?: ""
-            )
-            Spacer(Modifier.height(10.dp))
-            LiveChart(history.toList())
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                NgTag("RSRP", NG.Cyan)
-                NgTag("SINR", NG.Violet)
-                NgTag("RSRQ", NG.Blue)
-                Spacer(Modifier.weight(1f))
-                Text(tr("۶۰ ثانیهٔ اخیر", "last 60 s"), fontSize = 9.sp, color = NG.Faint)
-            }
-        }
 
         // ---- سرعت و پینگ ----
         NgCard(title = tr("سرعت و پینگ این نقطه", "Speed & ping here"), icon = Icons.Filled.Speed) {
@@ -424,6 +407,163 @@ fun SignalScreen() {
         }
 
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+/* ---------------- دو سیم‌کارت زنده ---------------- */
+
+/**
+ * دو کارت زندهٔ سیم‌کارت، کنار هم و در صدر صفحه. هر کارت گیج، نمودار
+ * یک‌دقیقه‌ای و مقدارهای RSRP/SINR مخصوص خودش را دارد و هر ثانیه تازه
+ * می‌شود؛ سیم‌کارت دیتا اول می‌آید.
+ */
+@Composable
+private fun LiveSimsSection(
+    sims: List<SignalInfo.Sim>,
+    history: Map<Int, List<Int>>
+) {
+    val ordered = sims.sortedWith(compareByDescending<SignalInfo.Sim> { it.isData }.thenBy { it.slot })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ordered.take(2).forEach { sim ->
+            LiveSimCard(sim, history[sim.slot] ?: emptyList(), Modifier.weight(1f))
+        }
+    }
+    Spacer(Modifier.height(5.dp))
+    Text(
+        tr("قدرت هر دو سیم‌کارت هر ثانیه تازه می‌شود.", "Both SIM signals refresh every second."),
+        fontSize = 9.sp, color = NG.Faint,
+        modifier = Modifier.padding(start = 2.dp)
+    )
+    Spacer(Modifier.height(9.dp))
+}
+
+@Composable
+private fun LiveSimCard(
+    sim: SignalInfo.Sim,
+    values: List<Int>,
+    modifier: Modifier = Modifier
+) {
+    val c = sim.main
+    val has = sim.strength >= 0
+    val v = if (has) sim.strength else 0
+    val tone = if (has) strengthColor(v) else NG.Faint
+    val shape = RoundedCornerShape(16.dp)
+
+    Column(
+        modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(NG.Surface2, NG.Surface),
+                    start = Offset(0f, 0f), end = Offset(0f, 600f)
+                )
+            )
+            .border(1.dp, if (has) tone.copy(alpha = 0.30f) else NG.Line, shape)
+            .padding(11.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("سیم‌کارت ${sim.slot + 1}", "SIM ${sim.slot + 1}"),
+                fontSize = 9.5.sp, color = NG.Faint, fontWeight = FontWeight.Bold, maxLines = 1
+            )
+            Spacer(Modifier.weight(1f))
+            if (sim.isData) NgTag(tr("دیتا", "Data"), NG.Ok)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            sim.operator.ifBlank { tr("بدون اپراتور", "No carrier") },
+            fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            listOf(sim.tech, c?.band ?: "", c?.bandLabel ?: "")
+                .filter { it.isNotBlank() && it != "—" }
+                .joinToString(" · ")
+                .ifBlank { tr("شبکه نامشخص", "network unknown") },
+            fontSize = 9.sp, color = NG.Muted, maxLines = 1
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        // ---- گیج کوچک ----
+        Box(Modifier.fillMaxWidth().height(70.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 9.dp.toPx()
+                val pad = stroke / 2 + 1.dp.toPx()
+                val w = size.width - pad * 2
+                val h = size.height - pad * 2
+                drawArc(
+                    color = NG.Line,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(pad, pad),
+                    size = Size(w, h * 2),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                if (has) {
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(NG.Danger, NG.Amber, NG.Ok, NG.Ok)),
+                        startAngle = 180f,
+                        sweepAngle = (v.coerceIn(0, 100) / 100f) * 180f,
+                        useCenter = false,
+                        topLeft = Offset(pad, pad),
+                        size = Size(w, h * 2),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                }
+            }
+            Column(
+                Modifier.padding(top = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    if (has) "$v" else "—",
+                    fontWeight = FontWeight.Bold, fontSize = 23.sp, color = tone, maxLines = 1
+                )
+                Text(
+                    if (has) SignalInfo.qualityLabel(v, Lang.isEn()) else tr("بدون داده", "no data"),
+                    fontSize = 8.sp, color = NG.Faint, maxLines = 1
+                )
+            }
+        }
+
+        LiveChart(values, height = 38.dp)
+        Spacer(Modifier.height(5.dp))
+
+        Row(Modifier.fillMaxWidth()) {
+            MiniSimStat(
+                "RSRP",
+                if (c != null) dbm(c.rsrp) else "—",
+                if (c != null) qualityTone(c.rsrp, true) else NG.Faint,
+                Modifier.weight(1f)
+            )
+            MiniSimStat(
+                "SINR",
+                if (c != null) db(c.sinr) else "—",
+                if (c != null) qualityTone(c.sinr, false) else NG.Faint,
+                Modifier.weight(1f)
+            )
+        }
+        if (c == null) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                tr("دکل این سیم‌کارت خوانده نشد", "No tower data for this SIM"),
+                fontSize = 8.sp, color = NG.Faint, maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniSimStat(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, fontSize = 8.sp, color = NG.Faint, maxLines = 1)
+        Text(
+            value,
+            style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+            color = tone, maxLines = 1
+        )
     }
 }
 
@@ -894,60 +1034,12 @@ private fun RadioCell(label: String, value: String, tone: Color, modifier: Modif
     }
 }
 
-/** گیج نیم‌دایره‌ای قدرت سیگنال */
-@Composable
-private fun SignalGauge(value: Int, label: String, sub: String) {
-    val tone = strengthColor(value)
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(width = 190.dp, height = 108.dp)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 14.dp.toPx()
-                    val pad = stroke / 2 + 2.dp.toPx()
-                    val w = size.width - pad * 2
-                    val h = size.height - pad * 2
-                    drawArc(
-                        color = NG.Line,
-                        startAngle = 180f,
-                        sweepAngle = 180f,
-                        useCenter = false,
-                        topLeft = Offset(pad, pad),
-                        size = Size(w, h * 2),
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                    )
-                    val sweep = (value.coerceIn(0, 100) / 100f) * 180f
-                    drawArc(
-                        brush = Brush.sweepGradient(listOf(NG.Danger, NG.Amber, NG.Ok, NG.Ok)),
-                        startAngle = 180f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = Offset(pad, pad),
-                        size = Size(w, h * 2),
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                    )
-                }
-                Column(
-                    Modifier.fillMaxSize().padding(top = 54.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("$value", fontWeight = FontWeight.Bold, fontSize = 30.sp, color = tone)
-                    Text(label, fontSize = 11.sp, color = NG.Muted)
-                }
-            }
-            if (sub.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(sub, style = Mono.copy(fontSize = 11.sp, fontWeight = FontWeight.Normal), color = NG.Muted)
-            }
-        }
-    }
-}
-
 /** نمودار خطی زندهٔ قدرت سیگنال */
 @Composable
-private fun LiveChart(values: List<Int>) {
+private fun LiveChart(values: List<Int>, height: androidx.compose.ui.unit.Dp = 78.dp) {
     val tone = strengthColor(values.lastOrNull() ?: 0)
     Box(
-        Modifier.fillMaxWidth().height(78.dp)
+        Modifier.fillMaxWidth().height(height)
             .clip(RoundedCornerShape(12.dp))
             .background(NG.Void.copy(alpha = 0.45f))
             .border(1.dp, NG.Line, RoundedCornerShape(12.dp))

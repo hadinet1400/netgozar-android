@@ -91,7 +91,10 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     SUPPORT("SUPPORT", "پشتیبانی", "Support"),
     HELP("HELP", "راهنما", "Guide"),
     DOMAIN("DOMAIN", "بررسی دامنه", "Domain check"),
-    DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download");
+    DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download"),
+    DOWNLOADER("DOWNLOADER", "دانلودر", "Downloader"),
+    WIFI("WIFI", "آنالیز وای‌فای", "Wi-Fi analyzer"),
+    DEVICE("DEVICE", "اطلاعات دستگاه", "Device info");
 
     val title: String get() = if (Lang.isEn()) titleEn else titleFa
     val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == SIGNAL || this == MORE
@@ -257,6 +260,9 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
                     Page.HELP -> HelpScreen(ui)
                     Page.DOMAIN -> DomainScreen(ui, onToggleVpn)
                     Page.DOWNLOAD -> DownloadScreen(ui, onToggleVpn)
+                    Page.DOWNLOADER -> DownloaderScreen()
+                    Page.WIFI -> WifiScreen()
+                    Page.DEVICE -> DeviceScreen()
                 }
                 }
             }

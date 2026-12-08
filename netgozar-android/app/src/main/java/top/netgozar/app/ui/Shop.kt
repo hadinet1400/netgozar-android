@@ -33,6 +33,9 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Public
@@ -82,7 +85,7 @@ import top.netgozar.app.core.NetTools
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.vpn.VpnState
 
-/** تب «ابزارها» — همهٔ کارهای کاربردی شبکه در یک صفحه */
+/** تب «ابزارها» — همهٔ کارهای کاربردی شبکه و دستگاه در یک صفحه */
 @Composable
 fun ShopScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
     val vpn by VpnState.flow.collectAsState()
@@ -91,22 +94,68 @@ fun ShopScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
         Spacer(Modifier.height(4.dp))
 
         ToolsStatus(ui, vpn.running)
+
+        SectionTitle(tr("شبکه", "Network"))
         NetCheckCard(ui)
         AccessCard(ui)
         BestDnsCard(ui)
 
-        // ---- تحریم‌شکن و دانلود ----
-        NgCard(title = tr("تحریم‌شکن و دانلود", "Unblock & download"), icon = Icons.Filled.Download) {
-            HubRow(Icons.Filled.Download, tr("دانلود از سایت تحریمی", "Download from a blocked site"),
-                tr("اول تحریم‌شکن را روشن کن، بعد لینک را باز کن", "Turn the tunnel on, then open the link")) { onOpen(Page.DOWNLOAD) }
-            HubRow(Icons.Filled.Language, tr("سایت‌های تحریمی و سایت‌های من", "Blocked sites & my sites"),
-                tr("فهرست آماده، سایت‌های خودت و وضعیت باز یا بسته", "Built-in list, your own sites and open/blocked status")) { onOpen(Page.SANCTION) }
+        SectionTitle(tr("دستگاه", "Device"))
+        NgCard(title = tr("وای‌فای و دستگاه", "Wi-Fi & device"), icon = Icons.Filled.Wifi) {
+            HubRow(Icons.Filled.Wifi, tr("آنالیز وای‌فای", "Wi-Fi analyzer"),
+                tr("باند، فرکانس، کانال، امنیت و شلوغی کانال‌ها",
+                    "Band, frequency, channel, security and congestion")) { onOpen(Page.WIFI) }
+            HubRow(Icons.Filled.PhoneAndroid, tr("اطلاعات دستگاه", "Device info"),
+                tr("پردازنده، رم، حافظه، باتری، نمایشگر و سنسورها",
+                    "CPU, RAM, storage, battery, display and sensors")) { onOpen(Page.DEVICE) }
         }
 
+        SectionTitle(tr("دانلود", "Download"))
+        NgCard(title = tr("دانلودر", "Downloader"), icon = Icons.Filled.Download) {
+            HubRow(Icons.Filled.Download, tr("دانلودر", "Downloader"),
+                tr("هر لینک مستقیم، پست و ریلز عمومی اینستاگرام",
+                    "Any direct link, public Instagram posts and reels")) { onOpen(Page.DOWNLOADER) }
+            HubRow(Icons.Filled.Download, tr("دانلود از سایت تحریمی", "Download from a blocked site"),
+                tr("اول تحریم‌شکن را روشن کن، بعد لینک را باز کن",
+                    "Turn the tunnel on, then open the link")) { onOpen(Page.DOWNLOAD) }
+            HubRow(Icons.Filled.Language, tr("سایت‌های تحریمی و سایت‌های من", "Blocked sites & my sites"),
+                tr("فهرست آماده، سایت‌های خودت و وضعیت باز یا بسته",
+                    "Built-in list, your own sites and open/blocked status")) { onOpen(Page.SANCTION) }
+        }
+
+        SectionTitle(tr("امنیت", "Security"))
         SecurityCard(ui, vpn.running, onOpen)
-        MaintenanceCard(ui, onOpen)
+
+        NgCard(title = tr("تازه نصب کردی؟", "New here?"), icon = Icons.Filled.MenuBook) {
+            Text(
+                tr("راهنمای قدم‌به‌قدم برنامه را ببین: هر تب چه کار می‌کند و مشکل‌های رایج چطور حل می‌شوند.",
+                    "See the step-by-step guide: what each tab does and how to fix common issues."),
+                fontSize = 11.5.sp, color = NG.Muted
+            )
+            Spacer(Modifier.height(9.dp))
+            GhostButton(
+                text = tr("راهنمای برنامه", "App guide"),
+                icon = Icons.Filled.MenuBook,
+                modifier = Modifier.fillMaxWidth()
+            ) { onOpen(Page.HELP) }
+        }
 
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 2.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(width = 3.dp, height = 12.dp).clip(RoundedCornerShape(2.dp))
+                .background(Brush.verticalGradient(listOf(NG.Teal, NG.Cyan)))
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NG.Muted)
     }
 }
 
@@ -657,128 +706,6 @@ private fun SecRow(ok: Boolean, label: String) {
         )
         Spacer(Modifier.width(7.dp))
         Text(label, fontSize = 11.5.sp, color = if (ok) NG.Text else NG.Muted, modifier = Modifier.weight(1f))
-    }
-}
-
-/* ==================== پشتیبانی و نگهداری ==================== */
-
-@Composable
-private fun MaintenanceCard(ui: AppState.Ui, onOpen: (Page) -> Unit) {
-    val ctx = LocalContext.current
-    var showBackup by remember { mutableStateOf(false) }
-    var showRestore by remember { mutableStateOf(false) }
-    var restoreText by remember { mutableStateOf("") }
-    var backupText by remember { mutableStateOf("") }
-
-    NgCard(title = tr("پشتیبانی و نگهداری", "Support & maintenance"), icon = Icons.Filled.SupportAgent) {
-        HubRow(Icons.Filled.SupportAgent, tr("پشتیبانی و تیکت", "Support & tickets"),
-            tr("پیام بفرست و پاسخ را همین‌جا ببین", "Send a message and see the reply")) { onOpen(Page.SUPPORT) }
-        HubRow(Icons.Filled.BugReport, tr("عیب‌یابی", "Diagnostics"),
-            tr("مرحله‌به‌مرحله بررسی کن کجا مشکل دارد", "Step-by-step check of what fails")) { onOpen(Page.TOOLS) }
-        HubRow(Icons.Filled.Language, tr("گزارش‌ها", "Logs"),
-            tr("آخرین رویدادهای برنامه", "Recent app events")) { onOpen(Page.LOGS) }
-        HubRow(Icons.Filled.SupportAgent, tr("راهنما و عیب‌یابی سریع", "Guide & quick fixes"),
-            tr("هر دکمه و مسیر حل مشکل‌های رایج", "Every button and fixes for common issues")) { onOpen(Page.HELP) }
-
-        Spacer(Modifier.height(8.dp))
-        PrimaryButton(
-            text = tr("ارسال گزارش شبکه به پشتیبانی", "Send network report to support"),
-            icon = Icons.Filled.Send,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !ui.ticketBusy
-        ) { AppState.sendNetworkReport() }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton(
-                text = tr("پشتیبان‌گیری", "Backup"),
-                icon = Icons.Filled.Backup,
-                modifier = Modifier.weight(1f)
-            ) {
-                backupText = NetTools.backup()
-                showBackup = true
-            }
-            GhostButton(
-                text = tr("بازیابی", "Restore"),
-                icon = Icons.Filled.Restore,
-                modifier = Modifier.weight(1f)
-            ) { restoreText = ""; showRestore = true }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            tr("پشتیبان شامل سرورها، گروه‌ها، DNS و تنظیمات است و فقط روی گوشی خودت می‌ماند.",
-                "The backup holds servers, groups, DNS and settings and stays on your phone."),
-            fontSize = 10.sp, color = NG.Faint
-        )
-    }
-
-    if (showBackup) {
-        AlertDialog(
-            onDismissRequest = { showBackup = false },
-            containerColor = NG.Surface2,
-            titleContentColor = NG.Text,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(tr("پشتیبان تنظیمات", "Settings backup"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Column {
-                    Box(
-                        Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(11.dp))
-                            .background(NG.Void.copy(alpha = 0.55f))
-                            .border(1.dp, NG.Line2, RoundedCornerShape(11.dp))
-                            .padding(9.dp)
-                    ) {
-                        Text(
-                            backupText,
-                            style = Mono.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Normal),
-                            color = NG.Muted
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    GhostButton(
-                        text = tr("کپی متن پشتیبان", "Copy backup text"),
-                        icon = Icons.Filled.ContentCopy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { AppState.copyText(ctx, backupText, tr("پشتیبان کپی شد", "Backup copied")) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showBackup = false }) { Text(tr("بستن", "Close"), color = NG.Muted) }
-            }
-        )
-    }
-
-    if (showRestore) {
-        AlertDialog(
-            onDismissRequest = { showRestore = false },
-            containerColor = NG.Surface2,
-            titleContentColor = NG.Text,
-            shape = RoundedCornerShape(20.dp),
-            title = { Text(tr("بازیابی تنظیمات", "Restore settings"), fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Column {
-                    NgTextField(
-                        value = restoreText,
-                        onValueChange = { restoreText = it },
-                        placeholder = tr("متن پشتیبان را اینجا بچسبان", "Paste the backup text here"),
-                        singleLine = false, minLines = 6, mono = true, fontSize = 9.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        tr("سرورها و تنظیمات فعلی با محتوای پشتیبان جایگزین می‌شوند.",
-                            "Current servers and settings will be replaced by the backup."),
-                        fontSize = 10.sp, color = NG.Amber
-                    )
-                }
-            },
-            confirmButton = {
-                PrimaryButton(tr("بازیابی", "Restore"), enabled = restoreText.isNotBlank()) {
-                    AppState.restoreBackup(restoreText)
-                    showRestore = false
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestore = false }) { Text(tr("انصراف", "Cancel"), color = NG.Muted) }
-            }
-        )
     }
 }
 
