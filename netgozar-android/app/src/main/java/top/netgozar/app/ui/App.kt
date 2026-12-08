@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -73,6 +74,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     HOME("DASHBOARD", "خانه", "Home"),
     SERVERS("SERVERS", "سرورها", "Servers"),
     SHOP("TOOLS", "ابزارها", "Tools"),
+    SIGNAL("SIGNAL", "سیگنال", "Signal"),
     NOTICES("NOTICES", "اعلان‌ها", "Notices"),
     MORE("MORE", "بیشتر", "More"),
     DNS("DNS", "DNS", "DNS"),
@@ -92,7 +94,7 @@ enum class Page(val crumb: String, val titleFa: String, val titleEn: String) {
     DOWNLOAD("DOWNLOAD", "دانلود امن", "Safe download");
 
     val title: String get() = if (Lang.isEn()) titleEn else titleFa
-    val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == MORE
+    val main: Boolean get() = this == HOME || this == SERVERS || this == SHOP || this == SIGNAL || this == MORE
 }
 
 private data class Tab(val page: Page, val icon: ImageVector, val label: Int)
@@ -172,6 +174,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
         Tab(Page.HOME, Icons.Filled.Home, R.string.nav_home),
         Tab(Page.SERVERS, Icons.Filled.Dns, R.string.nav_servers),
         Tab(Page.SHOP, Icons.Filled.Build, R.string.nav_tools),
+        Tab(Page.SIGNAL, Icons.Filled.SignalCellularAlt, R.string.nav_signal),
         Tab(Page.MORE, Icons.Filled.MoreHoriz, R.string.more)
     )
 
@@ -236,6 +239,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
                     )
                     Page.SERVERS -> ServersScreen(ui)
                     Page.SHOP -> ShopScreen(ui, onOpen = { go(it) })
+                    Page.SIGNAL -> SignalScreen()
                     Page.NOTICES -> NoticesScreen(ui)
                     Page.MORE -> MoreScreen(ui) { go(it) }
                     Page.DNS -> DnsScreen(ui)

@@ -9,6 +9,7 @@
     <string name="nav_notices">اعلان‌ها</string>
     <string name="nav_settings">تنظیمات</string>
     <string name="more">بیشتر</string>
+    <string name="nav_signal">سیگنال</string>
 
     <!-- اتصال -->
     <string name="connect">اتصال</string>

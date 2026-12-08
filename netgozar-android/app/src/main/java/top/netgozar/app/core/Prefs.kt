@@ -615,6 +615,14 @@ object Prefs {
         get() = s().getBoolean("secure_screen", true)
         set(v) = s().edit().putBoolean("secure_screen", v).apply()
 
+    /**
+     * نقاط ثبت‌شدهٔ سنجش آنتن/اینترنت (JSON) برای مقایسهٔ مکان‌ها.
+     * هر نقطه: زمان، اپراتور، باند، قدرت سیگنال، پینگ و سرعت.
+     */
+    var signalPoints: String
+        get() = s().getString("signal_points", "[]").orEmpty()
+        set(v) = s().edit().putString("signal_points", v).apply()
+
     /** بسته‌های مجاز؛ خالی یعنی همهٔ برنامه‌ها از تونل عبور می‌کنند */
     var allowedApps: Set<String>
         get() = s().getStringSet("allowed_apps", emptySet())?.toSet() ?: emptySet()

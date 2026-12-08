@@ -309,9 +309,12 @@ class TunnelService : VpnService() {
                 if (!XrayEngine.available()) {
                     throw IllegalStateException(getString(R.string.core_missing))
                 }
+                // MTU کمی کمتر از شبکهٔ فیزیکی: بستهٔ تونل یک سرآیند اضافه
+                // دارد و ۱۵۰۰ در شبکهٔ موبایل باعث تکه‌تکه‌شدن و «وصل است
+                // ولی کند/گیر می‌کند» می‌شود.
                 val builder = Builder()
                     .setSession("NetGozar")
-                    .setMtu(1500)
+                    .setMtu(1400)
                     .addAddress("10.10.0.2", 32)
                     .addRoute("0.0.0.0", 0)
                     .setBlocking(false)
@@ -323,9 +326,18 @@ class TunnelService : VpnService() {
                     builder.addAddress("fd00::2", 128)
                     builder.addRoute("::", 0)
                 }
-                // DNS گوشی فقط وقتی تغییر می‌کند که کاربر نخواسته باشد «بدون تغییر» بماند
+                // DNS گوشی فقط وقتی تغییر می‌کند که کاربر نخواسته باشد «بدون تغییر» بماند.
+                // یک DNS ضدتحریم داخلی هم به‌عنوان پشتیبان اضافه می‌شود:
+                // اگر سرور، UDP را رد کند یا پورت ۵۳ را از خارج نبندد،
+                // پرس‌وجوهای DNS از تونل بی‌جواب می‌مانند و نتیجه
+                // «وصل است ولی هیچ سایتی باز نمی‌شود» است. این آدرس
+                // مستقیم و از داخل ایران پاسخ می‌دهد.
                 if (Prefs.dnsMode != "off") {
-                    DnsCatalog.tcpDns().forEach { ip ->
+                    val dnsList = DnsCatalog.tcpDns().toMutableList()
+                    if (dnsList.none { DnsCatalog.isDomestic(it) }) {
+                        dnsList.add("178.22.122.100")
+                    }
+                    dnsList.distinct().forEach { ip ->
                         try { builder.addDnsServer(ip) } catch (_: Exception) { }
                     }
                 }
@@ -360,6 +372,9 @@ class TunnelService : VpnService() {
                 val p = establishRetry(builder)
                 if (!active) { try { p.close() } catch (_: Exception) { }; throw Cancelled() }
                 tun = p
+                // شبکهٔ پایه را به سیستم واگذار می‌کنیم تا با عوض‌شدن
+                // وای‌فای/دیتا، تونل قطع نشود (اندروید ۶ به بعد).
+                try { setUnderlyingNetworks(null) } catch (_: Exception) { }
 
                 XrayEngine.install { fd -> protect(fd) }
                 val dns = DnsCatalog.tcpDns().firstOrNull() ?: "1.1.1.1"
@@ -602,6 +617,9 @@ class TunnelService : VpnService() {
             Thread(r, "ng-check").apply { isDaemon = true }
         }
         val urls = listOf(
+            // بدون DNS: اگر DNS تونل خراب باشد، این آدرس باز هم جواب
+            // می‌دهد و «وصل بودن واقعی» را ثابت می‌کند.
+            "https://1.1.1.1/cdn-cgi/trace",
             "https://www.gstatic.com/generate_204",
             "https://cp.cloudflare.com/generate_204",
             "https://connectivitycheck.gstatic.com/generate_204"
@@ -838,7 +856,7 @@ class TunnelService : VpnService() {
         }
     }
 
-    private var zeroTicks = 0
+    private var zeroTicks = 0 // برای سازگاری نسخه‌های قدیمی؛ دیگر استفاده نمی‌شود
 
     /**
      * آمار ترافیک.
@@ -849,7 +867,13 @@ class TunnelService : VpnService() {
      * حجم رد و بدل‌شده از زمان وصل شدن است.
      */
     private fun traffic(): Pair<Long, Long> {
-        // ۱) شمارندهٔ سیستم
+        // ۱) شمارندهٔ خود رابط تونل — فقط داده‌ای که واقعاً از تونل رد شده.
+        //    قبلاً اول شمارندهٔ کل دستگاه خوانده می‌شد؛ ترافیک برنامه‌هایی
+        //    که بیرون از تونل می‌رفتند هم شمرده می‌شد و نتیجه این بود که
+        //    «دانلود/آپلود کار می‌کند» ولی هیچ برنامه‌ای پروکسی نمی‌شد.
+        ifaceTraffic()?.let { return it }
+
+        // ۲) اگر شمارندهٔ رابط خوانا نبود، شمارندهٔ کل دستگاه
         try {
             val rxTotal = android.net.TrafficStats.getTotalRxBytes()
             val txTotal = android.net.TrafficStats.getTotalTxBytes()
@@ -862,23 +886,29 @@ class TunnelService : VpnService() {
             }
         } catch (_: Throwable) { }
 
-        // ۲) اگر سیستم عدد نداد، آمار رابط تونل امتحان می‌شود
-        var name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return 0L to 0L
-        var rx = readStat(name, "rx_bytes")
-        var tx = readStat(name, "tx_bytes")
-        if (rx == 0L && tx == 0L) {
-            if (++zeroTicks >= 4) {
-                zeroTicks = 0
-                ifaceName = null
-                name = detectIface() ?: return 0L to 0L
-                ifaceName = name
-                rx = readStat(name, "rx_bytes")
-                tx = readStat(name, "tx_bytes")
-            }
-        } else {
-            zeroTicks = 0
+        return 0L to 0L
+    }
+
+    /**
+     * ترافیک واقعی رابط تونل (دانلود، آپلود).
+     *
+     * `TrafficStats.getRxBytes(iface)` از اندروید ۱۰ همین را می‌دهد و
+     * معنایش دقیقاً «بایت دریافت‌شده از این رابط» یعنی دانلود است.
+     * اگر خوانا نبود، از فایل‌های آمار کرنل استفاده می‌شود.
+     */
+    private fun ifaceTraffic(): Pair<Long, Long>? {
+        val name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return null
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                val rx = android.net.TrafficStats.getRxBytes(name)
+                val tx = android.net.TrafficStats.getTxBytes(name)
+                if (rx > 0 || tx > 0) return tx.coerceAtLeast(0) to rx.coerceAtLeast(0)
+            } catch (_: Throwable) { }
         }
-        return tx to rx
+        val rx = readStat(name, "rx_bytes")
+        val tx = readStat(name, "tx_bytes")
+        if (rx > 0 || tx > 0) return tx to rx
+        return null
     }
 
     /**

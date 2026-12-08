@@ -962,6 +962,10 @@ object AppState {
         val st = top.netgozar.app.vpn.VpnState.flow.value
         if (!st.running) return false
         val urls = listOf(
+            // اول یک آدرس بدون نیاز به DNS: اگر DNS تونل خراب باشد،
+            // سرور سالم نباید «رد» شود و اتصال هوشمند نباید سرور بعدی
+            // را امتحان کند.
+            "https://1.1.1.1/cdn-cgi/trace",
             "https://www.gstatic.com/generate_204",
             "https://cp.cloudflare.com/generate_204"
         )

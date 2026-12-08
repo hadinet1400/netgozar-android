@@ -31,7 +31,7 @@ object XrayConfig {
             .put("protocol", "tun")
             .put("settings", JSONObject()
                 .put("name", "xray0")
-                .put("mtu", 1500))
+                .put("mtu", 1400))
             .put("sniffing", JSONObject()
                 .put("enabled", true)
                 .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
@@ -98,7 +98,7 @@ object XrayConfig {
             .put("protocol", "tun")
             .put("settings", JSONObject()
                 .put("name", "xray0")
-                .put("mtu", 1500))
+                .put("mtu", 1400))
             .put("sniffing", JSONObject()
                 .put("enabled", true)
                 .put("destOverride", JSONArray().put("http").put("tls").put("quic")))))
@@ -119,7 +119,11 @@ object XrayConfig {
                     .put("127.0.0.0/8"))
                 .put("outboundTag", "direct"))
         val domesticDns = dnsList().filter { DnsCatalog.isDomestic(it) }
-        if (domesticDns.isNotEmpty()) {
+        if (Prefs.dnsMode == "off") {
+            rules.put(JSONObject().put("type", "field")
+                .put("port", 53)
+                .put("outboundTag", "direct"))
+        } else if (domesticDns.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
                 .put("ip", JSONArray(domesticDns))
                 .put("port", 53)
@@ -277,15 +281,24 @@ object XrayConfig {
         // فقط DNSهای داخل ایران مستقیم می‌مانند؛ آن‌ها از بیرون ایران
         // جواب نمی‌دهند.
         val domestic = DnsCatalog.domesticIps()
-        if (domestic.isNotEmpty()) {
+        if (Prefs.dnsMode == "off") {
+            // «بدون تغییر DNS» یعنی پرس‌وجو با DNS خود اپراتور انجام می‌شود.
+            // آن سرورها بیرون از ایران جواب نمی‌دهند؛ اگر از تونل بروند
+            // هیچ نامی resolve نمی‌شود و همه‌چیز «وصل ولی بی‌کار» می‌ماند.
             rules.put(JSONObject().put("type", "field")
-                .put("ip", JSONArray(domestic))
                 .put("port", 53)
                 .put("outboundTag", "direct"))
+        } else {
+            if (domestic.isNotEmpty()) {
+                rules.put(JSONObject().put("type", "field")
+                    .put("ip", JSONArray(domestic))
+                    .put("port", 53)
+                    .put("outboundTag", "direct"))
+            }
+            rules.put(JSONObject().put("type", "field")
+                .put("port", 53)
+                .put("outboundTag", "proxy"))
         }
-        rules.put(JSONObject().put("type", "field")
-            .put("port", 53)
-            .put("outboundTag", "proxy"))
 
         // QUIC مسدود (اگر کاربر خواسته) — جلوگیری از افت سرعت در بعضی شبکه‌ها
         if (Prefs.blockQuic) {

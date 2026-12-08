@@ -198,9 +198,6 @@ fun HomeScreen(
             }
         }
 
-        // ---- پایداری اینترنت ----
-        StabilityCard(ui)
-
         // ---- IP فعلی و IP تونل ----
         NgCard(title = tr("آدرس IP", "IP address")) {
             IpRow(tr("IP فعلی", "Current IP"), ui.ipNow, NG.Text)
@@ -227,30 +224,14 @@ fun HomeScreen(
             }
         }
 
+        // ---- دانلود و آپلود: یک خانه، زیر IP ----
+        TrafficCard(vpn)
+
+        // ---- پایداری اینترنت ----
+        StabilityCard(ui)
+
         // ---- حالت بدون سرور: فقط DNS ----
         DnsOnlyCard(vpn, onToggleDnsOnly)
-
-        // ---- متریک‌ها ----
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard(stringResource(R.string.download), bytesText(vpn.down), icon = Icons.Filled.ArrowDownward,
-                tone = NG.Cyan, modifier = Modifier.weight(1f))
-            MetricCard(stringResource(R.string.upload), bytesText(vpn.up), icon = Icons.Filled.ArrowUpward,
-                tone = NG.Violet, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard(
-                if (en) "Download speed" else "سرعت دانلود",
-                speedText(vpn.downSpeed),
-                icon = Icons.Filled.Speed, tone = NG.Blue, modifier = Modifier.weight(1f)
-            )
-            MetricCard(
-                if (en) "Upload speed" else "سرعت آپلود",
-                speedText(vpn.upSpeed),
-                icon = Icons.Filled.Speed, tone = NG.Teal, modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
 
         // ---- سرور فعال ----
         NgCard(
@@ -293,6 +274,74 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** کارت دانلود و آپلود: یک خانه، دو ستون (حجم کل + سرعت لحظه‌ای) */
+@Composable
+private fun TrafficCard(vpn: VpnState.Snapshot) {
+    val on = vpn.running && !vpn.dnsOnly
+    NgCard(title = tr("دانلود و آپلود", "Download & upload"), icon = Icons.Filled.Speed) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TrafficCell(
+                label = stringResource(R.string.download),
+                total = bytesText(vpn.down),
+                speed = speedText(vpn.downSpeed),
+                icon = Icons.Filled.ArrowDownward,
+                tone = NG.Cyan,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                Modifier.width(1.dp).height(46.dp)
+                    .background(NG.Line.copy(alpha = 0.7f))
+            )
+            TrafficCell(
+                label = stringResource(R.string.upload),
+                total = bytesText(vpn.up),
+                speed = speedText(vpn.upSpeed),
+                icon = Icons.Filled.ArrowUpward,
+                tone = NG.Violet,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(9.dp))
+        Text(
+            if (!on) {
+                tr("با اتصال، همین‌جا حجم و سرعت واقعی تونل را نشان می‌دهد.",
+                    "Once connected, this shows the tunnel's real volume and speed.")
+            } else {
+                tr("فقط ترافیکی که از تونل رد می‌شود شمرده می‌شود.",
+                    "Only traffic that passes through the tunnel is counted.")
+            },
+            fontSize = 9.5.sp, color = NG.Faint
+        )
+    }
+}
+
+@Composable
+private fun TrafficCell(
+    label: String,
+    total: String,
+    speed: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tone: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier.padding(horizontal = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(tone.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = tone, modifier = Modifier.size(13.dp))
+            }
+            Spacer(Modifier.width(7.dp))
+            Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NG.Muted, maxLines = 1)
+        }
+        Spacer(Modifier.height(5.dp))
+        Text(total, style = Mono.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), color = NG.Text, maxLines = 1)
+        Spacer(Modifier.height(1.dp))
+        Text(speed, fontSize = 10.sp, color = tone, maxLines = 1)
     }
 }
 
