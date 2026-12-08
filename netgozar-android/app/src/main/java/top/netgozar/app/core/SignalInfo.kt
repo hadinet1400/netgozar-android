@@ -247,6 +247,10 @@ object SignalInfo {
     }
 
     private fun readCells(tm: TelephonyManager): List<Cell> {
+        // اندروید مقادیر allCellInfo را تا یک دقیقه کش می‌کند و همان مقدار
+        // قدیمی را برمی‌گرداند؛ در نتیجه صفحه «زنده» به نظر نمی‌رسد.
+        // اینجا صریحاً خواندن تازه درخواست می‌شود (اندروید ۱۱ به بعد).
+        refresh(tm)
         val list = try { tm.allCellInfo } catch (_: Throwable) { null } ?: return emptyList()
         val out = ArrayList<Cell>(list.size)
         for (ci in list) {
@@ -255,6 +259,33 @@ object SignalInfo {
         }
         // ثبت‌شده‌ها اول، بعد بقیه
         return out.sortedByDescending { it.registered }
+    }
+
+    @Volatile
+    private var lastRefresh = 0L
+
+    /**
+     * درخواست تازه‌سازی فوری از مودم.
+     *
+     * بدون این فراخوانی، `allCellInfo` ممکن است تا ۶۰ ثانیه مقدار قبلی را
+     * برگرداند. نتیجهٔ خواندن تازه در `allCellInfo` بعدی می‌آید، پس همین‌جا
+     * فقط درخواست می‌دهیم. برای اینکه مودم زیر فشار نیفتد حداکثر هر
+     * ۱٫۵ ثانیه یک‌بار اجرا می‌شود.
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
+    private fun refresh(tm: TelephonyManager) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastRefresh < 1_500) return
+        lastRefresh = now
+        runCatching {
+            tm.requestCellInfoUpdate(
+                java.util.concurrent.Executor { it.run() },
+                object : TelephonyManager.CellInfoCallback() {
+                    override fun onCellInfo(cellInfo: MutableList<CellInfo>) = Unit
+                }
+            )
+        }
     }
 
     private fun mapCell(ci: CellInfo): Cell? {
