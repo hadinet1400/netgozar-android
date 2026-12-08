@@ -1,5 +1,9 @@
 name: Build APK
 
+# APK هیچ‌وقت داخل مخزن کامیت نمی‌شود:
+#   • خروجی بیلد به‌صورت artifact آپلود می‌شود (برای تست و بررسی)
+#   • همان فایل‌ها به‌صورت asset در Releases منتشر می‌شوند (لینک دانلود عمومی)
+#   • بیلدهای قبلی (artifact و release) در پایان هر بیلد موفق پاک می‌شوند
 on:
   push:
     branches: [ main, master ]
@@ -7,6 +11,11 @@ on:
 
 permissions:
   contents: write
+  actions: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -22,14 +31,13 @@ jobs:
             echo "== checkout =="
             pwd
             ls -la
-          } > ci-status.txt 2>&1
+          } > build.log 2>&1
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # کلید امضا ثابت بماند تا نسخهٔ بعدی روی نسخهٔ قبلی نصب شود
       # کلید امضا ثابت می‌ماند تا نسخهٔ تازه روی نسخهٔ قبلی نصب شود،
       # بدون نیاز به حذف برنامه.
       - name: Restore signing key
@@ -69,54 +77,108 @@ jobs:
           echo "project: $DIR"
 
       - name: Build
+        id: build
+        continue-on-error: true
         run: |
           set -o pipefail
-          bash "${{ steps.find.outputs.dir }}/ci-build.sh" assembleRelease 2>&1 | tee build.log
+          bash "${{ steps.find.outputs.dir }}/ci-build.sh" assembleRelease 2>&1 | tee -a build.log
 
       - name: Collect APK
         id: apk
+        if: steps.build.outcome == 'success'
         run: |
           DIR="${{ steps.find.outputs.dir }}"
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' "$DIR/app/build.gradle.kts" | head -1)
           VER=${VER:-1.7.0}
-          mkdir -p apk
-          rm -f apk/NetGozar-*.apk
+          mkdir -p out
           for f in "$DIR"/app/build/outputs/apk/release/*.apk; do
             case "$f" in
               *arm64*) NAME="NetGozar-${VER}-arm64.apk" ;;
               *armeabi*|*v7a*) NAME="NetGozar-${VER}-arm32.apk" ;;
               *) NAME="NetGozar-${VER}-$(basename "$f")" ;;
             esac
-            cp "$f" "apk/$NAME"
-            echo "$NAME: $(du -h "apk/$NAME" | cut -f1)"
+            cp "$f" "out/$NAME"
+            echo "$NAME: $(du -h "out/$NAME" | cut -f1)"
           done
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          ls -lh apk/
+          ls -lh out/
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload artifact
+        id: up
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
         with:
           name: NetGozar-Android-APK
-          path: apk/NetGozar-*.apk
+          path: out/NetGozar-*.apk
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish to repository
-        if: always()
+      - name: Publish release
+        if: steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VER="${{ steps.apk.outputs.version }}"
+          TAG="v$VER"
+          NOTES="NetGozar $VER — ساختهٔ خودکار از کامیت ${{ github.sha }}"$'\n\n'
+          NOTES+="- ۶۴ بیتی: NetGozar-$VER-arm64.apk"$'\n'
+          NOTES+="- ۳۲ بیتی: NetGozar-$VER-arm32.apk"
+          gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/NetGozar-*.apk \
+            --repo "$REPO" \
+            --title "NetGozar $VER" \
+            --notes "$NOTES"
+          # فقط آخرین بیلد بماند: بقیهٔ نسخه‌ها پاک می‌شوند
+          gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' |
+            while read -r t; do
+              [ "$t" = "$TAG" ] && continue
+              gh release delete "$t" --repo "$REPO" --yes --cleanup-tag || true
+            done
+
+      - name: Drop older artifacts
+        if: steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: ${{ steps.up.outputs.artifact-id }}
+        run: |
+          set -uo pipefail
+          gh api "repos/$REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[].id' 2>/dev/null |
+            while read -r id; do
+              [ "$id" = "$KEEP" ] && continue
+              gh api -X DELETE "repos/$REPO/actions/artifacts/$id" 2>/dev/null || true
+            done
+          echo "kept artifact $KEEP"
+
+      # اگر بیلد شکست خورد، فقط گزارش متنی (بدون هیچ APK) برای عیب‌یابی می‌ماند
+      - name: Report failure
+        if: steps.build.outcome != 'success'
         continue-on-error: true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          tail -c 60000 build.log > apk/ci-status.txt 2>/dev/null || true
-          git add -f apk/ci-status.txt
-          if [ "${{ job.status }}" = "success" ]; then
-            git add -f apk/NetGozar-*.apk
-            git rm -q --cached apk/NetGozar-1.7.0.apk 2>/dev/null || true
-            MSG="Build NetGozar ${{ steps.apk.outputs.version }} release APKs [skip ci]"
-          else
-            MSG="CI report, build failed [skip ci]"
-          fi
-          if git diff --cached --quiet; then
-            echo "nothing to commit"
-          else
-            git commit -m "$MSG"
+          tail -c 60000 build.log > build-log.txt
+          git add -f build-log.txt
+          git diff --cached --quiet || {
+            git commit -m "CI report, build failed [skip ci]"
+            git push
+          }
+
+      - name: Clear old failure log
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git ls-files --error-unmatch build-log.txt >/dev/null 2>&1; then
+            git rm -q build-log.txt
+            git commit -m "CI: clear old failure log [skip ci]"
             git push
           fi
+
+      - name: Fail the run if build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1

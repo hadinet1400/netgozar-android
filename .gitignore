@@ -1,3 +1,7 @@
 tmp/
 node_modules/
 dist/
+
+# APK هرگز داخل مخزن کامیت نمی‌شود؛ خروجی در artifact و Releases است
+apk/
+*.apk
