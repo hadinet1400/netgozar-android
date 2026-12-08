@@ -428,8 +428,8 @@ fun HelpScreen(ui: AppState.Ui) {
             "This version has no account, serial or checkout. Add servers from the Servers tab by link, subscription link or QR code; that is all you need to connect."
         ),
         tr("سیگنال (دو سیم‌کارت)", "Signal (dual SIM)") to tr(
-            "بالای صفحه، دو کارت زنده برای هر دو سیم‌کارت هست: عدد قدرت ۰ تا ۱۰۰، نمودار یک‌دقیقه‌ای، RSRP و SINR. هر ثانیه تازه می‌شوند و سیم‌کارت دیتا اول می‌آید. پایین‌تر مشخصات کامل هر سیم‌کارت (شماره، اپراتور، باند، EARFCN، PCI، TAC، Cell ID) و بعد سنجش سرعت و پینگ، مقایسهٔ «اینجا / ۱۰ متر جلوتر» و راهنمای قفل باند آمده است.",
-            "At the top, two live cards show both SIMs: a 0–100 strength score, a one-minute chart, RSRP and SINR. They refresh every second with the data SIM first. Below are full details of each SIM (number, carrier, band, EARFCN, PCI, TAC, Cell ID), then speed and ping, the Here / 10 m ahead comparison and the band-lock guide."
+            "بالای صفحه، دو کارت زنده برای هر دو سیم‌کارت هست: عدد قدرت ۰ تا ۱۰۰، نمودار یک‌دقیقه‌ای، RSRP، RSRQ و SINR. هر لحظه از خود مودم خوانده می‌شوند و سیم‌کارت دیتا اول می‌آید. پایین‌تر مشخصات کامل هر سیم‌کارت (شماره، اپراتور، باند، EARFCN، PCI، TAC، Cell ID) و بعد سنجش سرعت و پینگ، مقایسهٔ «اینجا / ۱۰ متر جلوتر» و راهنمای قفل باند آمده است.",
+            "At the top, two live cards show both SIMs: a 0–100 strength score, a one-minute chart, RSRP, RSRQ and SINR. They are read fresh from the modem every second with the data SIM first. Below are full details of each SIM (number, carrier, band, EARFCN, PCI, TAC, Cell ID), then speed and ping, the Here / 10 m ahead comparison and the band-lock guide."
         ),
         tr("ابزارها", "Tools") to tr(
             "چهار بخش دارد: شبکه (سنجش کامل شبکه، بررسی دسترسی سایت‌ها و پورت‌ها، بهترین DNS)، دستگاه (آنالیز وای‌فای و اطلاعات دستگاه)، دانلود (دانلودر، دانلود از سایت تحریمی، فهرست سایت‌های تحریمی) و امنیت (وضعیت قفل، DNS، تونل و پاک‌کردن رد پا).",

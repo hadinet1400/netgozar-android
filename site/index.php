@@ -700,7 +700,7 @@ section{padding:44px 0}
         <p>همان اتصال امن ویندوز، این بار داخل جیب شما: یک دکمه برای وصل شدن، انتخاب سریع‌ترین سرور، ویجت صفحهٔ خانه و حالت بدون سرور برای باز کردن سایت‌های تحریمی.</p>
         <ul class="applist" id="appList"></ul>
         <div class="appbtns" id="appBtns"></div>
-        <div class="appnote" id="appNote">فایل APK را نصب کن؛ در اولین اجرا ۱ گیگ هدیه خودکار فعال می‌شود.</div>
+        <div class="appnote" id="appNote">فایل APK را نصب کن؛ حساب و اشتراک لازم نیست — لینک سرورت را اضافه کن و وصل شو.</div>
       </div>
       <div class="phone" aria-hidden="true">
         <div class="pbar"><span>NetGozar</span><span>●</span></div>
@@ -845,7 +845,7 @@ section{padding:44px 0}
       <div class="sup" id="supGrid"></div>
       <div class="final">
         <h2 id="finTitle">همین حالا شروع کنید</h2>
-        <p id="finSub">دانلود رایگان، سریال هدیه از ربات، و اتصال با یک کلیک.</p>
+        <p id="finSub">دانلود رایگان، بدون حساب، و اتصال با یک کلیک.</p>
         <div class="cta"><a class="btn p lg" href="#download"><svg class="ic"><use href="#i-down"/></svg> دانلود برنامه</a><a class="btn lg" id="finBot" href="#pricing"><svg class="ic"><use href="#i-send"/></svg> دریافت سریال رایگان</a></div>
       </div>
     </div>
@@ -909,11 +909,11 @@ var DEFAULT={
  hero:{badge:"نسخهٔ جدید منتشر شد",title:"اینترنت آزاد،",accent:"بدون مرز",sub:"تحریم‌شکن هوشمند برای ویندوز و اندروید با هستهٔ Xray، DNS امن، مسیریابی هوشمند ایرانی و بهینه‌ساز بازی — فقط یک کلیک تا اتصال.",cta1:{label:"دانلود اندروید",href:"#app"},cta2:{label:"خرید اشتراک",href:"#pricing"},
   trust:["بدون لاگ ترافیک","پرداخت امن","پشتیبانی فارسی","به‌روزرسانی خودکار"],
   stats:[{v:"۱۲٬۴۰۰+",l:"نصب فعال"},{v:"۹۹٫۹٪",l:"آپتایم سرورها"},{v:"۴۸",l:"سرور در ۱۲ کشور"},{v:"۲۴/۷",l:"پشتیبانی"}]},
- strip:["VLESS · Reality","VMess · WS · gRPC","Trojan · TLS","Shadowsocks","DNS over HTTPS","Kill Switch","Split Tunnel","Game Mode","Auto Core Update","Cloud Subscription"],
+ strip:["VLESS · Reality","VMess · WS · gRPC","Trojan · TLS","Shadowsocks","حالت روت (TPROXY)","اتصال هوشمند","DNS over HTTPS","Kill Switch","Split Tunnel","Game Mode","شکستن TLS","Auto Core Update"],
  download:{title:"دانلود NetGozar برای ویندوز و اندروید",sub:"نسخهٔ ویندوز، پرتابل یا اپلیکیشن اندروید — نصب ساده و اتصال با یک ضربه.",
   windows:{label:"نسخهٔ نصبی",desc:"پیشنهاد ما برای بیشتر کاربران",version:"1.4.0",url:"",size:"۷۸ مگابایت",sha256:"",badge:"پیشنهادی"},
   portable:{label:"نسخهٔ پرتابل",desc:"بدون نصب، قابل اجرا از فلش",version:"1.4.0",url:"",size:"۸۲ مگابایت",sha256:""},
-  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل با هدیهٔ ۱ گیگ برای هر نصب",version:"3.4.4",url:"",arm64:"",arm32:"",size:"۳۶ مگابایت",sha256:"",
+  android:{label:"NetGozar برای اندروید",desc:"تحریم‌شکن موبایل، رایگان و بدون حساب",version:"3.6.2",url:"https://github.com/hadinet1400/netgozar-android/releases/download/v3.6.2/NetGozar-3.6.2-arm64.apk",arm64:"https://github.com/hadinet1400/netgozar-android/releases/download/v3.6.2/NetGozar-3.6.2-arm64.apk",arm32:"https://github.com/hadinet1400/netgozar-android/releases/download/v3.6.2/NetGozar-3.6.2-arm32.apk",size:"۳۶ مگابایت",sha256:"",
     req:["اندروید ۷ به بالا (API 24)","حدود ۳۶ مگابایت فضای خالی","اجازهٔ ساخت VPN هنگام اولین اتصال","اجازهٔ اعلان برای نمایش وضعیت اتصال"]},
   req:["ویندوز ۱۰ یا ۱۱ (۶۴ بیتی)","۲ گیگابایت رم و ۳۰۰ مگابایت فضای خالی","اجرا با دسترسی Administrator برای تنظیم DNS","اتصال اینترنت برای دریافت هستهٔ Xray"],
   changelog:["افزودن بخش سایت‌های تحریمی با ورود TXT/JSON","بهینه‌سازی حالت بازی و پینگ زنده","دریافت خودکار هستهٔ Xray با تأیید SHA256","رفع مشکل اتصال در نسخهٔ پرتابل"]},
@@ -924,26 +924,26 @@ var DEFAULT={
   {icon:"route",accent:"teal",title:"مسیریابی هوشمند ایران",text:"سایت‌های ایرانی مستقیم و سرویس‌های تحریمی از تونل؛ با پشتیبانی geosite و geoip."},
   {icon:"game",accent:"amber",title:"حالت بازی و پینگ زنده",text:"۹ بازی آماده، تست کیفیت ۵ نمونه‌ای، Lag Score و نمودار زندهٔ پینگ هر ۲ ثانیه."},
   {icon:"shield",accent:"magenta",title:"Kill Switch پیشرفته",text:"قطع فوری اینترنت هنگام افت تونل، حالت سخت‌گیر و لیست برنامه‌های مجاز."},
-  {icon:"key",accent:"blue",title:"سریال و اشتراک ابری",text:"فعال‌سازی با سریال، دریافت سرورهای ابری و لینک اشتراک اختصاصی برای اپ‌های دیگر."},
+  {icon:"key",accent:"blue",title:"سرور و لینک اشتراک",text:"افزودن سرور با لینک VLESS/VMess/Trojan یا لینک اشتراک — بدون سریال و بدون ثبت‌نام."},
   {icon:"gauge",accent:"cyan",title:"سرعت‌سنج داخلی",text:"تست تأخیر، دانلود و آپلود برای یک سرور یا همهٔ سرورها به‌صورت موازی."},
   {icon:"tool",accent:"acid",title:"عیب‌یاب خودکار",text:"بررسی هسته، DNS، پورت‌ها و تونل با دکمهٔ رفع واقعی برای هر مشکل."},
   {icon:"eye",accent:"violet",title:"حریم خصوصی",text:"بدون ثبت ترافیک، تنظیمات رمزنگاری‌شده و جداسازی کامل فرایند رندر."},
   {icon:"cloud",accent:"teal",title:"به‌روزرسانی خودکار",text:"بررسی نسخهٔ جدید، دانلود در پس‌زمینه و نصب هنگام خروج از برنامه."},
   {icon:"server",accent:"amber",title:"مدیریت سرور حرفه‌ای",text:"افزودن گروهی لینک، ویرایش کامل فیلدها، علاقه‌مندی و مرتب‌سازی بر اساس پینگ."}],
- steps:[{title:"دانلود و نصب",text:"نسخهٔ نصبی یا پرتابل را بگیرید و اجرا کنید."},{title:"دریافت سریال رایگان",text:"از ربات بله دستور /start را بزنید تا سریال هدیه بگیرید."},{title:"انتخاب سرور",text:"سریال را وارد کنید تا سرورهای پرسرعت اضافه شوند."},{title:"اتصال",text:"روی حلقهٔ قدرت کلیک کنید — تمام."}],
+ steps:[{title:"دانلود و نصب",text:"نسخهٔ نصبی یا پرتابل را بگیرید و اجرا کنید."},{title:"افزودن سرور",text:"لینک سرور یا لینک اشتراک خود را در تب «سرورها» اضافه کنید."},{title:"تست همه",text:"دکمهٔ «تست همه» پینگ واقعی همه را می‌گیرد و سریع‌ترین را نشان می‌دهد."},{title:"اتصال",text:"«اتصال هوشمند» را بزن یا روی حلقهٔ قدرت کلیک کن — تمام."}],
  pricing:{title:"خرید اشتراک تحریم‌شکن",sub:"پرداخت کارت‌به‌کارت، فعال‌سازی سریع، بدون تمدید خودکار.",note:"پس از پرداخت، رسید را در ربات بفرستید تا اشتراک فعال شود."},
  faq:[
-  {q:"آیا استفاده از NetGozar رایگان است؟",a:"بله. خود برنامه رایگان است و با ثبت‌نام در ربات بله یک سریال هدیه با حجم مشخص دریافت می‌کنید. برای حجم و سرورهای بیشتر می‌توانید اشتراک بخرید."},
+  {q:"آیا استفاده از NetGozar رایگان است؟",a:"بله. برنامه کاملاً رایگان است، حساب و سریال ندارد و چیزی نمی‌فروشد. سرور یا لینک اشتراک خودتان را اضافه می‌کنید."},
   {q:"چرا هستهٔ Xray جداگانه دانلود می‌شود؟",a:"برای اینکه حجم برنامه کوچک بماند و هسته همیشه آخرین نسخه باشد. برنامه هنگام اولین اجرا هسته را از سرور رسمی می‌گیرد و صحت آن را با SHA256 بررسی می‌کند."},
   {q:"آیا ترافیک من ذخیره می‌شود؟",a:"خیر. هیچ محتوای ترافیکی ثبت نمی‌شود. فقط اطلاعات فنی دستگاه (نسخهٔ برنامه، سیستم‌عامل و مصرف حجم) برای مدیریت اشتراک نگه داشته می‌شود."},
-  {q:"روی چند دستگاه می‌توانم استفاده کنم؟",a:"هر سریال به یک دستگاه متصل می‌شود. برای انتقال به سیستم جدید، از بخش «اشتراک من» گزینهٔ ریست دستگاه را بزنید یا به پشتیبانی پیام دهید."},
+  {q:"روی چند دستگاه می‌توانم استفاده کنم؟",a:"برنامه محدودیت دستگاه ندارد؛ روی هر دستگاهی می‌توانید لینک سرور یا لینک اشتراک خود را اضافه کنید."},
   {q:"پرداخت چگونه انجام می‌شود؟",a:"کارت‌به‌کارت. شمارهٔ کارت داخل برنامه و در همین صفحه هست؛ پس از واریز، عکس رسید را در ربات بفرستید تا اشتراک فعال شود."},
   {q:"اگر وصل نشد چه کنم؟",a:"از بخش «عیب‌یابی» داخل برنامه استفاده کنید؛ مشکلات هسته، DNS، پورت و تونل را خودکار شناسایی و رفع می‌کند. در غیر این صورت گزارش را برای پشتیبانی بفرستید."}],
  support:{sub:"هر ساعت از شبانه‌روز، از طریق ربات بله پاسخ می‌دهیم.",items:[
   {icon:"chat",accent:"cyan",label:"ربات بله",value:"@netgozar_bot",href:"https://ble.ir/netgozar_bot"},
   {icon:"mail",accent:"violet",label:"ایمیل",value:"support@netgozar.top",href:"mailto:support@netgozar.top"},
   {icon:"clock",accent:"acid",label:"ساعات پاسخ",value:"۹ صبح تا ۱۲ شب",href:""}]},
- final:{title:"همین حالا شروع کنید",sub:"دانلود رایگان، سریال هدیه از ربات، و اتصال با یک کلیک."},
+ final:{title:"همین حالا شروع کنید",sub:"دانلود رایگان، بدون حساب، و اتصال با یک کلیک."},
  footer:{about:"تحریم‌شکن هوشمند ویندوز با هستهٔ Xray؛ ساخته‌شده برای دسترسی آزاد، امن و پایدار به اینترنت.",
   columns:[{title:"محصول",links:[{label:"دانلود",href:"#download"},{label:"قابلیت‌ها",href:"#features"},{label:"تعرفه‌ها",href:"#pricing"},{label:"تغییرات نسخه",href:"#download"}]},
    {title:"راهنما",links:[{label:"شروع سریع",href:"#how"},{label:"پرسش‌های متداول",href:"#faq"},{label:"مسیریابی هوشمند",href:"#sanction"}]},
@@ -1094,8 +1094,9 @@ function renderApp(){
   var box=$("appBtns"),list=$("appList"),note=$("appNote");
   if(!box)return;
   var a=(S.cfg.download||{}).android||{};
-  var ver=a.version||"3.4.4";
-  var gh="https://github.com/hadinet1400/netgozar-android/raw/main/apk/NetGozar-"+ver;
+  var ver=a.version||"3.6.2";
+  // APK داخل مخزن نیست؛ در Releases منتشر می‌شود
+  var gh="https://github.com/hadinet1400/netgozar-android/releases/download/v"+ver+"/NetGozar-"+ver;
   var arm64=a.arm64||(gh+"-arm64.apk");
   var arm32=a.arm32||(gh+"-arm32.apk");
   var main=a.url||arm64;
@@ -1119,16 +1120,17 @@ function renderDownload(){
   if(!box)return;
   if(DL_SYS==="android"){
     var a=c.android||{};
-    var url=a.url||a.arm64||"";
+    var aver=a.version||ver;
+    var gh="https://github.com/hadinet1400/netgozar-android/releases/download/v"+aver+"/NetGozar-"+aver;
+    var a64=a.arm64||(gh+"-arm64.apk"),a32=a.arm32||(gh+"-arm32.apk");
+    var url=a.url||a64;
     var alt="";
-    if(a.arm64||a.arm32){
-      alt='<div class="alt">'+(a.arm64?'<a href="'+E(a.arm64)+'" download rel="noopener">'+I("down","ic16")+" arm64 (بیشتر گوشی‌ها)</a>":"")+
-          (a.arm32?'<a href="'+E(a.arm32)+'" download rel="noopener">'+I("down","ic16")+" arm32 (گوشی‌های قدیمی‌تر)</a>":"")+"</div>";
-    }
+    alt='<div class="alt"><a href="'+E(a64)+'" download rel="noopener">'+I("down","ic16")+" arm64 (بیشتر گوشی‌ها)</a>"+
+        '<a href="'+E(a32)+'" download rel="noopener">'+I("down","ic16")+" arm32 (گوشی‌های قدیمی‌تر)</a></div>";
     box.innerHTML=dlCard({
       label:a.label||"NetGozar برای اندروید",desc:a.desc||"",version:a.version||ver,size:a.size||"۳۶ مگابایت",
-      system:"Android 7+ · arm64 / arm32",sha256:a.sha256||"",icon:"phone",android:true,badge:"هدیهٔ ۱ گیگ",
-      hint:"فایل APK را نصب کن؛ در اولین اجرا ۱ گیگ هدیه خودکار فعال می‌شود. برای اتصال، اجازهٔ VPN را تأیید کن."
+      system:"Android 7+ · arm64 / arm32",sha256:a.sha256||"",icon:"phone",android:true,badge:"رایگان",
+      hint:"فایل APK را نصب کن؛ در تب «سرورها» لینک سرورت را اضافه کن. برای اتصال، اجازهٔ VPN را تأیید کن (یا در تنظیمات «حالت روت» را روشن کن)."
     },true,url,"#a3e635",alt);
     $("dlReq").innerHTML=(a.req||[]).map(function(r){return "<li>"+I("check")+"<span>"+E(r)+"</span></li>"}).join("");
     var cl=[];

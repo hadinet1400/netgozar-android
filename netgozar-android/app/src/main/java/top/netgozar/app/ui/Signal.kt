@@ -430,7 +430,8 @@ private fun LiveSimsSection(
     }
     Spacer(Modifier.height(5.dp))
     Text(
-        tr("قدرت هر دو سیم‌کارت هر ثانیه تازه می‌شود.", "Both SIM signals refresh every second."),
+        tr("قدرت هر دو سیم‌کارت هر لحظه از خود مودم خوانده می‌شود.",
+            "Both SIM signals are read fresh from the modem every second."),
         fontSize = 9.sp, color = NG.Faint,
         modifier = Modifier.padding(start = 2.dp)
     )
@@ -539,6 +540,12 @@ private fun LiveSimCard(
                 Modifier.weight(1f)
             )
             MiniSimStat(
+                "RSRQ",
+                if (c != null) db(c.rsrq) else "—",
+                if (c != null) qualityTone(c.rsrq, false) else NG.Faint,
+                Modifier.weight(1f)
+            )
+            MiniSimStat(
                 "SINR",
                 if (c != null) db(c.sinr) else "—",
                 if (c != null) qualityTone(c.sinr, false) else NG.Faint,
@@ -560,8 +567,8 @@ private fun MiniSimStat(label: String, value: String, tone: Color, modifier: Mod
     Column(modifier) {
         Text(label, fontSize = 8.sp, color = NG.Faint, maxLines = 1)
         Text(
-            value,
-            style = Mono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+            style = Mono.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+            text = value,
             color = tone, maxLines = 1
         )
     }
@@ -624,6 +631,12 @@ private fun SimCard(sim: SignalInfo.Sim) {
         SpecRow(tr("کشور", "Country"), sim.country.ifBlank { "—" })
         SpecRow(tr("رومینگ", "Roaming"), if (sim.roaming) tr("بله", "Yes") else tr("خیر", "No"))
         SpecRow(tr("دادهٔ موبایل", "Mobile data"), if (sim.dataEnabled) tr("فعال", "On") else tr("غیرفعال", "Off"))
+        if (sim.carriers > 1) {
+            SpecRow(
+                tr("حامل‌های هم‌زمان", "Carriers"),
+                "${sim.carriers} · ${sim.aggregateMhz} MHz"
+            )
+        }
 
         if (c != null) {
             Spacer(Modifier.height(8.dp))
@@ -659,6 +672,11 @@ private fun SimCard(sim: SignalInfo.Sim) {
                     tr("پهنای باند", "Bandwidth"),
                     if (c.bandwidthMhz > 0) "${c.bandwidthMhz} MHz" else "—",
                     Modifier.weight(1f)
+                )
+                MetricCol(
+                    "TA",
+                    if (c.ta >= 0) "${c.ta}" else "—",
+                    Modifier.weight(0.7f)
                 )
             }
         } else {
