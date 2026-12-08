@@ -1,6 +1,9 @@
 package top.netgozar.app.ui
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -23,12 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,8 +73,8 @@ import top.netgozar.app.core.SpeedTest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * صفحهٔ «سیگنال»: آنتن، دکل، باند، قدرت سیگنال، سرعت و پینگ — همه در یک نما،
- * با نمودار زنده و امکان ثبت نقاط برای مقایسهٔ مکان‌ها.
+ * صفحهٔ «سیگنال»: هر دو سیم‌کارت با همهٔ مشخصات، آنتن، دکل، باند، قدرت سیگنال،
+ * سرعت و پینگ — با نمودار زنده، مقایسهٔ دو نقطه و مسیر تنظیمات آنتن.
  */
 @Composable
 fun SignalScreen() {
@@ -78,7 +83,9 @@ fun SignalScreen() {
     val scope = rememberCoroutineScope()
 
     var snap by remember { mutableStateOf<SignalInfo.Snap?>(null) }
-    var perm by remember { mutableStateOf(SignalInfo.hasPermission(ctx)) }
+    var perm by remember {
+        mutableStateOf(SignalInfo.hasPermission(ctx) && SignalInfo.hasPhonePermission(ctx))
+    }
     val history = remember { mutableStateListOf<Int>() }
     val points = remember { mutableStateListOf<Point>() }
 
@@ -87,10 +94,15 @@ fun SignalScreen() {
     var ping by remember { mutableStateOf<NetQuality.Result?>(null) }
     var score by remember { mutableStateOf(-1) }
 
+    // مقایسهٔ «اینجا» با «۱۰ متر جلوتر»
+    var here by remember { mutableStateOf<Sample?>(null) }
+    var there by remember { mutableStateOf<Sample?>(null) }
+    var sampling by remember { mutableStateOf("") }
+
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        perm = result.values.all { it } || SignalInfo.hasPermission(ctx)
+    ) {
+        perm = SignalInfo.hasPermission(ctx) && SignalInfo.hasPhonePermission(ctx)
     }
 
     // خواندن هر ۲ ثانیه: نمودار زنده و مقدارهای تازه
@@ -136,6 +148,48 @@ fun SignalScreen() {
         }
     }
 
+    /**
+     * نمونه‌برداری شش‌ثانیه‌ای از قدرت سیگنال + یک پینگ.
+     *
+     * یک عدد لحظه‌ای برای مقایسهٔ دو مکان کافی نیست (نوسان زیادی دارد)؛
+     * میانگین چند نمونه، تصمیم «کجا بمانم» را قابل‌اعتماد می‌کند.
+     */
+    fun sample(tag: String, done: (Sample) -> Unit) {
+        if (sampling.isNotEmpty()) return
+        sampling = tag
+        scope.launch {
+            try {
+                val st = ArrayList<Int>()
+                val rs = ArrayList<Int>()
+                val si = ArrayList<Int>()
+                val end = System.currentTimeMillis() + 6_000L
+                while (System.currentTimeMillis() < end) {
+                    val s = withContext(Dispatchers.IO) { runCatching { SignalInfo.read(ctx) }.getOrNull() }
+                    val m = s?.main
+                    if (m != null) {
+                        st.add(m.strength)
+                        if (m.rsrp != Int.MIN_VALUE) rs.add(m.rsrp)
+                        if (m.sinr != Int.MIN_VALUE) si.add(m.sinr)
+                    }
+                    delay(600)
+                }
+                val p = withContext(Dispatchers.IO) {
+                    runCatching { NetQuality.measure("1.1.1.1", 443, 3, 1500) }.getOrNull()
+                }
+                done(
+                    Sample(
+                        strength = if (st.isEmpty()) 0 else st.average().toInt(),
+                        rsrp = if (rs.isEmpty()) Int.MIN_VALUE else rs.average().toInt(),
+                        sinr = if (si.isEmpty()) Int.MIN_VALUE else si.average().toInt(),
+                        pingMs = if (p != null && p.ok) p.avgMs else -1L
+                    )
+                )
+            } finally {
+                sampling = ""
+            }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)
     ) {
@@ -153,7 +207,8 @@ fun SignalScreen() {
         }
 
         val s = snap
-        // ---- کارت اپراتور و وضعیت ----
+
+        // ---- کارت خلاصهٔ شبکه ----
         NgCard(title = tr("وضعیت شبکه", "Network"), icon = Icons.Filled.SignalCellularAlt) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -167,7 +222,7 @@ fun SignalScreen() {
                             append(s?.tech ?: "—")
                             val main = s?.main
                             if (main != null && main.band != "—") append(" · ${main.band}")
-                            if (s != null && s.simCount > 1) append(tr(" · دو سیم‌کارت", " · dual SIM"))
+                            if (s != null && s.sims.size > 1) append(tr(" · دو سیم‌کارت", " · dual SIM"))
                             if (s != null) append(if (s.wifi) tr(" · وای‌فای", " · Wi-Fi") else tr(" · دیتا", " · mobile data"))
                         },
                         fontSize = 11.sp, color = NG.Muted, maxLines = 1
@@ -199,6 +254,9 @@ fun SignalScreen() {
             }
         }
 
+        // ---- کارت هر سیم‌کارت ----
+        s?.sims?.forEach { sim -> SimCard(sim) }
+
         // ---- گیج قدرت + نمودار زنده ----
         NgCard(title = tr("قدرت سیگنال (زنده)", "Live signal strength")) {
             val current = s?.main?.strength ?: 0
@@ -224,59 +282,7 @@ fun SignalScreen() {
                 NgTag("SINR", NG.Violet)
                 NgTag("RSRQ", NG.Blue)
                 Spacer(Modifier.weight(1f))
-                Text(
-                    tr("۶۰ ثانیهٔ اخیر", "last 60 s"),
-                    fontSize = 9.sp, color = NG.Faint
-                )
-            }
-        }
-
-        // ---- دکل و باند ----
-        val c = s?.main
-        if (c != null) {
-            NgCard(title = tr("دکل و باند", "Tower & band"), icon = Icons.Filled.CellTower) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (c.band != "—") c.band else tr("باند نامشخص", "band unknown"),
-                            fontWeight = FontWeight.Bold, fontSize = 26.sp, color = NG.Teal
-                        )
-                        Text(
-                            listOf(c.bandLabel, if (c.bandwidthMhz > 0) "${c.bandwidthMhz} MHz" else "")
-                                .filter { it.isNotBlank() }.joinToString(" · "),
-                            fontSize = 10.5.sp, color = NG.Muted
-                        )
-                    }
-                    NgTag(c.tech, if (c.tech.startsWith("5G")) NG.Violet else NG.Cyan)
-                }
-                Spacer(Modifier.height(10.dp))
-                HLine()
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    MetricCol(tr("EARFCN", "EARFCN"), if (c.earfcn > 0) "${c.earfcn}" else "—", Modifier.weight(1f))
-                    MetricCol(tr("PCI", "PCI"), if (c.pci >= 0) "${c.pci}" else "—", Modifier.weight(1f))
-                    MetricCol(tr("TAC", "TAC"), if (c.tac >= 0) "${c.tac}" else "—", Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(9.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    MetricCol("Cell ID", c.cellId, Modifier.weight(1.4f))
-                    MetricCol(tr("اپراتور دکل", "Cell operator"), c.operator.ifBlank { "—" }, Modifier.weight(1f))
-                }
-            }
-
-            // ---- مقدارهای رادیویی ----
-            NgCard(title = tr("مقدارهای رادیویی", "Radio values")) {
-                Row(Modifier.fillMaxWidth()) {
-                    RadioCell("RSRP", dbm(c.rsrp), qualityTone(c.rsrp, true), Modifier.weight(1f))
-                    RadioCell("RSRQ", db(c.rsrq), qualityTone(c.rsrq, false), Modifier.weight(1f))
-                    RadioCell("SINR", db(c.sinr), qualityTone(c.sinr, false), Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    RadioCell("RSSI", dbm(c.rssi), qualityTone(c.rssi, true), Modifier.weight(1f))
-                    RadioCell(tr("سطح آنتن", "Bars"), "${c.level}/4", if (c.level >= 3) NG.Ok else if (c.level >= 2) NG.Amber else NG.Danger, Modifier.weight(1f))
-                    RadioCell(tr("باند", "Band"), c.band, NG.Teal, Modifier.weight(1f))
-                }
+                Text(tr("۶۰ ثانیهٔ اخیر", "last 60 s"), fontSize = 9.sp, color = NG.Faint)
             }
         }
 
@@ -301,11 +307,7 @@ fun SignalScreen() {
                     ) {
                         Box(
                             Modifier.fillMaxWidth(score / 100f).height(8.dp).clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(NG.Danger, NG.Amber, NG.Ok)
-                                    )
-                                )
+                                .background(Brush.horizontalGradient(listOf(NG.Danger, NG.Amber, NG.Ok)))
                         )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -355,7 +357,20 @@ fun SignalScreen() {
             )
         }
 
-        // ---- مقایسهٔ نقاط ----
+        // ---- کجا آنتن بهتر است؟ ----
+        CompareCard(
+            here = here,
+            there = there,
+            sampling = sampling,
+            onHere = { sample("here") { here = it } },
+            onThere = { sample("there") { there = it } },
+            onReset = { here = null; there = null }
+        )
+
+        // ---- تنظیمات آنتن و قفل باند ----
+        BandCard(sim = s?.dataSim ?: s?.sims?.firstOrNull())
+
+        // ---- مقایسهٔ نقاط ذخیره‌شده ----
         if (points.isNotEmpty()) {
             NgCard(title = tr("مقایسهٔ نقاط", "Saved points"), icon = Icons.Filled.Place) {
                 val best = points.maxByOrNull { it.score }
@@ -412,7 +427,363 @@ fun SignalScreen() {
     }
 }
 
-/* ---------------- اجزای صفحه ---------------- */
+/* ---------------- کارت سیم‌کارت ---------------- */
+
+@Composable
+private fun SimCard(sim: SignalInfo.Sim) {
+    val c = sim.main
+    val strength = if (sim.strength >= 0) sim.strength else 0
+    val tone = strengthColor(strength)
+    NgCard(
+        title = tr("سیم‌کارت ${sim.slot + 1}", "SIM ${sim.slot + 1}"),
+        icon = Icons.Filled.SimCard,
+        action = {
+            if (sim.isData) NgTag(tr("دیتا", "Data"), NG.Ok)
+            else if (sim.slot == 0) NgTag(tr("شیار ۱", "Slot 1"), NG.Muted)
+        }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    sim.operator.ifBlank { tr("اپراتور نامشخص", "Unknown operator") },
+                    fontWeight = FontWeight.Bold, fontSize = 16.sp, color = NG.Text, maxLines = 1
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    listOf(sim.tech, c?.band ?: "—", c?.bandLabel.orEmpty())
+                        .filter { it.isNotBlank() && it != "—" }
+                        .joinToString(" · ")
+                        .ifBlank { tr("شبکه نامشخص", "network unknown") },
+                    fontSize = 11.sp, color = NG.Muted, maxLines = 1
+                )
+            }
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                    .background(tone.copy(alpha = 0.15f))
+                    .border(1.dp, tone.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$strength", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = tone)
+                    Text(
+                        if (strength > 0) SignalInfo.qualityLabel(strength, Lang.isEn()) else "—",
+                        fontSize = 7.5.sp, color = NG.Faint, maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        HLine()
+        Spacer(Modifier.height(8.dp))
+
+        SpecRow(tr("شماره", "Number"), sim.number.ifBlank { "—" })
+        SpecRow(tr("نام سیم‌کارت", "SIM name"), sim.display.ifBlank { "—" })
+        SpecRow(tr("اپراتور", "Carrier"), sim.carrier.ifBlank { "—" })
+        SpecRow(tr("MCC/MNC", "MCC/MNC"), sim.mccMnc.ifBlank { "—" })
+        SpecRow(tr("کشور", "Country"), sim.country.ifBlank { "—" })
+        SpecRow(tr("رومینگ", "Roaming"), if (sim.roaming) tr("بله", "Yes") else tr("خیر", "No"))
+        SpecRow(tr("دادهٔ موبایل", "Mobile data"), if (sim.dataEnabled) tr("فعال", "On") else tr("غیرفعال", "Off"))
+
+        if (c != null) {
+            Spacer(Modifier.height(8.dp))
+            HLine()
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth()) {
+                RadioCell("RSRP", dbm(c.rsrp), qualityTone(c.rsrp, true), Modifier.weight(1f))
+                RadioCell("RSRQ", db(c.rsrq), qualityTone(c.rsrq, false), Modifier.weight(1f))
+                RadioCell("SINR", db(c.sinr), qualityTone(c.sinr, false), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                RadioCell("RSSI", dbm(c.rssi), qualityTone(c.rssi, true), Modifier.weight(1f))
+                RadioCell(
+                    tr("سطح آنتن", "Bars"), "${c.level}/4",
+                    if (c.level >= 3) NG.Ok else if (c.level >= 2) NG.Amber else NG.Danger,
+                    Modifier.weight(1f)
+                )
+                RadioCell(tr("باند", "Band"), c.band, NG.Teal, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(9.dp))
+            HLine()
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth()) {
+                MetricCol("EARFCN", if (c.earfcn > 0) "${c.earfcn}" else "—", Modifier.weight(1f))
+                MetricCol("PCI", if (c.pci >= 0) "${c.pci}" else "—", Modifier.weight(1f))
+                MetricCol("TAC", if (c.tac >= 0) "${c.tac}" else "—", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                MetricCol("Cell ID", c.cellId, Modifier.weight(1.4f))
+                MetricCol(
+                    tr("پهنای باند", "Bandwidth"),
+                    if (c.bandwidthMhz > 0) "${c.bandwidthMhz} MHz" else "—",
+                    Modifier.weight(1f)
+                )
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr("اطلاعات دکل این سیم‌کارت خوانده نشد (بعضی گوشی‌ها فقط سیم‌کارت دیتا را گزارش می‌کنند).",
+                    "No tower data for this SIM (some phones only report the data SIM)."),
+                fontSize = 9.5.sp, color = NG.Faint
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpecRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 10.5.sp, color = NG.Faint, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 11.sp, color = NG.Text, maxLines = 1)
+    }
+}
+
+/* ---------------- مقایسهٔ دو نقطه ---------------- */
+
+@Composable
+private fun CompareCard(
+    here: Sample?,
+    there: Sample?,
+    sampling: String,
+    onHere: () -> Unit,
+    onThere: () -> Unit,
+    onReset: () -> Unit
+) {
+    NgCard(title = tr("کجا آنتن بهتر است؟", "Where is signal better?"), icon = Icons.Filled.Explore) {
+        Text(
+            tr("اینجا را اندازه بگیر، بعد حدود ۱۰ متر جلوتر برو و دوباره اندازه بگیر. برنامه می‌گوید کدام نقطه بهتر است.",
+                "Measure here, walk about 10 metres, measure again. The app tells you which spot is better."),
+            fontSize = 10.5.sp, color = NG.Muted
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SampleCol(tr("اینجا", "Here"), here, Modifier.weight(1f))
+            SampleCol(tr("۱۰ متر جلوتر", "10 m ahead"), there, Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                here == null -> PrimaryButton(
+                    text = if (sampling == "here") tr("در حال اندازه‌گیری…", "Measuring…")
+                    else tr("اندازه‌گیری اینجا", "Measure here"),
+                    icon = Icons.Filled.Bolt,
+                    enabled = sampling.isEmpty(),
+                    modifier = Modifier.weight(1f)
+                ) { onHere() }
+
+                there == null -> PrimaryButton(
+                    text = if (sampling == "there") tr("در حال اندازه‌گیری…", "Measuring…")
+                    else tr("۱۰ متر جلوتر رفتم", "I moved 10 m"),
+                    icon = Icons.Filled.Bolt,
+                    enabled = sampling.isEmpty(),
+                    modifier = Modifier.weight(1f)
+                ) { onThere() }
+
+                else -> GhostButton(
+                    text = tr("از نو", "Again"),
+                    icon = Icons.Filled.Refresh,
+                    enabled = sampling.isEmpty(),
+                    modifier = Modifier.weight(1f)
+                ) { onReset() }
+            }
+        }
+
+        if (here != null && there != null) {
+            Spacer(Modifier.height(10.dp))
+            val verdict = verdictOf(here, there)
+            val tone = if (verdict.betterAhead) NG.Ok else if (verdict.delta == 0) NG.Amber else NG.Cyan
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(verdict.icon, null, tint = tone, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(verdict.text, fontSize = 11.5.sp, color = tone, fontWeight = FontWeight.Bold)
+            }
+            if (verdict.hint.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(verdict.hint, fontSize = 9.5.sp, color = NG.Faint)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SampleCol(label: String, s: Sample?, modifier: Modifier = Modifier) {
+    val v = s?.strength ?: 0
+    val tone = if (s == null) NG.Faint else strengthColor(v)
+    Box(
+        modifier.height(92.dp).clip(RoundedCornerShape(13.dp))
+            .background(NG.Void.copy(alpha = 0.45f))
+            .border(1.dp, if (s == null) NG.Line else tone.copy(alpha = 0.35f), RoundedCornerShape(13.dp))
+            .padding(9.dp)
+    ) {
+        Column {
+            Text(label, fontSize = 10.sp, color = NG.Muted, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            if (s == null) {
+                Text(tr("اندازه‌گیری نشده", "not measured"), fontSize = 9.5.sp, color = NG.Faint)
+            } else {
+                Text("$v", fontWeight = FontWeight.Bold, fontSize = 21.sp, color = tone)
+                Text(
+                    buildString {
+                        if (s.rsrp != Int.MIN_VALUE) append("${s.rsrp} dBm")
+                        if (s.pingMs > 0) {
+                            if (isNotEmpty()) append(" · ")
+                            append("${s.pingMs} ms")
+                        }
+                        if (isEmpty()) append(tr("بدون مقدار", "no value"))
+                    },
+                    fontSize = 9.sp, color = NG.Muted, maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+private data class Verdict(
+    val betterAhead: Boolean,
+    val delta: Int,
+    val text: String,
+    val hint: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
+private fun verdictOf(here: Sample, there: Sample): Verdict {
+    val a = sampleScore(here)
+    val b = sampleScore(there)
+    val d = b - a
+    val pct = if (a > 0) (d * 100.0 / a).toInt() else d
+    return when {
+        d >= 8 -> Verdict(
+            true, d,
+            "۱۰ متر جلوتر بهتر است (${pct.coerceAtLeast(0)}٪ بهتر)",
+            "همان‌جا بمان؛ آنتن و اینترنت بهتری داری.",
+            Icons.Filled.Explore
+        )
+        d <= -8 -> Verdict(
+            false, d,
+            "اینجا بهتر است (${(-pct).coerceAtLeast(0)}٪ بهتر)",
+            "به همین نقطه برگرد؛ جلوتر ضعیف‌تر شده.",
+            Icons.Filled.Place
+        )
+        else -> Verdict(
+            false, 0,
+            "تقریباً برابر است",
+            "فرق محسوسی نیست؛ جایی بمان که راحت‌تری.",
+            Icons.Filled.SignalCellularAlt
+        )
+    }
+}
+
+/* ---------------- تنظیمات آنتن ---------------- */
+
+@Composable
+private fun BandCard(sim: SignalInfo.Sim?) {
+    val ctx = LocalContext.current
+    val c = sim?.main
+    NgCard(title = tr("قفل باند و آنتن قوی‌تر", "Band lock & stronger signal"), icon = Icons.Filled.Tune) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (c != null && c.band != "—") c.band else tr("باند نامشخص", "band unknown"),
+                    fontWeight = FontWeight.Bold, fontSize = 20.sp, color = NG.Teal
+                )
+                Text(
+                    c?.let {
+                        listOf(it.bandLabel, if (it.bandwidthMhz > 0) "${it.bandwidthMhz} MHz" else "")
+                            .filter { x -> x.isNotBlank() }.joinToString(" · ")
+                    }.orEmpty().ifBlank { tr("باند فعلی", "current band") },
+                    fontSize = 10.sp, color = NG.Muted
+                )
+            }
+            if (c != null) NgTag(c.tech, if (c.tech.startsWith("5G")) NG.Violet else NG.Cyan)
+        }
+
+        Spacer(Modifier.height(9.dp))
+        Text(
+            tr("قفل باند از داخل برنامه ممکن نیست؛ اندروید این کار را فقط با روت یا منوی مهندسی گوشی اجازه می‌دهد و دست‌کاری آن می‌تواند تماس و اینترنت را قطع کند. اما با همین چند تنظیم، آنتن و سرعت بهتر می‌شود:",
+                "Band lock can't be done from an app: Android only allows it with root or the phone's engineering menu, and changing it can cut calls and data. These settings do improve signal and speed:"),
+            fontSize = 10.5.sp, color = NG.Muted
+        )
+
+        Spacer(Modifier.height(9.dp))
+        Column {
+            TipLine("۱", tr("اگر ۵G ضعیف است، در تنظیمات شبکه حالت «LTE/4G» را انتخاب کن؛ ۵G ضعیف سرعت را کم می‌کند.",
+                "If 5G is weak, set the network mode to LTE/4G; weak 5G slows you down."))
+            TipLine("۲", tr("در مناطقی که آنتن کم است، اپراتور را دستی انتخاب کن تا روی دکل قوی‌تر بمانی.",
+                "In low-signal areas, pick the operator manually to stay on a stronger tower."))
+            TipLine("۳", tr("اگر دو سیم‌کارت داری، دیتا را روی سیم‌کارتی بگذار که آنتن قوی‌تری دارد.",
+                "With two SIMs, put mobile data on the one with the stronger signal."))
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton(
+                text = tr("تنظیمات شبکه", "Network settings"),
+                icon = Icons.Filled.Tune,
+                modifier = Modifier.weight(1f)
+            ) {
+                openSettings(
+                    ctx,
+                    listOf(
+                        Settings.ACTION_WIRELESS_SETTINGS,
+                        "android.settings.NETWORK_OPERATOR_SETTINGS",
+                        Settings.ACTION_SETTINGS
+                    )
+                )
+            }
+            GhostButton(
+                text = tr("انتخاب اپراتور", "Choose operator"),
+                icon = Icons.Filled.SimCard,
+                modifier = Modifier.weight(1f)
+            ) {
+                openSettings(
+                    ctx,
+                    listOf(
+                        Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
+                        Settings.ACTION_WIRELESS_SETTINGS,
+                        Settings.ACTION_SETTINGS
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TipLine(num: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Box(
+            Modifier.size(17.dp).clip(CircleShape).background(NG.Teal.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(num, fontSize = 9.sp, color = NG.Teal, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(7.dp))
+        Text(text, fontSize = 10.sp, color = NG.Muted)
+    }
+}
+
+/** باز کردن اولین صفحهٔ تنظیماتی که روی این گوشی وجود دارد */
+private fun openSettings(ctx: Context, actions: List<String>) {
+    for (action in actions) {
+        try {
+            ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Throwable) { }
+    }
+    try {
+        ctx.startActivity(
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Throwable) {
+        AppState.toast("تنظیمات گوشی باز نشد")
+    }
+}
+
+/* ---------------- مدل‌های صفحه ---------------- */
 
 private data class Point(
     val at: Long,
@@ -425,6 +796,18 @@ private data class Point(
     val mbps: Double,
     val score: Int
 )
+
+private data class Sample(
+    val strength: Int,
+    val rsrp: Int,
+    val sinr: Int,
+    val pingMs: Long
+)
+
+private fun sampleScore(s: Sample): Int {
+    val pingScore = if (s.pingMs > 0) (100 - s.pingMs / 3).coerceIn(0L, 100L) else 0L
+    return (s.strength * 0.65 + pingScore * 0.35).toInt().coerceIn(0, 100)
+}
 
 private fun loadPoints(list: MutableList<Point>) {
     try {
@@ -523,7 +906,6 @@ private fun SignalGauge(value: Int, label: String, sub: String) {
                     val pad = stroke / 2 + 2.dp.toPx()
                     val w = size.width - pad * 2
                     val h = size.height - pad * 2
-                    // مسیر پایه (نیم‌دایره)
                     drawArc(
                         color = NG.Line,
                         startAngle = 180f,
@@ -535,9 +917,7 @@ private fun SignalGauge(value: Int, label: String, sub: String) {
                     )
                     val sweep = (value.coerceIn(0, 100) / 100f) * 180f
                     drawArc(
-                        brush = Brush.sweepGradient(
-                            listOf(NG.Danger, NG.Amber, NG.Ok, NG.Ok)
-                        ),
+                        brush = Brush.sweepGradient(listOf(NG.Danger, NG.Amber, NG.Ok, NG.Ok)),
                         startAngle = 180f,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -575,7 +955,6 @@ private fun LiveChart(values: List<Int>) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
             val w = size.width
             val h = size.height
-            // خطوط راهنما
             for (i in 1..3) {
                 val y = h * i / 4f
                 drawLine(NG.Line.copy(alpha = 0.5f), Offset(0f, y), Offset(w, y), strokeWidth = 1f)
@@ -614,8 +993,8 @@ private fun LiveChart(values: List<Int>) {
 private fun PermissionCard(onAsk: () -> Unit) {
     NgCard(title = tr("اجازهٔ خواندن آنتن", "Signal permission"), icon = Icons.Filled.SignalCellularAlt) {
         Text(
-            tr("برای دیدن باند، دکل و قدرت سیگنال، اندروید به مجوز «مکان» و «وضعیت تلفن» نیاز دارد. هیچ مکانی ذخیره یا ارسال نمی‌شود.",
-                "Android needs Location and Phone permissions to show band, tower and signal strength. No location is stored or sent."),
+            tr("برای دیدن باند، دکل، مشخصات هر دو سیم‌کارت و قدرت سیگنال، اندروید به مجوز «مکان» و «وضعیت تلفن» نیاز دارد. هیچ مکانی ذخیره یا ارسال نمی‌شود.",
+                "Android needs Location and Phone permissions to show band, tower, both SIMs and signal strength. No location is stored or sent."),
             fontSize = 11.sp, color = NG.Muted
         )
         Spacer(Modifier.height(9.dp))

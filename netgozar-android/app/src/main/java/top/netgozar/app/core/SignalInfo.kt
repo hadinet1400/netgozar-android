@@ -6,24 +6,20 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import android.telephony.CellIdentityGsm
-import android.telephony.CellIdentityLte
 import android.telephony.CellIdentityNr
-import android.telephony.CellIdentityWcdma
 import android.telephony.CellInfo
 import android.telephony.CellInfoGsm
 import android.telephony.CellInfoLte
 import android.telephony.CellInfoNr
 import android.telephony.CellInfoWcdma
-import android.telephony.CellSignalStrengthGsm
-import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
-import android.telephony.CellSignalStrengthWcdma
+import android.telephony.SubscriptionInfo
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
 /**
- * اطلاعات آنتن، دکل و شبکهٔ فعلی گوشی.
+ * اطلاعات آنتن، دکل، سیم‌کارت‌ها و شبکهٔ فعلی گوشی.
  *
  * همهٔ خواندن‌ها محافظه‌کارانه‌اند: روی هر ROM یا هر نسخهٔ اندروید ممکن است
  * یک فیلد وجود نداشته باشد یا مجوز نداشته باشیم؛ در آن حالت «—» نمایش داده
@@ -53,12 +49,34 @@ object SignalInfo {
         val quality: String get() = qualityLabel(strength)
     }
 
+    /** یک سیم‌کارت با همهٔ مشخصات خواندنی‌اش */
+    data class Sim(
+        val slot: Int,             // 0 = سیم‌کارت ۱
+        val subId: Int,
+        val operator: String,      // MCI / Irancell / …
+        val carrier: String,       // نام اپراتور از خود سیم‌کارت
+        val display: String,       // نامی که کاربر گذاشته
+        val number: String,        // شمارهٔ سیم‌کارت (اگر اپراتور داده باشد)
+        val mccMnc: String,        // 432-35
+        val country: String,       // ir
+        val roaming: Boolean,
+        val dataEnabled: Boolean,
+        val isData: Boolean,       // سیم‌کارت دیتای فعال
+        val tech: String,          // نوع شبکهٔ همین سیم‌کارت
+        val cells: List<Cell>
+    ) {
+        val main: Cell? get() = cells.firstOrNull { it.registered } ?: cells.firstOrNull()
+        val strength: Int get() = main?.strength ?: -1
+        val title: String get() = "SIM ${slot + 1}"
+    }
+
     data class Snap(
         val hasPermission: Boolean,
         val operator: String,
         val simOperator: String,
         val tech: String,
         val simCount: Int,
+        val sims: List<Sim>,
         val cells: List<Cell>,
         val downKbps: Int,
         val upKbps: Int,
@@ -69,6 +87,7 @@ object SignalInfo {
         val wifi: Boolean
     ) {
         val main: Cell? get() = cells.firstOrNull { it.registered } ?: cells.firstOrNull()
+        val dataSim: Sim? get() = sims.firstOrNull { it.isData } ?: sims.firstOrNull()
     }
 
     fun hasPermission(ctx: Context): Boolean {
@@ -78,6 +97,11 @@ object SignalInfo {
             PackageManager.PERMISSION_GRANTED
     }
 
+    /** برای خواندن فهرست سیم‌کارت‌ها و نوع شبکهٔ هر کدام */
+    fun hasPhonePermission(ctx: Context): Boolean =
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_PHONE_STATE) ==
+            PackageManager.PERMISSION_GRANTED
+
     fun read(ctx: Context): Snap {
         val tm = try { ctx.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager } catch (_: Throwable) { null }
         val cm = try { ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager } catch (_: Throwable) { null }
@@ -86,8 +110,12 @@ object SignalInfo {
             .ifBlank { safe { tm?.simOperatorName } ?: "" }
         val simOperator = safe { tm?.simOperatorName } ?: ""
         val allowed = hasPermission(ctx)
+        // مشخصات سیم‌کارت‌ها به مجوز «وضعیت تلفن» نیاز دارد، نه به مکان.
+        val phoneOk = hasPhonePermission(ctx)
 
-        val cells = if (allowed && tm != null) readCells(tm) else emptyList()
+        val sims = readSims(ctx, tm, phoneOk, allowed)
+        val dataSim = sims.firstOrNull { it.isData } ?: sims.firstOrNull()
+        val cells = dataSim?.cells ?: emptyList()
 
         var down = 0
         var up = 0
@@ -116,10 +144,11 @@ object SignalInfo {
 
         return Snap(
             hasPermission = allowed,
-            operator = operator,
+            operator = dataSim?.operator?.ifBlank { operator } ?: operator,
             simOperator = simOperator,
-            tech = techLabel(safeInt { tm?.dataNetworkType } ?: 0),
-            simCount = safeInt { tm?.phoneCount } ?: 1,
+            tech = dataSim?.tech ?: techLabel(safeInt { tm?.dataNetworkType } ?: 0),
+            simCount = if (sims.isNotEmpty()) sims.size else (safeInt { tm?.phoneCount } ?: 1),
+            sims = sims,
             cells = cells,
             downKbps = down,
             upKbps = up,
@@ -129,6 +158,92 @@ object SignalInfo {
             metered = metered,
             wifi = wifi
         )
+    }
+
+    /* ---------------- سیم‌کارت‌ها ---------------- */
+
+    /**
+     * فهرست سیم‌کارت‌های فعال با مشخصات کامل.
+     *
+     * فهرست اشتراک‌ها روی اندروید ۱۰ به بعد مجوز «وضعیت تلفن» می‌خواهد؛ اگر
+     * نبود یا گوشی تک‌سیم‌کارت بود، یک سیم‌کارت از خود TelephonyManager
+     * ساخته می‌شود تا صفحه خالی نماند.
+     */
+    private fun readSims(
+        ctx: Context,
+        tm: TelephonyManager?,
+        phoneOk: Boolean,
+        cellsOk: Boolean
+    ): List<Sim> {
+        val out = ArrayList<Sim>(2)
+        val sm = safe { ctx.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager }
+        val dataSub = if (phoneOk) {
+            safeInt { SubscriptionManager.getDefaultDataSubscriptionId() } ?: -1
+        } else -1
+        val list: List<SubscriptionInfo> =
+            if (phoneOk) (safe { sm?.activeSubscriptionInfoList } ?: emptyList()) else emptyList()
+
+        for (info in list) {
+            val subId = safeInt { info.subscriptionId } ?: -1
+            val subTm = safe { tm?.createForSubscriptionId(subId) }
+            val cells = if (cellsOk && subTm != null) readCells(subTm) else emptyList()
+            val mcc = if (Build.VERSION.SDK_INT >= 29) safe { info.mccString } else null
+            val mnc = if (Build.VERSION.SDK_INT >= 29) safe { info.mncString } else null
+            val slot = safeInt { info.simSlotIndex } ?: 0
+            out.add(
+                Sim(
+                    slot = slot,
+                    subId = subId,
+                    operator = opLabel(mcc, mnc).ifBlank {
+                        safe { subTm?.networkOperatorName } ?: ""
+                    },
+                    carrier = safe { info.carrierName?.toString() } ?: "",
+                    display = safe { info.displayName?.toString() } ?: "",
+                    number = safe { info.number } ?: "",
+                    mccMnc = buildString {
+                        if (!mcc.isNullOrBlank()) append(mcc)
+                        if (!mnc.isNullOrBlank()) {
+                            if (isNotEmpty()) append("-")
+                            append(mnc)
+                        }
+                    },
+                    country = if (Build.VERSION.SDK_INT >= 28) (safe { info.countryIso } ?: "") else "",
+                    roaming = safe { subTm?.isNetworkRoaming } ?: false,
+                    dataEnabled = if (Build.VERSION.SDK_INT >= 26) {
+                        safe { subTm?.isDataEnabled } ?: false
+                    } else true,
+                    isData = subId == dataSub,
+                    tech = techLabel(safeInt { subTm?.dataNetworkType } ?: 0),
+                    cells = cells
+                )
+            )
+        }
+
+        if (out.isEmpty()) {
+            // تک‌سیم‌کارت یا نبود دسترسی به فهرست اشتراک‌ها
+            val cells = if (cellsOk && tm != null) readCells(tm) else emptyList()
+            val op = (safe { tm?.networkOperatorName } ?: "")
+                .ifBlank { safe { tm?.simOperatorName } ?: "" }
+            out.add(
+                Sim(
+                    slot = 0,
+                    subId = -1,
+                    operator = op,
+                    carrier = safe { tm?.simOperatorName } ?: "",
+                    display = "",
+                    number = "",
+                    mccMnc = safe { tm?.simOperator } ?: "",
+                    country = safe { tm?.networkCountryIso } ?: "",
+                    roaming = safe { tm?.isNetworkRoaming } ?: false,
+                    dataEnabled = true,
+                    isData = true,
+                    tech = techLabel(safeInt { tm?.dataNetworkType } ?: 0),
+                    cells = cells
+                )
+            )
+        }
+        // سیم‌کارت دیتا اول، بعد بر اساس شمارهٔ شیار
+        return out.sortedWith(compareByDescending<Sim> { it.isData }.thenBy { it.slot })
     }
 
     private fun readCells(tm: TelephonyManager): List<Cell> {
@@ -149,73 +264,72 @@ object SignalInfo {
             mapNr(ci)?.let { return it }
         }
         return when (ci) {
-        is CellInfoLte -> {
-            val id = ci.cellIdentity
-            val s = ci.cellSignalStrength
-            val earfcn = safeInt { id.earfcn } ?: -1
-            val bandNum = lteBandOf(earfcn)
-            Cell(
-                tech = "4G LTE",
-                registered = ci.isRegistered,
-                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
-                band = if (bandNum > 0) "B$bandNum" else "—",
-                bandLabel = lteBandFreq(bandNum),
-                earfcn = earfcn,
-                pci = safeInt { id.pci } ?: -1,
-                tac = safeInt { id.tac } ?: -1,
-                cellId = cellIdOf(safeLong { id.ci.toLong() }),
-                rsrp = real(safeInt { s.rsrp } ?: Int.MIN_VALUE),
-                rsrq = real(safeInt { s.rsrq } ?: Int.MIN_VALUE),
-                sinr = real(safeInt { s.rssnr } ?: Int.MIN_VALUE),
-                rssi = real(safeInt { s.rssi } ?: Int.MIN_VALUE),
-                level = safeInt { s.level } ?: 0,
-                bandwidthMhz = (safeInt { id.bandwidth } ?: 0) / 1000
-            )
-        }
-        is CellInfoWcdma -> {
-            val id = ci.cellIdentity
-            val s = ci.cellSignalStrength
-            Cell(
-                tech = "3G",
-                registered = ci.isRegistered,
-                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
-                band = "—", bandLabel = "",
-                earfcn = safeInt { id.uarfcn } ?: -1,
-                pci = safeInt { id.psc } ?: -1,
-                tac = -1,
-                cellId = cellIdOf(safeLong { id.cid.toLong() }),
-                rsrp = Int.MIN_VALUE,
-                rsrq = Int.MIN_VALUE,
-                sinr = Int.MIN_VALUE,
-                rssi = real(safeInt { s.dbm } ?: Int.MIN_VALUE),
-                level = safeInt { s.level } ?: 0,
-                bandwidthMhz = 0
-            )
-        }
-        is CellInfoGsm -> {
-            val id = ci.cellIdentity
-            val s = ci.cellSignalStrength
-            Cell(
-                tech = "2G",
-                registered = ci.isRegistered,
-                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
-                band = "—", bandLabel = "",
-                earfcn = safeInt { id.arfcn } ?: -1,
-                pci = -1,
-                tac = safeInt { id.lac } ?: -1,
-                cellId = cellIdOf(safeLong { id.cid.toLong() }),
-                rsrp = Int.MIN_VALUE,
-                rsrq = Int.MIN_VALUE,
-                sinr = Int.MIN_VALUE,
-                rssi = real(safeInt { s.dbm } ?: Int.MIN_VALUE),
-                level = safeInt { s.level } ?: 0,
-                bandwidthMhz = 0
-            )
-        }
-        else -> null
+            is CellInfoLte -> {
+                val id = ci.cellIdentity
+                val s = ci.cellSignalStrength
+                val earfcn = safeInt { id.earfcn } ?: -1
+                val bandNum = lteBandOf(earfcn)
+                Cell(
+                    tech = "4G LTE",
+                    registered = ci.isRegistered,
+                    operator = opLabel(safe { id.mccString }, safe { id.mncString }),
+                    band = if (bandNum > 0) "B$bandNum" else "—",
+                    bandLabel = lteBandFreq(bandNum),
+                    earfcn = earfcn,
+                    pci = safeInt { id.pci } ?: -1,
+                    tac = safeInt { id.tac } ?: -1,
+                    cellId = cellIdOf(safeLong { id.ci.toLong() }),
+                    rsrp = real(safeInt { s.rsrp } ?: Int.MIN_VALUE),
+                    rsrq = real(safeInt { s.rsrq } ?: Int.MIN_VALUE),
+                    sinr = real(safeInt { s.rssnr } ?: Int.MIN_VALUE),
+                    rssi = real(safeInt { s.rssi } ?: Int.MIN_VALUE),
+                    level = safeInt { s.level } ?: 0,
+                    bandwidthMhz = (safeInt { id.bandwidth } ?: 0) / 1000
+                )
+            }
+            is CellInfoWcdma -> {
+                val id = ci.cellIdentity
+                val s = ci.cellSignalStrength
+                Cell(
+                    tech = "3G",
+                    registered = ci.isRegistered,
+                    operator = opLabel(safe { id.mccString }, safe { id.mncString }),
+                    band = "—", bandLabel = "",
+                    earfcn = safeInt { id.uarfcn } ?: -1,
+                    pci = safeInt { id.psc } ?: -1,
+                    tac = -1,
+                    cellId = cellIdOf(safeLong { id.cid.toLong() }),
+                    rsrp = Int.MIN_VALUE,
+                    rsrq = Int.MIN_VALUE,
+                    sinr = Int.MIN_VALUE,
+                    rssi = real(safeInt { s.dbm } ?: Int.MIN_VALUE),
+                    level = safeInt { s.level } ?: 0,
+                    bandwidthMhz = 0
+                )
+            }
+            is CellInfoGsm -> {
+                val id = ci.cellIdentity
+                val s = ci.cellSignalStrength
+                Cell(
+                    tech = "2G",
+                    registered = ci.isRegistered,
+                    operator = opLabel(safe { id.mccString }, safe { id.mncString }),
+                    band = "—", bandLabel = "",
+                    earfcn = safeInt { id.arfcn } ?: -1,
+                    pci = -1,
+                    tac = safeInt { id.lac } ?: -1,
+                    cellId = cellIdOf(safeLong { id.cid.toLong() }),
+                    rsrp = Int.MIN_VALUE,
+                    rsrq = Int.MIN_VALUE,
+                    sinr = Int.MIN_VALUE,
+                    rssi = real(safeInt { s.dbm } ?: Int.MIN_VALUE),
+                    level = safeInt { s.level } ?: 0,
+                    bandwidthMhz = 0
+                )
+            }
+            else -> null
         }
     }
-
 
     @androidx.annotation.RequiresApi(29)
     private fun mapNr(ci: CellInfo): Cell? {

@@ -96,6 +96,13 @@ class TunnelService : VpnService() {
     // عدد پایهٔ شمارندهٔ سیستم در لحظهٔ اتصال
     @Volatile private var baseRx = -1L
     @Volatile private var baseTx = -1L
+    // عدد پایهٔ شمارندهٔ رابط تونل در لحظهٔ اتصال. اگر رابط تازه نباشد و
+    // شمارنده‌اش از قبل عدد داشته باشد، نمایش از صفر شروع می‌شود؛ قبلاً
+    // عدد انباشتهٔ رابط (مثلاً ۱۷ گیگ) نشان داده می‌شد.
+    @Volatile private var ifaceBaseRx = -1L
+    @Volatile private var ifaceBaseTx = -1L
+    /** آیا شمارندهٔ واقعی در دسترس است؟ نگهبان نباید نبودِ آمار را «خرابی» ببیند */
+    @Volatile private var countersOk = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -291,12 +298,7 @@ class TunnelService : VpnService() {
         // حالت روت مسیر جداگانه دارد: تونل مجازی ساخته نمی‌شود
         if (Prefs.rootMode) { connectRoot(server); return }
         // پایهٔ شمارنده در همین لحظه گرفته می‌شود تا آمار از صفر شروع شود
-        baseRx = -1L
-        baseTx = -1L
-        try {
-            baseRx = android.net.TrafficStats.getTotalRxBytes()
-            baseTx = android.net.TrafficStats.getTotalTxBytes()
-        } catch (_: Throwable) { }
+        resetCounters()
         active = true
         worker = Thread({
             try {
@@ -453,12 +455,7 @@ class TunnelService : VpnService() {
      * شوند، ترافیک گوشی جای جواب‌گرفتن قطع می‌شود.
      */
     private fun connectRoot(server: Server) {
-        baseRx = -1L
-        baseTx = -1L
-        try {
-            baseRx = android.net.TrafficStats.getTotalRxBytes()
-            baseTx = android.net.TrafficStats.getTotalTxBytes()
-        } catch (_: Throwable) { }
+        resetCounters()
         val session = rootSession + 1
         rootSession = session
         active = true
@@ -794,7 +791,13 @@ class TunnelService : VpnService() {
                 lastSpeedDown = ((down - prevDown).coerceAtLeast(0) / dt).toLong()
                 prevUp = up; prevDown = down; prevAt = now
 
-                if (up + down > prevTotal) lastDataAt = now
+                // اگر شمارندهٔ واقعی در دسترس نبود، «نبودِ آمار» را نشانهٔ
+                // خرابی تونل نگیر؛ وگرنه اتصال سالم هر دو دقیقه عوض می‌شد.
+                if (countersOk) {
+                    if (up + down > prevTotal) lastDataAt = now
+                } else {
+                    lastDataAt = now
+                }
 
                 VpnState.traffic(up, down)
                 VpnState.speeds(lastSpeedUp, lastSpeedDown)
@@ -856,24 +859,41 @@ class TunnelService : VpnService() {
         }
     }
 
-    private var zeroTicks = 0 // برای سازگاری نسخه‌های قدیمی؛ دیگر استفاده نمی‌شود
+    /**
+     * صفر کردن شمارنده‌ها در آغاز هر اتصال.
+     *
+     * «از همان لحظه‌ای که وصل شد» یعنی هر عددی که پیش از این لحظه روی
+     * رابط یا کل دستگاه بوده نباید در آمار بیاید. نام رابط هم پاک
+     * می‌شود؛ قبلاً از اتصال قبلی می‌ماند و ممکن بود رابط قدیمی یا
+     * رابط اینترنت موبایل (ppp0) خوانده شود و حجم انباشتهٔ چند روز
+     * به‌عنوان «دانلود این اتصال» نشان داده شود.
+     */
+    private fun resetCounters() {
+        baseRx = -1L
+        baseTx = -1L
+        ifaceName = null
+        ifaceBaseRx = -1L
+        ifaceBaseTx = -1L
+        countersOk = false
+        lastSpeedUp = 0L
+        lastSpeedDown = 0L
+        try {
+            baseRx = android.net.TrafficStats.getTotalRxBytes()
+            baseTx = android.net.TrafficStats.getTotalTxBytes()
+        } catch (_: Throwable) { }
+    }
 
     /**
-     * آمار ترافیک.
+     * آمار ترافیک همین اتصال.
      *
-     * خواندن /sys/class/net/... روی اندروید معمولاً با SELinux رد می‌شود و همیشه
-     * صفر برمی‌گردد؛ برای همین از TrafficStats خود اندروید استفاده می‌کنیم که
-     * شمارندهٔ کل دستگاه است و همیشه خوانا. اختلافش با عدد شروع اتصال، همان
-     * حجم رد و بدل‌شده از زمان وصل شدن است.
+     * اول شمارندهٔ خود رابط تونل خوانده می‌شود که فقط دادهٔ رد‌شده از
+     * تونل را می‌شمارد. اگر خوانا نبود، اختلاف شمارندهٔ کل دستگاه با
+     * عدد لحظهٔ اتصال استفاده می‌شود؛ در هر دو حالت نمایش از صفر
+     * شروع می‌شود و با قطع‌شدن، صفر می‌شود.
      */
     private fun traffic(): Pair<Long, Long> {
-        // ۱) شمارندهٔ خود رابط تونل — فقط داده‌ای که واقعاً از تونل رد شده.
-        //    قبلاً اول شمارندهٔ کل دستگاه خوانده می‌شد؛ ترافیک برنامه‌هایی
-        //    که بیرون از تونل می‌رفتند هم شمرده می‌شد و نتیجه این بود که
-        //    «دانلود/آپلود کار می‌کند» ولی هیچ برنامه‌ای پروکسی نمی‌شد.
         ifaceTraffic()?.let { return it }
 
-        // ۲) اگر شمارندهٔ رابط خوانا نبود، شمارندهٔ کل دستگاه
         try {
             val rxTotal = android.net.TrafficStats.getTotalRxBytes()
             val txTotal = android.net.TrafficStats.getTotalTxBytes()
@@ -882,10 +902,12 @@ class TunnelService : VpnService() {
                 if (baseTx < 0 || txTotal < baseTx) baseTx = txTotal
                 val rx = (rxTotal - baseRx).coerceAtLeast(0)
                 val tx = (txTotal - baseTx).coerceAtLeast(0)
-                if (rx > 0 || tx > 0) return tx to rx
+                countersOk = true
+                return tx to rx
             }
         } catch (_: Throwable) { }
 
+        countersOk = false
         return 0L to 0L
     }
 
@@ -898,54 +920,56 @@ class TunnelService : VpnService() {
      */
     private fun ifaceTraffic(): Pair<Long, Long>? {
         val name = ifaceName ?: detectIface()?.also { ifaceName = it } ?: return null
+        var rx = -1L
+        var tx = -1L
         if (Build.VERSION.SDK_INT >= 29) {
             try {
-                val rx = android.net.TrafficStats.getRxBytes(name)
-                val tx = android.net.TrafficStats.getTxBytes(name)
-                if (rx > 0 || tx > 0) return tx.coerceAtLeast(0) to rx.coerceAtLeast(0)
+                rx = android.net.TrafficStats.getRxBytes(name)
+                tx = android.net.TrafficStats.getTxBytes(name)
             } catch (_: Throwable) { }
         }
-        val rx = readStat(name, "rx_bytes")
-        val tx = readStat(name, "tx_bytes")
-        if (rx > 0 || tx > 0) return tx to rx
-        return null
+        if (rx < 0 || tx < 0) {
+            rx = readStatOrNull(name, "rx_bytes") ?: -1L
+            tx = readStatOrNull(name, "tx_bytes") ?: -1L
+        }
+        if (rx < 0 || tx < 0) return null
+        // عدد پایه یک‌بار در اولین خواندن همین اتصال گرفته می‌شود؛ اگر
+        // رابط تازه ساخته شده باشد صفر است و اگر نه، از همان‌جا می‌شماریم.
+        if (ifaceBaseRx < 0 || ifaceBaseTx < 0 || rx < ifaceBaseRx || tx < ifaceBaseTx) {
+            ifaceBaseRx = rx
+            ifaceBaseTx = tx
+        }
+        countersOk = true
+        return (tx - ifaceBaseTx).coerceAtLeast(0) to (rx - ifaceBaseRx).coerceAtLeast(0)
     }
 
     /**
-     * نام رابط تونل. اول با آدرس، بعد با نام tun* در /sys/class/net،
-     * و در آخر tun0. بعضی گوشی‌ها نام دیگری می‌گذارند و آمار همیشه صفر می‌ماند.
+     * نام رابط تونل.
+     *
+     * فقط رابطی قبول می‌شود که آدرس تونل (10.10.0.2) را داشته باشد.
+     * قبلاً هر رابط tun/ppp با آمار قبول می‌شد؛ روی گوشی‌هایی که
+     * اینترنت موبایلشان ppp0 است، عدد انباشتهٔ آن (۱۷ گیگ) به‌عنوان
+     * دانلود این اتصال نشان داده می‌شد.
      */
     private fun detectIface(): String? {
-        // ۱) رابطی که آدرس تونل را دارد
         try {
-            val list = NetworkInterface.getNetworkInterfaces()
-            if (list != null) {
-                for (n in list) {
-                    if (!n.isUp) continue
-                    val has = n.interfaceAddresses.any {
-                        it.address?.hostAddress?.contains("10.10.0.2") == true
-                    }
-                    if (has) return n.name
+            val list = NetworkInterface.getNetworkInterfaces() ?: return null
+            for (n in list) {
+                if (!n.isUp) continue
+                val has = try {
+                    n.interfaceAddresses.any { it.address?.hostAddress?.contains("10.10.0.2") == true }
+                } catch (_: Throwable) {
+                    false
                 }
+                if (has) return n.name
             }
-        } catch (_: Exception) { }
-
-        // ۲) هر رابطی که نامش با tun شروع شود و آماری داشته باشد
-        try {
-            val dir = File("/sys/class/net")
-            val names = dir.list()?.filter { it.startsWith("tun") || it.startsWith("ppp") } ?: emptyList()
-            for (name in names) {
-                if (readStat(name, "rx_bytes") > 0 || readStat(name, "tx_bytes") > 0) return name
-            }
-            names.firstOrNull()?.let { return it }
-        } catch (_: Exception) { }
-
-        return "tun0"
+        } catch (_: Throwable) { }
+        return null
     }
 
-    private fun readStat(name: String, file: String): Long = try {
+    private fun readStatOrNull(name: String, file: String): Long? = try {
         File("/sys/class/net/$name/statistics/$file").readText().trim().toLong()
-    } catch (_: Exception) { 0L }
+    } catch (_: Exception) { null }
 
     private fun fail(message: String) {
         LogBook.add("VPN", "failed: $message")
@@ -1045,6 +1069,8 @@ class TunnelService : VpnService() {
     private fun shutdown() {
         active = false
         Prefs.vpnWasRunning = false
+        // آمار این اتصال با قطع‌شدن پاک می‌شود؛ اتصال بعدی از صفر می‌شمارد
+        resetCounters()
         cleanupRootAsync()
         // فقط وضعیت همین سرویس پاک می‌شود، نه حالت بدون سرور
         val isDns = VpnState.flow.value.dnsOnly
@@ -1074,6 +1100,7 @@ class TunnelService : VpnService() {
         if (live === this) live = null
         val wasActive = active
         active = false
+        resetCounters()
         cleanupRootAsync()
         try { tun?.close() } catch (_: Exception) { }
         stopCoreAsync()

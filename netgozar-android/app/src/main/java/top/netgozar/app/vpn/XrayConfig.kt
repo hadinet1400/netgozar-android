@@ -246,6 +246,23 @@ object XrayConfig {
                 .put("length", "10-20")
                 .put("interval", "10-20")))
 
+    /**
+     * تنظیمات سوکت برای سرعت و پایداری روی شبکهٔ موبایل.
+     *
+     * TFO یک رفت‌وبرگشت از هندشیک کم می‌کند، keepalive اتصال را در
+     * جابه‌جایی بین وای‌فای و دیتا زنده نگه می‌دارد و tcpUserTimeout
+     * اتصال‌های مرده را زودتر می‌بندد تا صفحه‌ها گیر نکنند.
+     * اگر سرور یا کرنل پشتیبانی نکند، Xray بی‌صدا به حالت عادی برمی‌گردد.
+     */
+    private fun tuneSockopt(out: JSONObject) {
+        val st = out.optJSONObject("streamSettings") ?: return
+        val sock = st.optJSONObject("sockopt") ?: JSONObject().also { st.put("sockopt", it) }
+        if (!sock.has("tcpFastOpen")) sock.put("tcpFastOpen", true)
+        if (!sock.has("tcpKeepAliveIdle")) sock.put("tcpKeepAliveIdle", 45)
+        if (!sock.has("tcpKeepAliveInterval")) sock.put("tcpKeepAliveInterval", 15)
+        if (!sock.has("tcpUserTimeout")) sock.put("tcpUserTimeout", 10_000)
+    }
+
     /** اتصال پروکسی از مسیر خروجی fragment می‌رود (dialerProxy) */
     private fun attachDialer(out: JSONObject) {
         val st = out.optJSONObject("streamSettings") ?: JSONObject().also { out.put("streamSettings", it) }
@@ -399,6 +416,7 @@ object XrayConfig {
         val out = core ?: proxyOutbound(s, noMux = true)
         out.put("tag", "proxy")
         if (fragmentOn(s)) attachDialer(out)
+        tuneSockopt(out)
         if (Prefs.muxEnabled && !noMux) {
             out.put("mux", JSONObject()
                 .put("enabled", true)

@@ -307,11 +307,11 @@ private fun TrafficCard(vpn: VpnState.Snapshot) {
         Spacer(Modifier.height(9.dp))
         Text(
             if (!on) {
-                tr("با اتصال، همین‌جا حجم و سرعت واقعی تونل را نشان می‌دهد.",
-                    "Once connected, this shows the tunnel's real volume and speed.")
+                tr("با اتصال، از همان لحظهٔ وصل‌شدن می‌شمارد و با قطع‌شدن صفر می‌شود.",
+                    "Once connected it counts from that moment and resets on disconnect.")
             } else {
-                tr("فقط ترافیکی که از تونل رد می‌شود شمرده می‌شود.",
-                    "Only traffic that passes through the tunnel is counted.")
+                tr("فقط ترافیکی که از تونل رد می‌شود، از لحظهٔ اتصال شمرده می‌شود.",
+                    "Only traffic passing through the tunnel, counted since connect.")
             },
             fontSize = 9.5.sp, color = NG.Faint
         )
