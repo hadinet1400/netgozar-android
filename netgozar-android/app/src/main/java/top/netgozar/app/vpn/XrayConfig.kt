@@ -16,6 +16,9 @@ import top.netgozar.app.core.Server
  */
 object XrayConfig {
 
+    /** سقف تعداد آیتم در هر قاعدهٔ مسیریابی (جلوگیری از کانفیگ غول‌آسا) */
+    private const val MAX_RULE_ITEMS = 12_000
+
     fun build(s: Server, tunFd: Int): String {
         val cfg = JSONObject()
         cfg.put("env", JSONObject().put("xray.tun.fd", tunFd.toString()))
@@ -277,6 +280,17 @@ object XrayConfig {
         return if (list.isEmpty()) listOf("1.1.1.1") else list
     }
 
+    /**
+     * خواندن بی‌خطر یک فهرست از تنظیمات کاربر.
+     *
+     * حالت هوشمند چند فهرست دامنه را از تنظیمات و کاتالوگ‌ها می‌خواند؛
+     * اگر یکی از آن‌ها خطا بدهد، ساخت کل کانفیگ شکست می‌خورد و اتصال
+     * برقرار نمی‌شد. تعداد هم سقف دارد تا کانفیگ روی گوشی‌های ضعیف
+     * بی‌دلیل سنگین نشود.
+     */
+    private fun safeList(f: () -> List<String>): List<String> =
+        try { f().filter { it.isNotBlank() }.take(MAX_RULE_ITEMS) } catch (_: Throwable) { emptyList() }
+
     private fun routingRules(): JSONArray {
         val rules = JSONArray()
         val smart = Prefs.routingMode != "global"
@@ -334,7 +348,7 @@ object XrayConfig {
         //      دامنه‌های وابسته را خودکار پیدا می‌کند. این قاعده باید قبل از
         //      «دامنه‌های ایرانی مستقیم» بیاید تا اگر کاربر سایت .ir را هم
         //      اضافه کرد، از تونل برود. ----
-        val mySites = Prefs.proxySiteDomains()
+        val mySites = safeList { Prefs.proxySiteDomains() }
         if (mySites.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
                 .put("domain", JSONArray(mySites))
@@ -343,7 +357,7 @@ object XrayConfig {
 
         // ---- حالت بازی: دامنه‌های بازی مستقیم تا پینگ پایین بماند ----
         if (Prefs.gameMode) {
-            val gameDomains = GameCatalog.directDomains()
+            val gameDomains = safeList { GameCatalog.directDomains() }
             if (gameDomains.isNotEmpty()) {
                 rules.put(JSONObject().put("type", "field")
                     .put("domain", JSONArray(gameDomains))
@@ -354,7 +368,9 @@ object XrayConfig {
         // ---- سایت‌های تحریمی: همیشه از تونل ----
         if (Prefs.sanctionMode) {
             val extra = Prefs.sanctionSiteDomainList().map { "domain:$it" }
-            val sanction = (SanctionSites.domains(Prefs.sanctionCustomList()) + extra).distinct()
+            val sanction = safeList {
+                (SanctionSites.domains(Prefs.sanctionCustomList()) + extra).distinct()
+            }
             if (sanction.isNotEmpty()) {
                 rules.put(JSONObject().put("type", "field")
                     .put("domain", JSONArray(sanction))
@@ -367,12 +383,12 @@ object XrayConfig {
         // باعث می‌شود هستهٔ Xray اصلاً بالا نیاید.
         if (Prefs.irDirect) {
             rules.put(JSONObject().put("type", "field")
-                .put("domain", JSONArray(RoutingPresets.iran))
+                .put("domain", JSONArray(safeList { RoutingPresets.iran }))
                 .put("outboundTag", "direct"))
         }
 
         // ---- قوانین دستی کاربر ----
-        val direct = Rules.split(Prefs.rulesDirect)
+        val direct = try { Rules.split(Prefs.rulesDirect) } catch (_: Throwable) { Rules.Split(emptyList(), emptyList()) }
         if (direct.domain.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
                 .put("domain", JSONArray(direct.domain)).put("outboundTag", "direct"))
@@ -381,7 +397,7 @@ object XrayConfig {
             rules.put(JSONObject().put("type", "field")
                 .put("ip", JSONArray(direct.ip)).put("outboundTag", "direct"))
         }
-        val proxy = Rules.split(Prefs.rulesProxy)
+        val proxy = try { Rules.split(Prefs.rulesProxy) } catch (_: Throwable) { Rules.Split(emptyList(), emptyList()) }
         if (proxy.domain.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
                 .put("domain", JSONArray(proxy.domain)).put("outboundTag", "proxy"))
@@ -390,7 +406,7 @@ object XrayConfig {
             rules.put(JSONObject().put("type", "field")
                 .put("ip", JSONArray(proxy.ip)).put("outboundTag", "proxy"))
         }
-        val block = Rules.split(Prefs.rulesBlock)
+        val block = try { Rules.split(Prefs.rulesBlock) } catch (_: Throwable) { Rules.Split(emptyList(), emptyList()) }
         if (block.domain.isNotEmpty()) {
             rules.put(JSONObject().put("type", "field")
                 .put("domain", JSONArray(block.domain)).put("outboundTag", "block"))

@@ -90,6 +90,11 @@ object NativeLane {
             Log.w(TAG, "$label skipped: probe lane busy")
             return null
         }
+        // از همان لحظهٔ شروع «مشغول» علامت می‌خورد. قبلاً فقط پس از گذشتن
+        // سقف زمانی علامت می‌خورد و در این فاصله درخواست دوم هم روی همان
+        // مسیر تک‌رشته‌ای صف می‌شد؛ دو تست هم‌زمان داخل کتابخانهٔ بومی یکی
+        // از دلایل بسته‌شدن بی‌پیام برنامه بود.
+        busyUntil = System.currentTimeMillis() + timeoutMs + 5_000L
         return run(probeLane, probeInFlight, label, timeoutMs, block, marksBusy = true)
     }
 
@@ -112,6 +117,8 @@ object NativeLane {
                     block()
                 } finally {
                     inFlight.decrementAndGet()
+                    // فراخوانی تمام شد؛ مسیر سنجش فوراً آزاد می‌شود
+                    if (marksBusy) busyUntil = 0L
                 }
             })
         } catch (t: Throwable) {

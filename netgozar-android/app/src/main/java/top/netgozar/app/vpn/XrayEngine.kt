@@ -85,8 +85,13 @@ object XrayEngine {
     /** اجرای هسته؛ در صورت خطا پیام برمی‌گرداند (null یعنی موفق) */
     fun start(xrayJson: String, dnsServer: String = "1.1.1.1:53"): String? {
         // اگر تست پینگ هنوز داخل کتابخانهٔ بومی باشد، اجرای هم‌زمان هسته
-        // می‌تواند پردازه را ببندد. کمی صبر می‌کنیم تا مسیر سنجش آزاد شود.
-        NativeLane.awaitProbeIdle(8_000L)
+        // می‌تواند پردازه را ببندد. اگر پس از صبر هم آزاد نشد، به‌جای
+        // ریسک بسته‌شدن برنامه، خطای روشن برمی‌گردانیم.
+        if (!NativeLane.awaitProbeIdle(8_000L)) {
+            return if (top.netgozar.app.core.Lang.isEn())
+                "The core is still busy with a test — try again in a moment"
+            else "هسته هنوز مشغول تست است؛ چند لحظه بعد دوباره امتحان کن"
+        }
         val first = startOnce(xrayJson, dnsServer)
         // «already running» یعنی نمونهٔ قبلی هنوز بسته نشده؛ یک بار دیگر
         // با فاصلهٔ کوتاه امتحان می‌شود تا اتصال سالم به‌خاطر این خطا رد نشود.
@@ -284,6 +289,9 @@ object XrayEngine {
     }
 
     fun stop() {
+        // اگر تست پینگ هنوز داخل کتابخانه باشد، stopXray هم‌زمان با آن
+        // می‌تواند پردازه را ببندد؛ اول (با سقف زمانی) صبر می‌کنیم.
+        NativeLane.awaitProbeIdle(6_000L)
         invoke("stopXray", JSONObject(), 6_000L)
         NativeLane.call("resetDNS", 3_000L) {
             try { LibXray.resetDNS() } catch (_: Throwable) { }

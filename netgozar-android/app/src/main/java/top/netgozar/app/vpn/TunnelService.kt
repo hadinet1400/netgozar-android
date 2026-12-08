@@ -87,6 +87,19 @@ class TunnelService : VpnService() {
     @Volatile private var lastSpeedDown = 0L
     /** هسته در حال بسته/باز شدن است (بررسی پس‌زمینه)؛ نگهبان صبر می‌کند */
     @Volatile private var swapping = false
+
+    /**
+     * رشتهٔ بررسی پس‌زمینهٔ اتصال قبلی.
+     *
+     * این رشته می‌تواند هسته را ببندد و دوباره باز کند. اگر اتصال تازه پیش
+     * از تمام‌شدن آن شروع شود، دو رشته هم‌زمان هسته را دست‌کاری می‌کنند و
+     * پردازه بی‌پیام بسته می‌شود؛ «اتصال هوشمند» هم دقیقاً همین‌جا سرورها
+     * را پشت سر هم امتحان می‌کند.
+     */
+    @Volatile private var verifyThread: Thread? = null
+
+    /** شمارهٔ اتصال؛ رشتهٔ بررسی قدیمی با تغییر آن خودش را کنار می‌کشد */
+    @Volatile private var connectSession = 0
     /** این اتصال در «حالت روت» است (بدون VpnService، با iptables) */
     @Volatile private var rootActive = false
     /** پاک‌سازی پس‌زمینهٔ قواعد؛ اتصال تازه پیش از نوشتن، منتظرش می‌ماند */
@@ -288,6 +301,8 @@ class TunnelService : VpnService() {
     }
 
     private fun connect(id: String) {
+        // اتصال تازه: بررسی پس‌زمینهٔ اتصال قبلی دیگر حق دست‌زدن به هسته را ندارد
+        connectSession += 1
         val server: Server? = Prefs.servers().firstOrNull { it.id == id } ?: Prefs.selected()
         if (server == null) {
             fail(getString(R.string.no_servers))
@@ -302,6 +317,15 @@ class TunnelService : VpnService() {
         active = true
         worker = Thread({
             try {
+                // بررسی پس‌زمینهٔ اتصال قبلی باید تمام شود؛ اگر همان لحظه
+                // هسته را ببندیم و باز کنیم، دو رشته هم‌زمان با کتابخانهٔ
+                // بومی کار می‌کنند و برنامه بی‌پیام بسته می‌شود.
+                val prevVerify = verifyThread
+                if (prevVerify != null && prevVerify !== Thread.currentThread()) {
+                    try { prevVerify.join(2_500) } catch (_: InterruptedException) { }
+                }
+                verifyThread = null
+                swapping = false
                 // بستن نمونهٔ قبلی و فاصلهٔ آزادشدن تونل — روی همین رشته،
                 // نه روی رشتهٔ اصلی؛ وگرنه زدن «وصل» رابط را چند لحظه قفل می‌کرد.
                 try { XrayEngine.stop() } catch (_: Exception) { }
@@ -455,6 +479,7 @@ class TunnelService : VpnService() {
      * شوند، ترافیک گوشی جای جواب‌گرفتن قطع می‌شود.
      */
     private fun connectRoot(server: Server) {
+        connectSession += 1
         resetCounters()
         val session = rootSession + 1
         rootSession = session
@@ -658,29 +683,33 @@ class TunnelService : VpnService() {
      * سرور ذخیره می‌شود تا اتصال بعدی مستقیم با کانفیگ کارآمد شروع شود.
      */
     private fun verifyInBackground(server: Server, tunFd: Int, dns: String, usedMode: String) {
-        Thread({
+        val mySession = connectSession
+        val t = Thread({
             // در طول این تابع هسته یک بار بسته و دوباره باز می‌شود؛ نگهبانِ
             // حلقه نباید در همین فاصله وضعیت «خاموش» ببیند و اتصال را از نو
             // بسازد (دو رشته هم‌زمان هسته را دست‌کاری می‌کردند).
             swapping = true
+            // اگر اتصال تازه‌ای شروع شده باشد، این بررسی دیگر معتبر نیست
+            // و نباید هسته را دست بزند.
+            fun gone() = !active || connectSession != mySession
             try {
-                if (!active) return@Thread
+                if (gone()) return@Thread
                 if (tunnelWorks(12_000)) {
                     goodMode[server.id] = usedMode
                     return@Thread
                 }
-                if (!active) return@Thread
+                if (gone()) return@Thread
                 Log.w(TAG, "no traffic with the $usedMode config - trying the simple config")
                 LogBook.warn("no traffic in 12s - simple retry")
                 try { XrayEngine.stop() } catch (_: Exception) { }
-                if (!active) return@Thread
+                if (gone()) return@Thread
                 var err = try {
                     XrayEngine.start(XrayConfig.buildSimple(server, tunFd, useCore = true), "$dns:53")
                 } catch (t: Throwable) {
                     t.message ?: "کانفیگ ساخته نشد"
                 }
                 var mode = "simple"
-                if (err != null && active) {
+                if (err != null && !gone()) {
                     LogBook.warn("simple retry failed: $err")
                     err = try {
                         XrayEngine.start(XrayConfig.buildSimple(server, tunFd, useCore = false), "$dns:53")
@@ -704,6 +733,7 @@ class TunnelService : VpnService() {
                 swapping = false
             }
         }, "ng-verify").apply { isDaemon = true; start() }
+        verifyThread = t
     }
 
     /** پس از موفقیت اتصال: وضعیت، اعلان، ویجت و پرچم وصل‌بودن ذخیره می‌شوند */

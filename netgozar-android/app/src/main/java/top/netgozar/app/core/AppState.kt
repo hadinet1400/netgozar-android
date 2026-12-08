@@ -101,7 +101,15 @@ object AppState {
     )
 
     val flow = MutableStateFlow(Ui())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * هر خطای پیش‌بینی‌نشده در کارهای پس‌زمینه فقط ثبت می‌شود؛
+     * قبلاً یک استثنای رهاشده می‌توانست کل برنامه را ببندد.
+     */
+    private val crashGuard = kotlinx.coroutines.CoroutineExceptionHandler { _, t ->
+        try { LogBook.error("async: ${t.javaClass.simpleName}: ${t.message}") } catch (_: Throwable) { }
+        try { Log.w("NG-AppState", "async failure", t) } catch (_: Throwable) { }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + crashGuard)
     private var appCtx: Context? = null
     private var booted = false
 
@@ -890,6 +898,7 @@ object AppState {
                     compareBy<Server> { (ms[it.id] ?: -1L) <= 0 }
                         .thenBy { ms[it.id]?.takeIf { v -> v > 0 } ?: Long.MAX_VALUE }
                 )
+                LogBook.info("smart connect: ${ms.count { it.value > 0 }}/${list.size} answered")
                 if (vpnNeedsConsent()) {
                     toast(
                         if (Lang.isEn()) "Allow VPN access in the app, then try again"
@@ -907,20 +916,32 @@ object AppState {
                         if (Lang.isEn()) "Connecting to ${srv.name} (${i + 1}/${tries.size})…"
                         else "اتصال به ${srv.name} (${i + 1} از ${tries.size})…"
                     )
-                    select(srv.id)
-                    startVpnFor(srv.id)
-                    if (!awaitVpnRunning(25_000L)) {
+                    // هر تلاش جدا محافظت می‌شود: خطای یک سرور نباید کل
+                    // «اتصال هوشمند» را رها کند یا برنامه را ببندد.
+                    try {
+                        // سرور قبلی کامل بسته شده باشد؛ شروع تونل روی
+                        // سرویسِ نیمه‌بسته یکی از دلایل بسته‌شدن برنامه بود.
+                        if (i > 0) stopVpnHard()
+                        top.netgozar.app.vpn.NativeLane.awaitProbeIdle(2_000L)
+                        LogBook.info("smart connect: try ${srv.name} (${i + 1}/${tries.size})")
+                        select(srv.id)
+                        startVpnFor(srv.id)
+                        if (!awaitVpnRunning(25_000L)) {
+                            stopVpnHard()
+                            continue
+                        }
+                        if (awaitRealTraffic(14_000L)) {
+                            LogBook.info("smart connect: ${srv.name}")
+                            toast(if (Lang.isEn()) "Connected and checked: ${srv.name}"
+                                  else "وصل شد و تست شد: ${srv.name}")
+                            return@launch
+                        }
+                        LogBook.warn("smart connect: ${srv.name} did not pass traffic")
                         stopVpnHard()
-                        continue
+                    } catch (t: Throwable) {
+                        LogBook.warn("smart connect attempt ${srv.name}: ${t.message}")
+                        try { stopVpnHard() } catch (_: Throwable) { }
                     }
-                    if (awaitRealTraffic(14_000L)) {
-                        LogBook.info("smart connect: ${srv.name}")
-                        toast(if (Lang.isEn()) "Connected and checked: ${srv.name}"
-                              else "وصل شد و تست شد: ${srv.name}")
-                        return@launch
-                    }
-                    LogBook.warn("smart connect: ${srv.name} did not pass traffic")
-                    stopVpnHard()
                 }
                 toast(
                     if (Lang.isEn()) "No server passed the real check. Try another network or server."
