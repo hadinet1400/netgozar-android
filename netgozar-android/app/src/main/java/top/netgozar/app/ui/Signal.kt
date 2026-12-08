@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Place
@@ -581,15 +584,33 @@ private fun SimCard(sim: SignalInfo.Sim) {
     val c = sim.main
     val strength = if (sim.strength >= 0) sim.strength else 0
     val tone = strengthColor(strength)
+    // کشویی: هر سیم‌کارت جدا باز و بسته می‌شود. سیم‌کارت دیتا از اول باز است
+    // تا مهم‌ترین اطلاعات جلوی چشم باشد و سیم‌کارت دیگر صفحه را شلوغ نکند.
+    var open by remember(sim.subId) { mutableStateOf(sim.isData) }
     NgCard(
         title = tr("سیم‌کارت ${sim.slot + 1}", "SIM ${sim.slot + 1}"),
         icon = Icons.Filled.SimCard,
         action = {
             if (sim.isData) NgTag(tr("دیتا", "Data"), NG.Ok)
             else if (sim.slot == 0) NgTag(tr("شیار ۱", "Slot 1"), NG.Muted)
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier.size(26.dp).clip(CircleShape).clickable { open = !open },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = tr("باز و بسته کردن جزئیات", "Toggle details"),
+                    tint = NG.Muted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     sim.operator.ifBlank { tr("اپراتور نامشخص", "Unknown operator") },
@@ -620,33 +641,35 @@ private fun SimCard(sim: SignalInfo.Sim) {
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(9.dp))
         HLine()
         Spacer(Modifier.height(8.dp))
 
-        SpecRow(tr("شماره", "Number"), sim.number.ifBlank { "—" })
-        SpecRow(tr("نام سیم‌کارت", "SIM name"), sim.display.ifBlank { "—" })
-        SpecRow(tr("اپراتور", "Carrier"), sim.carrier.ifBlank { "—" })
-        SpecRow(tr("MCC/MNC", "MCC/MNC"), sim.mccMnc.ifBlank { "—" })
-        SpecRow(tr("کشور", "Country"), sim.country.ifBlank { "—" })
-        SpecRow(tr("رومینگ", "Roaming"), if (sim.roaming) tr("بله", "Yes") else tr("خیر", "No"))
-        SpecRow(tr("دادهٔ موبایل", "Mobile data"), if (sim.dataEnabled) tr("فعال", "On") else tr("غیرفعال", "Off"))
-        if (sim.carriers > 1) {
-            SpecRow(
-                tr("حامل‌های هم‌زمان", "Carriers"),
-                "${sim.carriers} · ${sim.aggregateMhz} MHz"
-            )
-        }
-
+        // سه عدد اصلی در هر حالت دیده می‌شوند
         if (c != null) {
-            Spacer(Modifier.height(8.dp))
-            HLine()
-            Spacer(Modifier.height(9.dp))
             Row(Modifier.fillMaxWidth()) {
                 RadioCell("RSRP", dbm(c.rsrp), qualityTone(c.rsrp, true), Modifier.weight(1f))
                 RadioCell("RSRQ", db(c.rsrq), qualityTone(c.rsrq, false), Modifier.weight(1f))
                 RadioCell("SINR", db(c.sinr), qualityTone(c.sinr, false), Modifier.weight(1f))
             }
+        } else {
+            Text(
+                tr("اطلاعات دکل این سیم‌کارت خوانده نشد (بعضی گوشی‌ها فقط سیم‌کارت دیتا را گزارش می‌کنند).",
+                    "No tower data for this SIM (some phones only report the data SIM)."),
+                fontSize = 9.5.sp, color = NG.Faint
+            )
+        }
+
+        if (!open) {
+            Spacer(Modifier.height(7.dp))
+            Text(
+                tr("برای دیدن همهٔ مشخصات و دکل‌ها بزن ▾", "Tap for all details and towers ▾"),
+                fontSize = 9.sp, color = NG.Faint
+            )
+            return@NgCard
+        }
+
+        if (c != null) {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
                 RadioCell("RSSI", dbm(c.rssi), qualityTone(c.rssi, true), Modifier.weight(1f))
@@ -657,6 +680,26 @@ private fun SimCard(sim: SignalInfo.Sim) {
                 )
                 RadioCell(tr("باند", "Band"), c.band, NG.Teal, Modifier.weight(1f))
             }
+        }
+
+        Spacer(Modifier.height(9.dp))
+        HLine()
+        Spacer(Modifier.height(8.dp))
+
+        SpecRow(tr("شماره", "Number"), sim.number.ifBlank { "—" })
+        SpecRow(tr("نام سیم‌کارت", "SIM name"), sim.display.ifBlank { "—" })
+        SpecRow(tr("اپراتور", "Carrier"), sim.carrier.ifBlank { "—" })
+        SpecRow(tr("MCC/MNC", "MCC/MNC"), sim.mccMnc.ifBlank { "—" })
+        SpecRow(tr("کشور", "Country"), sim.country.ifBlank { "—" })
+        SpecRow(tr("رومینگ", "Roaming"), if (sim.roaming) tr("بله", "Yes") else tr("خیر", "No"))
+        SpecRow(tr("دادهٔ موبایل", "Mobile data"), if (sim.dataEnabled) tr("فعال", "On") else tr("غیرفعال", "Off"))
+        if (c != null) {
+            SpecRow("PLMN", plmnText(c))
+            SpecRow(tr("DL", "DL"), freqText(c.dlMhz))
+            SpecRow(tr("UL", "UL"), freqText(c.ulMhz))
+        }
+
+        if (c != null) {
             Spacer(Modifier.height(9.dp))
             HLine()
             Spacer(Modifier.height(9.dp))
@@ -664,10 +707,11 @@ private fun SimCard(sim: SignalInfo.Sim) {
                 MetricCol("EARFCN", if (c.earfcn > 0) "${c.earfcn}" else "—", Modifier.weight(1f))
                 MetricCol("PCI", if (c.pci >= 0) "${c.pci}" else "—", Modifier.weight(1f))
                 MetricCol("TAC", if (c.tac >= 0) "${c.tac}" else "—", Modifier.weight(1f))
+                MetricCol("ASU", if (c.asu >= 0) "${c.asu}" else "—", Modifier.weight(0.7f))
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
-                MetricCol("Cell ID", c.cellId, Modifier.weight(1.4f))
+                MetricCol("Cell ID / ECI", c.cellId, Modifier.weight(1.5f))
                 MetricCol(
                     tr("پهنای باند", "Bandwidth"),
                     if (c.bandwidthMhz > 0) "${c.bandwidthMhz} MHz" else "—",
@@ -679,15 +723,85 @@ private fun SimCard(sim: SignalInfo.Sim) {
                     Modifier.weight(0.7f)
                 )
             }
-        } else {
-            Spacer(Modifier.height(8.dp))
+            if (!c.identity) {
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    tr("این گوشی شناسهٔ دکل را برای این سیم‌کارت نمی‌دهد؛ عددهای قدرت از خود مودم خوانده شده‌اند.",
+                        "This phone hides tower identity for this SIM; power values come from the modem."),
+                    fontSize = 9.sp, color = NG.Faint
+                )
+            }
+        }
+
+        val seen = sim.cells
+        if (seen.isNotEmpty()) {
+            Spacer(Modifier.height(9.dp))
+            HLine()
+            Spacer(Modifier.height(7.dp))
             Text(
-                tr("اطلاعات دکل این سیم‌کارت خوانده نشد (بعضی گوشی‌ها فقط سیم‌کارت دیتا را گزارش می‌کنند).",
-                    "No tower data for this SIM (some phones only report the data SIM)."),
-                fontSize = 9.5.sp, color = NG.Faint
+                tr("دکل‌های دیده‌شده (${seen.size})", "Cells seen (${seen.size})"),
+                fontSize = 10.sp, color = NG.Faint
             )
+            for (cell in seen.take(8)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        roleLabel(cell.role),
+                        fontSize = 8.5.sp, color = roleTone(cell.role),
+                        modifier = Modifier.width(56.dp), maxLines = 1
+                    )
+                    Text(
+                        "${cell.tech} · ${cell.band}",
+                        fontSize = 9.5.sp, color = NG.Text,
+                        modifier = Modifier.weight(1f), maxLines = 1
+                    )
+                    Text(
+                        "PCI ${if (cell.pci >= 0) "${cell.pci}" else "—"}",
+                        fontSize = 8.5.sp, color = NG.Faint
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        dbm(cell.rsrp),
+                        style = Mono.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                        color = qualityTone(cell.rsrp, true)
+                    )
+                }
+            }
         }
     }
+}
+
+/* ---------------- متن‌های کمکی سیگنال ---------------- */
+
+/** PLMN به شکل ‎432-11‎ */
+private fun plmnText(c: SignalInfo.Cell): String =
+    if (c.mcc <= 0) "—"
+    else if (c.mnc < 0) "${c.mcc}"
+    else "${c.mcc}-${c.mnc}"
+
+/** فرکانس دقیق؛ زیر ۱۰۰۰ سه رقم اعشار مثل ۷۰۴٫۰۰۰ نه لازم نیست */
+private fun freqText(mhz: Double): String =
+    if (mhz <= 0.0) "—"
+    else {
+        val r = Math.round(mhz * 10.0) / 10.0
+        if (r == Math.floor(r)) "${r.toLong()} MHz" else "${r} MHz"
+    }
+
+/** نقش دکل با زبان کاربر */
+private fun roleLabel(role: String): String = when (role) {
+    "primary" -> tr("اصلی", "Serving")
+    "secondary" -> tr("فرعی", "CA")
+    "neighbor" -> tr("همسایه", "Neighbor")
+    else -> "—"
+}
+
+private fun roleTone(role: String): Color = when (role) {
+    "primary" -> NG.Ok
+    "secondary" -> NG.Blue
+    "neighbor" -> NG.Faint
+    else -> NG.Faint
 }
 
 @Composable

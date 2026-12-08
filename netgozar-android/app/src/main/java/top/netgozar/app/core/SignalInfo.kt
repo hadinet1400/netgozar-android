@@ -62,11 +62,30 @@ object SignalInfo {
         val bandwidthMhz: Int,
         val ta: Int = -1,          // Timing Advance
         val mcc: Int = -1,
-        val mnc: Int = -1
+        val mnc: Int = -1,
+        val asu: Int = -1,         // ASU
+        val dlMhz: Double = 0.0,   // فرکانس دانلود
+        val ulMhz: Double = 0.0,   // فرکانس آپلود
+        /** شناسهٔ دکل از خود گوشی خوانده شده؟ اگر نه، فقط قدرت از مودم آمده. */
+        val identity: Boolean = true,
+        /** primary = دکل اصلی، secondary = حامل دوم، neighbor = دکل همسایه */
+        val role: String = ""
     ) {
         /** قدرت سیگنال ۰ تا ۱۰۰ برای نمودار */
         val strength: Int get() = strengthOf(tech, rsrp, rsrq, sinr, level)
         val quality: String get() = qualityLabel(strength)
+
+        /** PLMN به شکل 432-11 برای نمایش و مقایسه */
+        val plmn: String get() = when {
+            mcc <= 0 -> ""
+            mnc < 0 -> "$mcc"
+            else -> "$mcc-$mnc"
+        }
+
+        /** شناسهٔ سلول به عدد؛ ‎-1‎ یعنی خوانده نشد */
+        val cellNum: Long get() = cellId.toLongOrNull() ?: -1L
+
+        fun withRole(r: String): Cell = if (role == r) this else copy(role = r)
     }
 
     /** یک سیم‌کارت با همهٔ مشخصات خواندنی‌اش */
@@ -211,26 +230,45 @@ object SignalInfo {
         val list: List<SubscriptionInfo> =
             if (phoneOk) (safe { sm?.activeSubscriptionInfoList } ?: emptyList()) else emptyList()
 
-        for (info in list) {
+        // PLMN همهٔ سیم‌کارت‌ها پیش از خواندن دکل‌ها لازم است؛ با آن معلوم
+        // می‌شود هر دکل مال کدام سیم‌کارت است.
+        val plans = list.map { plmnOf(it) }
+
+        // درخواست تازه برای همهٔ اشتراک‌ها یک‌جا فرستاده و بعد کوتاه منتظر
+        // می‌مانیم؛ اگر یکی‌یکی صبر می‌کردیم، خواندن هر ثانیه کند می‌شد.
+        prime(tm, list.mapNotNull { safeInt { it.subscriptionId } }, cellsOk)
+
+        // فهرست کلی مودم: روی بسیاری از گوشی‌های دوسیم‌کارت، درخواست یک
+        // اشتراک فقط دکل‌های همان را برمی‌گرداند و دکل سیم‌کارت دیگر را
+        // می‌اندازد. اتحاد این فهرست با فهرست هر اشتراک، هیچ دکلی را گم
+        // نمی‌کند و همان چیزی است که برنامه‌های مشابه هم می‌بینند.
+        val global = if (cellsOk && tm != null) readCells(tm, GLOBAL) else emptyList()
+
+        for ((i, info) in list.withIndex()) {
             val subId = safeInt { info.subscriptionId } ?: -1
             val subTm = if (subId >= 0) safe { tm?.createForSubscriptionId(subId) } ?: tm else tm
             val netType = safeInt { subTm?.dataNetworkType } ?: 0
-            val raw = if (cellsOk && subTm != null) readCells(subTm, subId) else emptyList()
-            val mccS = if (Build.VERSION.SDK_INT >= 29) safe { info.mccString } else null
-            val mncS = if (Build.VERSION.SDK_INT >= 29) safe { info.mncString } else null
-            val mcc = mccS?.toIntOrNull() ?: -1
-            val mnc = mncS?.toIntOrNull() ?: -1
-            val carrier = safe { info.carrierName?.toString() } ?: ""
+            val perSub = if (cellsOk && subTm != null && subId >= 0) readCells(subTm, subId) else emptyList()
+            val mcc = plans[i].first
+            val mnc = plans[i].second
+            val others = plans.filterIndexed { j, _ -> j != i }
+            // اگر مودم برای این سیم‌کارت هیچ دکلی نداد، قدرت را از خود مودم
+            // می‌گیریم تا کارت خالی نماند (شناسهٔ دکل فقط در دسترس نیست).
             val auth = if (Build.VERSION.SDK_INT >= 29) authStrength(subTm, netType) else null
-            val cells = ownCells(raw, mcc, mnc)
+            val raw = attribute(merge(perSub, global), mcc, mnc, others)
+            val cells = raw.ifEmpty { listOfNotNull(synthCell(netType, auth)) }
+            val carrier = safe { info.carrierName?.toString() } ?: ""
             val slot = safeInt { info.simSlotIndex } ?: 0
+            val serving = pickServing(cells, mcc, mnc, netType, auth)
+            val marked = mark(cells, serving)
             out.add(
                 Sim(
                     slot = slot,
                     subId = subId,
                     // نام واقعی سیم‌کارت از خود اپراتور دقیق‌تر از جدول MCC/MNC است
                     operator = carrier.ifBlank {
-                        opLabel(mccS, mncS).ifBlank { safe { subTm?.networkOperatorName } ?: "" }
+                        opLabel(safe { info.mccString }, safe { info.mncString })
+                            .ifBlank { safe { subTm?.networkOperatorName } ?: "" }
                     },
                     carrier = carrier,
                     display = safe { info.displayName?.toString() } ?: "",
@@ -249,8 +287,8 @@ object SignalInfo {
                     } else true,
                     isData = subId == dataSub,
                     tech = techLabel(netType),
-                    cells = cells,
-                    serving = pickServing(cells, mcc, mnc, netType, auth)
+                    cells = marked,
+                    serving = marked.firstOrNull { it.role == "primary" }
                 )
             )
         }
@@ -258,10 +296,13 @@ object SignalInfo {
         if (out.isEmpty()) {
             // تک‌سیم‌کارت یا نبود دسترسی به فهرست اشتراک‌ها
             val netType = safeInt { tm?.dataNetworkType } ?: 0
-            val raw = if (cellsOk && tm != null) readCells(tm, -1) else emptyList()
+            prime(tm, emptyList(), cellsOk)
+            val raw = if (cellsOk && tm != null) readCells(tm, GLOBAL) else emptyList()
             val auth = if (Build.VERSION.SDK_INT >= 29) authStrength(tm, netType) else null
             val op = (safe { tm?.networkOperatorName } ?: "")
                 .ifBlank { safe { tm?.simOperatorName } ?: "" }
+            val cells = raw.ifEmpty { listOfNotNull(synthCell(netType, auth)) }
+            val marked = mark(cells, pickServing(cells, -1, -1, netType, auth))
             out.add(
                 Sim(
                     slot = 0,
@@ -276,8 +317,8 @@ object SignalInfo {
                     dataEnabled = true,
                     isData = true,
                     tech = techLabel(netType),
-                    cells = raw,
-                    serving = pickServing(raw, -1, -1, netType, auth)
+                    cells = marked,
+                    serving = marked.firstOrNull { it.role == "primary" }
                 )
             )
         }
@@ -285,24 +326,89 @@ object SignalInfo {
         return out.sortedWith(compareByDescending<Sim> { it.isData }.thenBy { it.slot })
     }
 
+    /** MCC/MNC یک اشتراک؛ ‎-1‎ یعنی خوانده نشد */
+    private fun plmnOf(info: SubscriptionInfo): Pair<Int, Int> {
+        val m = if (Build.VERSION.SDK_INT >= 29) safe { info.mccString } else null
+        val n = if (Build.VERSION.SDK_INT >= 29) safe { info.mncString } else null
+        return Pair(m?.toIntOrNull() ?: -1, n?.toIntOrNull() ?: -1)
+    }
+
+    /** یک دکل با همین PLMN است؟ */
+    private fun same(c: Cell, mcc: Int, mnc: Int): Boolean =
+        mcc > 0 && c.mcc == mcc && (mnc <= 0 || c.mnc == mnc)
+
+    /** کلید یکتای دکل برای حذف تکراری‌ها */
+    private fun ck(c: Cell): String = "${c.tech}|${c.pci}|${c.earfcn}|${c.cellId}"
+
     /**
      * دکل‌های مربوط به همین سیم‌کارت.
      *
-     * بعضی گوشی‌ها برای هر دو شیار همان فهرست سیم‌کارت دیتا را برمی‌گردانند؛
-     * اگر MCC/MNC سیم‌کارت معلوم باشد و دکلی با آن مطابق باشد، بقیه کنار
-     * گذاشته می‌شوند تا باند و قدرتِ سیم‌کارت دیگر نمایش داده نشود.
+     * اتحاد فهرست خود اشتراک با فهرست کلی مودم گرفته می‌شود، چون هر کدام
+     * ممکن است بخشی از دکل‌ها را نداشته باشند. بعد با PLMN جدا می‌شود؛ اگر
+     * هیچ دکلی PLMN این سیم‌کارت را نداشت، دکل‌های سیم‌کارت‌های دیگر کنار
+     * می‌گذرند و بقیه مال همین سیم‌کارت دانسته می‌شوند.
      */
-    private fun ownCells(cells: List<Cell>, mcc: Int, mnc: Int): List<Cell> {
-        if (mcc < 0 || cells.isEmpty()) return cells
-        val known = cells.filter { it.mcc > 0 }
-        // اگر مودم برای دکل‌ها MCC نمی‌دهد، همین فهرست بهترین چیزی است که داریم
-        if (known.isEmpty()) return cells
-        // اگر هیچ دکلی مال این سیم‌کارت نبود، یعنی گوشی دکل سیم‌کارت دیگر را
-        // برگردانده؛ نمایش ندادن بهتر از نمایش عدد اشتباه است.
-        return known.filter { it.mcc == mcc && (mnc < 0 || it.mnc == mnc) }
+    private fun attribute(
+        cells: List<Cell>,
+        mcc: Int,
+        mnc: Int,
+        others: List<Pair<Int, Int>>
+    ): List<Cell> {
+        if (cells.isEmpty()) return cells
+        val mine = cells.filter { same(it, mcc, mnc) }
+        if (mine.isNotEmpty()) return mine
+        if (mcc <= 0) return cells
+        return cells.filter { c ->
+            c.mcc <= 0 || others.none { same(c, it.first, it.second) }
+        }
+    }
+
+    /** اتحاد دو فهرست دکل، بدون تکرار */
+    private fun merge(primary: List<Cell>, extra: List<Cell>): List<Cell> {
+        val map = LinkedHashMap<String, Cell>(primary.size + extra.size)
+        for (c in primary) map[ck(c)] = c
+        for (c in extra) {
+            val old = map[ck(c)]
+            map[ck(c)] = if (old == null) c else better(old, c)
+        }
+        return map.values.toList()
+    }
+
+    /** از دو نسخهٔ یک دکل، نسخه‌ای که اطلاعات بیشتری دارد انتخاب می‌شود */
+    private fun better(a: Cell, b: Cell): Cell = when {
+        a.identity && !b.identity -> a
+        !a.identity && b.identity -> b
+        a.ta >= 0 && b.ta < 0 -> a
+        b.ta >= 0 && a.ta < 0 -> b
+        a.rsrp != Int.MIN_VALUE && b.rsrp == Int.MIN_VALUE -> a
+        a.bandwidthMhz > 0 && b.bandwidthMhz == 0 -> a
+        else -> a
+    }
+
+    /** نقش هر دکل را مشخص و دکل اصلی را اول می‌گذارد */
+    private fun mark(cells: List<Cell>, serving: Cell?): List<Cell> {
+        val key = serving?.let { ck(it) }
+        return cells.map { c ->
+            when {
+                key != null && ck(c) == key -> c.withRole("primary")
+                c.registered -> c.withRole("secondary")
+                else -> c.withRole("neighbor")
+            }
+        }.sortedWith(
+            compareBy<Cell> {
+                when (it.role) {
+                    "primary" -> 0
+                    "secondary" -> 1
+                    else -> 2
+                }
+            }.thenByDescending { if (it.rsrp == Int.MIN_VALUE) -999 else it.rsrp }
+        )
     }
 
     /* ---------------- خواندن تازه از مودم ---------------- */
+
+    /** کلید فهرست کلی مودم (نه یک اشتراک مشخص) */
+    private const val GLOBAL = -1
 
     private class Fresh(val at: Long, val list: List<CellInfo>)
 
@@ -314,6 +420,60 @@ object SignalInfo {
 
     /** آیا گوشی به requestCellInfoUpdate جواب می‌دهد؟ (null = هنوز معلوم نیست) */
     private val supported = ConcurrentHashMap<Int, Boolean>()
+
+    /**
+     * برای همهٔ اشتراک‌ها (و خود مودم) یک‌جا درخواست دادهٔ تازه می‌فرستد و
+     * بعد فقط یک‌بار و کوتاه منتظر می‌ماند.
+     *
+     * اگر برای هر سیم‌کارت جداگانه صبر می‌کردیم، خواندنِ هر ثانیه چند صد
+     * میلی‌ثانیه طول می‌کشید و صفحه کند می‌شد. این‌جا همهٔ درخواست‌ها
+     * هم‌زمان در جریان‌اند و انتظار یک‌بار پرداخت می‌شود.
+     */
+    private fun prime(tm: TelephonyManager?, subIds: List<Int>, cellsOk: Boolean) {
+        if (!cellsOk || tm == null || Build.VERSION.SDK_INT < 30) return
+        val keys = ArrayList<Int>(subIds.size + 1)
+        keys.add(GLOBAL)
+        for (s in subIds) if (s >= 0) keys.add(s)
+        val wait = ArrayList<CountDownLatch>(keys.size)
+        for (k in keys) {
+            val target = if (k == GLOBAL) tm else (safe { tm.createForSubscriptionId(k) } ?: tm)
+            requestFresh(target, k)
+            gates[k]?.let { wait.add(it) }
+        }
+        val until = SystemClock.elapsedRealtime() + 450
+        for (g in wait) {
+            val left = until - SystemClock.elapsedRealtime()
+            if (left <= 0) break
+            runCatching { g.await(left, TimeUnit.MILLISECONDS) }
+        }
+    }
+
+    /**
+     * یک دکل ساختگی از قدرت سیگنال خود مودم، وقتی هیچ شناسهٔ دکلی در دست
+     * نیست. بدون این، سیم‌کارت دوم (که مودم اغلب فهرست دکل‌هایش را نمی‌دهد)
+     * روی صفحه کاملاً خالی می‌ماند در حالی که قدرت سیگنال کاملاً معلوم است.
+     */
+    private fun synthCell(netType: Int, auth: Auth?): Cell? {
+        if (auth == null) return null
+        return Cell(
+            tech = techLabel(netType),
+            registered = true,
+            operator = "",
+            band = "—",
+            bandLabel = "",
+            earfcn = -1,
+            pci = -1,
+            tac = -1,
+            cellId = "—",
+            rsrp = auth.rsrp,
+            rsrq = auth.rsrq,
+            sinr = auth.sinr,
+            rssi = Int.MIN_VALUE,
+            level = auth.level,
+            bandwidthMhz = 0,
+            identity = false
+        )
+    }
 
     private fun readCells(tm: TelephonyManager, subId: Int): List<Cell> {
         val raw = rawCells(tm, subId)
@@ -465,6 +625,8 @@ object SignalInfo {
                 val earfcn = intOr(safeInt { id.earfcn }, -1)
                 val bandNum = lteBandOf(earfcn)
                 val bw = intOr(safeInt { id.bandwidth }, -1)
+                val rsrp = valid(safeInt { s.rsrp } ?: Int.MIN_VALUE)
+                val freq = lteFreq(earfcn)
                 Cell(
                     tech = "4G LTE",
                     registered = ci.isRegistered,
@@ -475,7 +637,7 @@ object SignalInfo {
                     pci = intOr(safeInt { id.pci }, -1),
                     tac = intOr(safeInt { id.tac }, -1),
                     cellId = cellIdOf(safeLong { id.ci.toLong() }),
-                    rsrp = valid(safeInt { s.rsrp } ?: Int.MIN_VALUE),
+                    rsrp = rsrp,
                     rsrq = valid(safeInt { s.rsrq } ?: Int.MIN_VALUE),
                     sinr = valid(safeInt { s.rssnr } ?: Int.MIN_VALUE),
                     rssi = valid(safeInt { s.rssi } ?: Int.MIN_VALUE),
@@ -483,7 +645,10 @@ object SignalInfo {
                     bandwidthMhz = if (bw in 1_400..100_000) bw / 1000 else 0,
                     ta = if (Build.VERSION.SDK_INT >= 29) intOr(safeInt { s.timingAdvance }, -1) else -1,
                     mcc = safe { id.mccString }?.toIntOrNull() ?: -1,
-                    mnc = safe { id.mncString }?.toIntOrNull() ?: -1
+                    mnc = safe { id.mncString }?.toIntOrNull() ?: -1,
+                    asu = asuOf(rsrp),
+                    dlMhz = freq.first,
+                    ulMhz = freq.second
                 )
             }
             is CellInfoWcdma -> {
@@ -541,6 +706,8 @@ object SignalInfo {
         val s = n.cellSignalStrength as? CellSignalStrengthNr
         val nrarfcn = if (id != null) intOr(safeInt { id.nrarfcn }, -1) else -1
         val bandNum = nrBandOf(nrarfcn)
+        val rsrp = if (s != null) valid(safeInt { s.ssRsrp } ?: Int.MIN_VALUE) else Int.MIN_VALUE
+        val freq = nrFreq(nrarfcn)
         return Cell(
             tech = "5G NR",
             registered = n.isRegistered,
@@ -551,16 +718,74 @@ object SignalInfo {
             pci = if (id != null) intOr(safeInt { id.pci }, -1) else -1,
             tac = if (id != null) intOr(safeInt { id.tac }, -1) else -1,
             cellId = if (id != null) cellIdOf(safeLong { id.nci }) else "—",
-            rsrp = if (s != null) valid(safeInt { s.ssRsrp } ?: Int.MIN_VALUE) else Int.MIN_VALUE,
+            rsrp = rsrp,
             rsrq = if (s != null) valid(safeInt { s.ssRsrq } ?: Int.MIN_VALUE) else Int.MIN_VALUE,
             sinr = if (s != null) valid(safeInt { s.ssSinr } ?: Int.MIN_VALUE) else Int.MIN_VALUE,
             rssi = Int.MIN_VALUE,
             level = if (s != null) (safeInt { s.level } ?: 0) else 0,
             bandwidthMhz = 0,
             mcc = if (id != null) (safe { id.mccString }?.toIntOrNull() ?: -1) else -1,
-            mnc = if (id != null) (safe { id.mncString }?.toIntOrNull() ?: -1) else -1
+            mnc = if (id != null) (safe { id.mncString }?.toIntOrNull() ?: -1) else -1,
+            asu = asuOf(rsrp),
+            dlMhz = freq.first,
+            ulMhz = freq.second
         )
     }
+
+    /* ---------------- فرکانس و ASU ---------------- */
+
+    /** فرکانس دانلود/آپلود LTE از EARFCN (۳GPP TS 36.101) — مگاهرتز */
+    private fun lteFreq(earfcn: Int): Pair<Double, Double> {
+        // N_Offs-DL، F_DL_low، N_Offs-UL، F_UL_low
+        val t: DoubleArray? = when {
+            earfcn in 0..599 -> doubleArrayOf(0.0, 2110.0, 18000.0, 1920.0)
+            earfcn in 600..1199 -> doubleArrayOf(600.0, 1930.0, 18600.0, 1850.0)
+            earfcn in 1200..1949 -> doubleArrayOf(1200.0, 1805.0, 19200.0, 1710.0)
+            earfcn in 1950..2399 -> doubleArrayOf(1950.0, 2110.0, 19950.0, 1710.0)
+            earfcn in 2400..2649 -> doubleArrayOf(2400.0, 869.0, 20400.0, 824.0)
+            earfcn in 2650..2749 -> doubleArrayOf(2650.0, 875.0, 20650.0, 830.0)
+            earfcn in 2750..3449 -> doubleArrayOf(2750.0, 2620.0, 20750.0, 2500.0)
+            earfcn in 3450..3799 -> doubleArrayOf(3450.0, 925.0, 21450.0, 880.0)
+            earfcn in 3800..4149 -> doubleArrayOf(3800.0, 1844.9, 21800.0, 1749.9)
+            earfcn in 4150..4749 -> doubleArrayOf(4150.0, 2110.0, 22150.0, 1710.0)
+            earfcn in 4750..4949 -> doubleArrayOf(4750.0, 1475.9, 22750.0, 1427.9)
+            earfcn in 5010..5179 -> doubleArrayOf(5010.0, 729.0, 23010.0, 699.0)
+            earfcn in 5180..5279 -> doubleArrayOf(5180.0, 746.0, 23180.0, 777.0)
+            earfcn in 5280..5379 -> doubleArrayOf(5280.0, 758.0, 23280.0, 788.0)
+            earfcn in 5730..5849 -> doubleArrayOf(5730.0, 728.0, 23890.0, 698.0)
+            earfcn in 5850..5999 -> doubleArrayOf(5850.0, 734.0, 24010.0, 704.0)
+            earfcn in 6000..6149 -> doubleArrayOf(6000.0, 860.0, 24150.0, 815.0)
+            earfcn in 6150..6449 -> doubleArrayOf(6150.0, 875.0, 24300.0, 830.0)
+            earfcn in 6450..6599 -> doubleArrayOf(6450.0, 791.0, 24650.0, 832.0)
+            earfcn in 6600..7399 -> doubleArrayOf(6600.0, 1495.9, 24950.0, 1447.9)
+            earfcn in 7400..7699 -> doubleArrayOf(7400.0, 3510.0, 25750.0, 3410.0)
+            earfcn in 7700..8039 -> doubleArrayOf(7700.0, 2180.0, 26040.0, 2000.0)
+            earfcn in 38650..39649 -> doubleArrayOf(38650.0, 2300.0, 38650.0, 2300.0)
+            earfcn in 39650..41589 -> doubleArrayOf(39650.0, 2496.0, 39650.0, 2496.0)
+            earfcn in 41590..43589 -> doubleArrayOf(41590.0, 3400.0, 41590.0, 3400.0)
+            earfcn in 37750..38249 -> doubleArrayOf(37750.0, 2570.0, 37750.0, 2570.0)
+            earfcn in 38250..38649 -> doubleArrayOf(38250.0, 1880.0, 38250.0, 1880.0)
+            earfcn in 36200..36349 -> doubleArrayOf(36200.0, 2010.0, 36200.0, 2010.0)
+            else -> null
+        } ?: return Pair(0.0, 0.0)
+        val dl = t[1] + 0.1 * (earfcn - t[0])
+        val ul = t[3] + 0.1 * (earfcn - t[2])
+        return Pair(dl, ul)
+    }
+
+    /** فرکانس NR از NR-ARFCN؛ نقطهٔ مرکزی باند، بدون اختلاف UL/DL — مگاهرتز */
+    private fun nrFreq(arfcn: Int): Pair<Double, Double> {
+        if (arfcn < 0) return Pair(0.0, 0.0)
+        // زیر ۳ گیگاهرتز گام ۵ کیلوهرتز، بالای آن گام ۱۵ کیلوهرتز
+        val mhz = if (arfcn < 600_000) arfcn * 0.005 else 3000.0 + (arfcn - 600_000) * 0.015
+        if (mhz <= 0) return Pair(0.0, 0.0)
+        return Pair(mhz, mhz)
+    }
+
+    /** ASU تقریبی از RSRP (همان تعریف اندروید برای LTE) */
+    private fun asuOf(rsrp: Int): Int =
+        if (rsrp == Int.MIN_VALUE || rsrp >= -40 || rsrp < -140) -1
+        else (rsrp + 140).coerceIn(0, 97)
 
     /* ---------------- برچسب‌ها ---------------- */
 
