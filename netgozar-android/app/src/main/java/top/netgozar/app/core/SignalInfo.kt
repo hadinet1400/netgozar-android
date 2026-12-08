@@ -157,7 +157,7 @@ object SignalInfo {
             Cell(
                 tech = "4G LTE",
                 registered = ci.isRegistered,
-                operator = operatorOf(id),
+                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
                 band = if (bandNum > 0) "B$bandNum" else "—",
                 bandLabel = lteBandFreq(bandNum),
                 earfcn = earfcn,
@@ -178,7 +178,7 @@ object SignalInfo {
             Cell(
                 tech = "3G",
                 registered = ci.isRegistered,
-                operator = operatorOf(id),
+                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
                 band = "—", bandLabel = "",
                 earfcn = safeInt { id.uarfcn } ?: -1,
                 pci = safeInt { id.psc } ?: -1,
@@ -198,7 +198,7 @@ object SignalInfo {
             Cell(
                 tech = "2G",
                 registered = ci.isRegistered,
-                operator = operatorOf(id),
+                operator = opLabel(safe { id.mccString }, safe { id.mncString }),
                 band = "—", bandLabel = "",
                 earfcn = safeInt { id.arfcn } ?: -1,
                 pci = -1,
@@ -227,7 +227,7 @@ object SignalInfo {
         return Cell(
             tech = "5G NR",
             registered = n.isRegistered,
-            operator = if (id != null) operatorOf(id) else "",
+            operator = if (id != null) opLabel(safe { id.mccString }, safe { id.mncString }) else "",
             band = if (bandNum > 0) "n$bandNum" else "—",
             bandLabel = nrBandFreq(bandNum),
             earfcn = nrarfcn,
@@ -368,9 +368,13 @@ object SignalInfo {
         else -> v.toString()
     }
 
-    private fun operatorOf(id: android.telephony.CellIdentity): String {
-        val mcc = safeInt { id.mccString?.toIntOrNull() } ?: -1
-        val mnc = safeInt { id.mncString?.toIntOrNull() } ?: -1
+    /**
+     * نام اپراتور از MCC/MNC. `mccString` روی کلاس پایه نیست و فقط روی
+     * نوع مشخص هر دکل وجود دارد؛ همین‌جا از رشته‌ها استفاده می‌شود.
+     */
+    private fun opLabel(mccS: String?, mncS: String?): String {
+        val mcc = mccS?.toIntOrNull() ?: -1
+        val mnc = mncS?.toIntOrNull() ?: -1
         return when {
             mcc == 432 && mnc == 11 -> "MCI"
             mcc == 432 && mnc == 35 -> "Irancell"
