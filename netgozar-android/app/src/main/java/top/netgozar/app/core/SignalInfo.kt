@@ -216,8 +216,10 @@ object SignalInfo {
             val subTm = if (subId >= 0) safe { tm?.createForSubscriptionId(subId) } ?: tm else tm
             val netType = safeInt { subTm?.dataNetworkType } ?: 0
             val raw = if (cellsOk && subTm != null) readCells(subTm, subId) else emptyList()
-            val mcc = if (Build.VERSION.SDK_INT >= 29) safe { info.mccString }?.toIntOrNull() ?: -1 else -1
-            val mnc = if (Build.VERSION.SDK_INT >= 29) safe { info.mncString }?.toIntOrNull() ?: -1 else -1
+            val mccS = if (Build.VERSION.SDK_INT >= 29) safe { info.mccString } else null
+            val mncS = if (Build.VERSION.SDK_INT >= 29) safe { info.mncString } else null
+            val mcc = mccS?.toIntOrNull() ?: -1
+            val mnc = mncS?.toIntOrNull() ?: -1
             val carrier = safe { info.carrierName?.toString() } ?: ""
             val auth = if (Build.VERSION.SDK_INT >= 29) authStrength(subTm, netType) else null
             val cells = ownCells(raw, mcc, mnc)
@@ -227,9 +229,9 @@ object SignalInfo {
                     slot = slot,
                     subId = subId,
                     // نام واقعی سیم‌کارت از خود اپراتور دقیق‌تر از جدول MCC/MNC است
-                    operator = carrier.ifBlank { opLabel(mcc, mnc).ifBlank {
-                        safe { subTm?.networkOperatorName } ?: ""
-                    } },
+                    operator = carrier.ifBlank {
+                        opLabel(mccS, mncS).ifBlank { safe { subTm?.networkOperatorName } ?: "" }
+                    },
                     carrier = carrier,
                     display = safe { info.displayName?.toString() } ?: "",
                     number = safe { info.number } ?: "",
@@ -292,8 +294,12 @@ object SignalInfo {
      */
     private fun ownCells(cells: List<Cell>, mcc: Int, mnc: Int): List<Cell> {
         if (mcc < 0 || cells.isEmpty()) return cells
-        val own = cells.filter { it.mcc == mcc && (mnc < 0 || it.mnc == mnc) }
-        return if (own.isNotEmpty()) own else cells
+        val known = cells.filter { it.mcc > 0 }
+        // اگر مودم برای دکل‌ها MCC نمی‌دهد، همین فهرست بهترین چیزی است که داریم
+        if (known.isEmpty()) return cells
+        // اگر هیچ دکلی مال این سیم‌کارت نبود، یعنی گوشی دکل سیم‌کارت دیگر را
+        // برگردانده؛ نمایش ندادن بهتر از نمایش عدد اشتباه است.
+        return known.filter { it.mcc == mcc && (mnc < 0 || it.mnc == mnc) }
     }
 
     /* ---------------- خواندن تازه از مودم ---------------- */
