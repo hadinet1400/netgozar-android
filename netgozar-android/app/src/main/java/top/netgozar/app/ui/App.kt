@@ -146,7 +146,7 @@ fun NetGozarApp(onToggleVpn: () -> Unit, onToggleDnsOnly: () -> Unit = onToggleV
     // صفحه‌های گزارش و عیب‌یابی برای فرستادن به پشتیبانی‌اند؛ فقط همان‌ها
     // اجازهٔ عکس‌برداری دارند و بقیهٔ برنامه با FLAG_SECURE محافظت می‌شود.
     LaunchedEffect(page) {
-        val allowShot = page == Page.LOGS || page == Page.TOOLS || page == Page.SUPPORT
+        val allowShot = page == Page.LOGS || page == Page.TOOLS || page == Page.SUPPORT || page == Page.SIGNAL
         top.netgozar.app.core.ScreenGuard.setPageAllows(allowShot)
         (ctx as? top.netgozar.app.MainActivity)?.applySecureFlag()
     }
