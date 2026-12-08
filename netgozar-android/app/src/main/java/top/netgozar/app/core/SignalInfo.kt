@@ -737,7 +737,7 @@ object SignalInfo {
     /** فرکانس دانلود/آپلود LTE از EARFCN (۳GPP TS 36.101) — مگاهرتز */
     private fun lteFreq(earfcn: Int): Pair<Double, Double> {
         // N_Offs-DL، F_DL_low، N_Offs-UL، F_UL_low
-        val t: DoubleArray? = when {
+        val t: DoubleArray = when {
             earfcn in 0..599 -> doubleArrayOf(0.0, 2110.0, 18000.0, 1920.0)
             earfcn in 600..1199 -> doubleArrayOf(600.0, 1930.0, 18600.0, 1850.0)
             earfcn in 1200..1949 -> doubleArrayOf(1200.0, 1805.0, 19200.0, 1710.0)
