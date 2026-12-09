@@ -600,15 +600,18 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             SwitchRow(if (en) "Screen protection" else "محافظت از صفحه", secure) {
                 secure = it
                 Prefs.secureScreen = it
+                // بی‌درنگ روی پنجرهٔ فعلی اعمال می‌شود. قبلاً فقط صفحه دوباره
+                // ساخته می‌شد و اگر قفل برنامه روشن بود پرچم قبلی می‌ماند؛
+                // نتیجه این بود که با خاموش کردن این کلید هم عکس‌برداری باز نمی‌شد.
+                (ctx as? top.netgozar.app.MainActivity)?.applySecureFlag()
                 AppState.toast(
                     if (en) (if (it) "Screenshots are blocked" else "Screenshots are allowed")
                     else (if (it) "عکس‌برداری از برنامه مسدود شد" else "عکس‌برداری از برنامه آزاد شد")
                 )
-                (ctx as? android.app.Activity)?.recreate()
             }
             Text(
-                if (en) "Stops screenshots and hides the app in the recents preview, so your subscription link and tunnel IP stay private."
-                else "از عکس‌برداری جلوگیری می‌کند و پیش‌نمایش برنامه در فهرست برنامه‌ها را پنهان می‌کند تا لینک اشتراک و IP تونل خصوصی بمانند.",
+                if (en) "Stops screenshots and hides the app in the recents preview, so your subscription link and tunnel IP stay private. Turn it off to take screenshots anywhere in the app."
+                else "از عکس‌برداری جلوگیری می‌کند و پیش‌نمایش برنامه در فهرست برنامه‌ها را پنهان می‌کند تا لینک اشتراک و IP تونل خصوصی بمانند. با خاموش کردن آن، از همهٔ صفحه‌های برنامه می‌توانید عکس بگیرید.",
                 fontSize = 10.5.sp, color = NG.Faint
             )
             Spacer(Modifier.height(8.dp))

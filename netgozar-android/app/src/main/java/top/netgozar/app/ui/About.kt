@@ -458,7 +458,7 @@ The service is for personal and lawful access only. The following are prohibited
 • پین چهاررقمی یا الگوی ۹نقطه‌ای، و اثر انگشت به‌عنوان روش سریع باز کردن؛ اثر انگشت بعد از تنظیم پین یا الگو فعال می‌شود.
 • پین و الگو با الگوریتم PBKDF2 و نمک تصادفی ذخیره می‌شوند؛ متن خام رمز هیچ‌جا نگه داشته نمی‌شود.
 • بعد از چند تلاش اشتباه، ورود برای مدتی قفل می‌شود تا حدس زدن رمز ممکن نباشد.
-• با رفتن برنامه به پس‌زمینه دوباره قفل می‌شود و از عکس‌برداری از صفحه جلوگیری می‌شود.
+• با رفتن برنامه به پس‌زمینه دوباره قفل می‌شود. «محافظت از صفحه» در تنظیمات، وقتی روشن باشد، از عکس‌برداری جلوگیری می‌کند؛ خاموش باشد از همهٔ صفحه‌ها می‌شود عکس گرفت.
 • اثر انگشت توسط سیستم اندروید بررسی می‌شود و تصویر آن در اختیار برنامه قرار نمی‌گیرد.
 
 ۵) دسترسی‌ها
@@ -497,7 +497,7 @@ The service is for personal and lawful access only. The following are prohibited
 • A 4-digit PIN or 9-dot pattern, with fingerprint as the quick way in; fingerprint turns on after a PIN or pattern is set.
 • PIN and pattern are stored with PBKDF2 and a random salt; the raw secret is never stored.
 • After several wrong attempts, unlocking is blocked for a while so the code cannot be guessed.
-• The app re-locks when it goes to the background and blocks screenshots.
+• The app re-locks when it goes to the background. Screen protection in Settings blocks screenshots while it is on; when it is off, screenshots work on every screen.
 • Fingerprint is verified by Android itself; the app never receives your fingerprint image.
 
 5) Permissions

@@ -156,16 +156,19 @@ class MainActivity : ComponentActivity() {
         applySecureFlag()
     }
 
-    /** جلوگیری از عکس‌برداری و پیش‌نمایش در فهرست برنامه‌ها وقتی قفل روشن است */
+    /**
+     * محافظت از صفحه فقط با کلید «محافظت از صفحه» کنترل می‌شود:
+     *  • روشن: عکس‌برداری در همهٔ صفحه‌ها بسته است، جز صفحه‌های گزارش،
+     *    ابزارها، پشتیبانی و سیگنال که برای فرستادن به پشتیبانی ساخته شده‌اند.
+     *  • خاموش: هیچ‌جا FLAG_SECURE نیست و از همهٔ صفحه‌ها می‌شود عکس گرفت.
+     *
+     * قفل برنامه عمداً در این تصمیم دخالت نمی‌کند؛ قبلاً اگر قفل روشن بود،
+     * خاموش کردن «محافظت از صفحه» هیچ اثری نداشت و عکس‌برداری بسته می‌ماند.
+     * پرچم با setFlags هم‌زمان پاک و اعمال می‌شود تا حالت قبلی نماند.
+     */
     fun applySecureFlag() {
-        val lockOn = top.netgozar.app.core.AppLock.enabled() && top.netgozar.app.core.AppLock.hasAnyLock()
-        // صفحه‌های گزارش و عیب‌یابی برای فرستادن به پشتیبانی‌اند و از آن‌ها
-        // باید بشود عکس گرفت؛ بقیهٔ صفحه‌ها محافظت‌شده می‌مانند.
-        val secure = (Prefs.secureScreen || lockOn) && !top.netgozar.app.core.ScreenGuard.captureAllowed
-        if (secure) {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        val secure = Prefs.secureScreen && !top.netgozar.app.core.ScreenGuard.captureAllowed
+        val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        window.setFlags(if (secure) flag else 0, flag)
     }
 }
