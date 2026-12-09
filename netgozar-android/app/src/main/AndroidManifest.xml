@@ -11,6 +11,8 @@
     <!-- برنامه به دوربین دسترسی ندارد؛ اسکن QR از روی عکس انتخابی کاربر انجام می‌شود.
          این خط هر مجوز دوربینی را که کتابخانه‌ای در مانیفست ادغام‌شده اضافه کند حذف می‌کند. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <!-- DUMP از یک کتابخانهٔ وابسته می‌آمد و هیچ بخشی از برنامه از آن استفاده نمی‌کند -->
+    <uses-permission android:name="android.permission.DUMP" tools:node="remove" />
     <!-- خواندن باند، دکل و قدرت سیگنال در صفحهٔ «سیگنال» -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
