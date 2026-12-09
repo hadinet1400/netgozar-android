@@ -156,7 +156,7 @@ fun ServersScreen(ui: AppState.Ui) {
             Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            CompactBtn(Icons.Filled.QrCodeScanner, tr("ورود QR", "Add QR"), Modifier.weight(1f)) { scan() }
+            CompactBtn(Icons.Filled.QrCodeScanner, tr("از عکس QR", "QR image"), Modifier.weight(1f)) { scan() }
             CompactBtn(Icons.Filled.Refresh, tr("بروزرسانی", "Refresh"), Modifier.weight(1f)) { AppState.refreshAllSubs() }
             CompactBtn(Icons.Filled.NetworkCheck, tr("تست همه", "Test all"), Modifier.weight(1f)) { AppState.pingAll() }
             CompactBtn(Icons.Filled.Speed, tr("تست هسته", "Core test"), Modifier.weight(1f)) { AppState.probeSelected() }

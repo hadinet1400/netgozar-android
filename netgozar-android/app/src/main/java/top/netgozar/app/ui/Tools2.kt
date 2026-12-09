@@ -420,8 +420,8 @@ fun HelpScreen(ui: AppState.Ui) {
             "The big button connects and disconnects. Above it you see the current and tunnel IP; if they differ, the tunnel is working. The stability card scores your connection from 0 to 100."
         ),
         tr("سرورها", "Servers") to tr(
-            "«افزودن سرور» برای لینک vless/vmess/trojan و «لینک اشتراک» برای آدرس اشتراک است. «ورود QR» دوربین را باز می‌کند و پایین آن دکمهٔ گالری دارد. «تست همه» پینگ همه را می‌گیرد و سریع‌ترین را انتخاب می‌کند.",
-            "Add server for vless/vmess/trojan links, Subscription link for a sub URL. Add QR opens the camera with a gallery button at the bottom. Test all pings every server and picks the fastest."
+            "«افزودن سرور» برای لینک vless/vmess/trojan و «لینک اشتراک» برای آدرس اشتراک است. «از عکس QR» عکسی را که از قبل دارید (اسکرین‌شات لینک یا عکس کد QR) انتخاب می‌کند و متن داخل آن را می‌خواند. «تست همه» پینگ همه را می‌گیرد و سریع‌ترین را انتخاب می‌کند.",
+            "Add server for vless/vmess/trojan links, Subscription link for a sub URL. QR image reads a code from a picture you already have (a link screenshot or a QR photo). Test all pings every server and picks the fastest."
         ),
         tr("بدون اشتراک", "No subscription") to tr(
             "این نسخه حساب، سریال و خرید ندارد. سرورها را از تب «سرورها» با لینک، لینک اشتراک یا کد QR اضافه کن؛ برای اتصال امروز فقط همین کافی است.",

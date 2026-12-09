@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -7,7 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- برنامه به دوربین دسترسی ندارد؛ اسکن QR از روی عکس انتخابی کاربر انجام می‌شود.
+         این خط هر مجوز دوربینی را که کتابخانه‌ای در مانیفست ادغام‌شده اضافه کند حذف می‌کند. -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
     <!-- خواندن باند، دکل و قدرت سیگنال در صفحهٔ «سیگنال» -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -22,7 +25,6 @@
     <!-- قفل برنامه با اثر انگشت / بیومتریک -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
 
     <!-- فهرست برنامه‌های نصب‌شده برای «انتخاب برنامه‌ها» -->
@@ -67,15 +69,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- اسکنر QR: دوربین عمودی -->
-        <activity
-            android:name=".ui.CapturePortraitActivity"
-            android:screenOrientation="portrait"
-            android:stateNotNeeded="true"
-            android:theme="@style/zxing_CaptureTheme"
-            android:windowSoftInputMode="stateAlwaysHidden"
-            android:exported="false" />
 
         <!-- سرویس تونل: کل ترافیک دستگاه از آن عبور می‌کند -->
         <service

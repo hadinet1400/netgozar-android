@@ -11,51 +11,23 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import top.netgozar.app.core.AppState
 
 /**
- * اسکنر QR/بارکد:
- *  - دوربین عمودی باز می‌شود (صفحه چرخانده نمی‌شود)
- *  - امکان انتخاب عکس از گالری هم هست
+ * خواندن کد QR از روی عکس.
+ *
+ * برنامه به دوربین دسترسی ندارد: کاربر عکسی را که از قبل دارد (اسکرین‌شات
+ * لینک سرور یا عکس کد QR) انتخاب می‌کند و متن داخل آن خوانده می‌شود.
+ * انتخاب عکس با انتخابگر سیستم انجام می‌شود و هیچ مجوز ذخیره‌سازی یا
+ * دوربینی لازم ندارد.
+ *
  * نتیجه می‌تواند لینک سرور، لینک اشتراک یا متن چندخطی باشد.
  */
 @Composable
-fun rememberQrScanner(onText: (String) -> Unit): () -> Unit {
-    val camera = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val text = result?.contents?.trim().orEmpty()
-        if (text.isNotEmpty()) onText(text)
-    }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) {
-            val text = decodeQrFromUri(uri)
-            if (text.isNullOrBlank()) {
-                AppState.toast("در این عکس کد QR پیدا نشد")
-            } else {
-                onText(text)
-            }
-        }
-    }
-    return {
-        val opts = ScanOptions().apply {
-            setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-            setPrompt("NetGozar")
-            setBeepEnabled(false)
-            // دوربین عمودی باز می‌شود؛ قبلاً افقی بود
-            setOrientationLocked(false)
-            setBarcodeImageEnabled(true)
-            setCaptureActivity(CapturePortraitActivity::class.java)
-        }
-        try {
-            camera.launch(opts)
-        } catch (t: Throwable) {
-            AppState.toast("اسکنر باز نشد")
-        }
-    }
-}
+fun rememberQrScanner(onText: (String) -> Unit): () -> Unit =
+    rememberGalleryScanner(onText)
 
-/** اسکن از گالری (دکمهٔ جداگانه) */
+/** انتخاب عکس و خواندن QR داخل آن */
 @Composable
 fun rememberGalleryScanner(onText: (String) -> Unit): () -> Unit {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -65,7 +37,11 @@ fun rememberGalleryScanner(onText: (String) -> Unit): () -> Unit {
         }
     }
     return {
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        try {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } catch (t: Throwable) {
+            AppState.toast("انتخاب عکس باز نشد")
+        }
     }
 }
 

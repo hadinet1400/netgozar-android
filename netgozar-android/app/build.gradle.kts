@@ -13,8 +13,8 @@ android {
         applicationId = "top.netgozar.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3604
-        versionName = "3.6.4"
+        versionCode = 3605
+        versionName = "3.6.5"
     }
 
     // هر معماری پردازنده فایل جدا می‌گیرد تا APK نصف حجم شود.
@@ -123,8 +123,7 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // اسکن بارکد و QR برای افزودن سرور یا لینک اشتراک
-    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // خواندن و ساخت QR از روی عکس (بدون دوربین — برنامه مجوز CAMERA ندارد)
     implementation("com.google.zxing:core:3.5.3")
 
     // هستهٔ اتصال Xray — فایل app/libs/libxray.aar داخل پروژه هست

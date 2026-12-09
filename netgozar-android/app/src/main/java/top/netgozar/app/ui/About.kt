@@ -463,9 +463,9 @@ The service is for personal and lawful access only. The following are prohibited
 
 ۵) دسترسی‌ها
 • مجوز VPN فقط برای عبور ترافیک دستگاه استفاده می‌شود.
-• دوربین فقط برای اسکن کد QR سرور یا لینک اشتراک استفاده می‌شود و عکسی ذخیره یا ارسال نمی‌کند.
+• برنامه به دوربین دسترسی ندارد؛ کد QR سرور از روی عکسی که خودتان انتخاب می‌کنید خوانده می‌شود.
 • فهرست برنامه‌ها فقط روی گوشی و فقط برای انتخاب برنامه‌های تونل استفاده می‌شود.
-• برنامه به مخاطبین، پیامک، موقعیت مکانی و میکروفون دسترسی ندارد.
+• برنامه به مخاطبین، پیامک و میکروفون دسترسی ندارد. مجوز موقعیت مکانی فقط برای خواندن مشخصات دکل، باند و شبکه‌های وای‌فای در صفحهٔ «سیگنال» است و موقعیت شما ذخیره یا ارسال نمی‌شود.
 
 ۶) لاگ‌ها و گزارش خطا
 • گزارش‌های داخلی برنامه فقط روی همان گوشی ذخیره می‌شوند.
@@ -502,9 +502,9 @@ The service is for personal and lawful access only. The following are prohibited
 
 5) Permissions
 • The VPN permission is used only to route device traffic.
-• The camera is used only to scan a server QR code or subscription link and never stores or uploads a photo.
+• The app has no camera access; a server QR code is read from a picture you choose.
 • The installed-apps list is used only on your phone, only to choose which apps use the tunnel.
-• The app has no access to contacts, SMS, location or microphone.
+• The app has no access to contacts, SMS or the microphone. Location permission is used only to read cell-tower, band and Wi-Fi details on the Signal screen; your location is never stored or uploaded.
 
 6) Logs and error reports
 • In-app logs are stored only on this phone.
