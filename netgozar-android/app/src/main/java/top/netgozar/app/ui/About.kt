@@ -232,7 +232,7 @@ NetGozar برای ارائهٔ سرویس فقط داده‌هایی را جمع
 
 ۱) چه اطلاعاتی جمع می‌کنیم
 • شناسهٔ ناشناس دستگاه (HWID): رشتهٔ هش‌شده از شناسهٔ نصب و مشخصات فنی دستگاه. فقط برای تیکت‌های پشتیبانی و اعلان‌ها استفاده می‌شود.
-• شناسهٔ نصب: یک شناسهٔ تصادفی برای شناخت نصب در پنل، ارسال اعلان و پشتیبانی.
+• شناسهٔ نصب: یک شناسهٔ تصادفی برای شناخت نصب در پنل، ارسال اعلان و پشتیبانی. همین شناسه برای شمارش ناشناس نصب‌ها هم استفاده می‌شود و همراه آن فقط نسخهٔ برنامه، نسخهٔ اندروید، دستهٔ حافظهٔ دستگاه، زبان و نام فروشگاه نصب‌کننده ثبت می‌شود؛ در این شمارش نام، شماره و آدرس IP ذخیره نمی‌شود.
 • شمارهٔ موبایل: فقط اگر خودتان آن را در تیکت پشتیبانی وارد کنید.
 • حجم مصرفی آپلود و دانلود: فقط به‌صورت محلی روی گوشی و برای نمایش در برنامه؛ جایی ارسال نمی‌شود.
 • مشخصات فنی برای پشتیبانی: نسخهٔ برنامه، مدل دستگاه، نسخهٔ اندروید، معماری پردازنده، زبان، منطقهٔ زمانی و اندازهٔ صفحه.
@@ -286,7 +286,7 @@ NetGozar collects only the data described here. We never sell your data, and the
 
 1) What we collect
 • Anonymous device ID (HWID): a hashed string built from the install ID and device details. Used only for support tickets and notices.
-• Install ID: a random identifier used to recognise this installation for the panel, notifications and support.
+• Install ID: a random identifier used to recognise this installation for the panel, notifications and support. The same identifier is used for anonymous install counts, which record only the app version, Android version, device memory class, language and the name of the installing store; no name, phone number or IP address is included.
 • Mobile number: only if you enter it yourself in a support ticket.
 • Upload and download totals: kept only on the phone, to show them in the app; they are never sent anywhere.
 • Technical details for support: app version, device model, Android version, CPU architecture, language, time zone and screen size.
