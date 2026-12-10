@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -633,26 +632,20 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
             }
         }
 
-        // ---- پشتیبانی و نگهداری ----
-        // این کارت از تب «ابزارها» به تنظیمات منتقل شده و با راهنمای قبلی
-        // همین صفحه یکی شده است تا هر چیز یک جای مشخص داشته باشد.
+        // ---- نگهداری و گزارش ----
+        // پشتیبانی یک جای مشخص در «بیشتر» دارد؛ این کارت فقط ابزار نگهداری است.
         var showBackup by remember { mutableStateOf(false) }
         var showRestore by remember { mutableStateOf(false) }
         var restoreText by remember { mutableStateOf("") }
         var backupText by remember { mutableStateOf("") }
 
-        NgCard(title = if (en) "Support & maintenance" else "پشتیبانی و نگهداری", icon = Icons.Filled.SupportAgent) {
+        NgCard(title = if (en) "Maintenance & reports" else "نگهداری و گزارش", icon = Icons.Filled.SupportAgent) {
             SetRow(
                 Icons.Filled.MenuBook,
                 if (en) "Full app guide" else "راهنمای کامل برنامه",
                 if (en) "Every tab, every button and common fixes"
                 else "هر تب، هر دکمه و رفع مشکل‌های رایج"
             ) { onOpen(Page.HELP) }
-            SetRow(
-                Icons.Filled.SmartToy,
-                if (en) "Support tickets" else "پشتیبانی و تیکت",
-                if (en) "Send a message and see the reply" else "پیام بفرست و پاسخ را همین‌جا ببین"
-            ) { onOpen(Page.SUPPORT) }
             SetRow(
                 Icons.Filled.Speed,
                 if (en) "Diagnostics & speed test" else "عیب‌یابی و تست سرعت",
@@ -666,7 +659,7 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
 
             Spacer(Modifier.height(8.dp))
             PrimaryButton(
-                text = if (en) "Send network report to support" else "ارسال گزارش شبکه به پشتیبانی",
+                text = if (en) "Send network report" else "ارسال گزارش شبکه",
                 icon = Icons.Filled.Send,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !ui.ticketBusy
@@ -839,7 +832,7 @@ fun SettingsScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                 }
                 Spacer(Modifier.height(8.dp))
                 GhostButton(
-                    text = if (en) "Send report to support" else "ارسال گزارش به پشتیبانی",
+                    text = if (en) "Send error report" else "ارسال گزارش خطا",
                     modifier = Modifier.fillMaxWidth()
                 ) { AppState.sendErrorReport() }
             }

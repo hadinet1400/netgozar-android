@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import top.netgozar.app.R
 import top.netgozar.app.core.Prefs
 import top.netgozar.app.core.Lang
 import top.netgozar.app.core.AppState
+import top.netgozar.app.core.Support
 import top.netgozar.app.vpn.XrayEngine
 
 @Composable
@@ -171,26 +171,15 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(
-                    text = tr("سایت", "Website"),
-                    icon = Icons.Filled.Cloud,
-                    modifier = Modifier.weight(1f)
-                ) { openUrl(ctx, Prefs.siteUrl.ifBlank { "https://netgozar.top" }) }
-                GhostButton(
-                    text = tr("ربات بله", "Bale bot"),
-                    icon = Icons.Filled.SmartToy,
-                    modifier = Modifier.weight(1f)
-                ) { openUrl(ctx, ui.siteInfo.botLink.ifBlank { "https://ble.ir/" }) }
-            }
-            if (ui.siteInfo.supportLink.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                GhostButton(
-                    text = tr("پشتیبانی", "Support"),
-                    modifier = Modifier.fillMaxWidth()
-                ) { openUrl(ctx, ui.siteInfo.supportLink) }
-            }
+            GhostButton(
+                text = tr("سایت", "Website"),
+                icon = Icons.Filled.Cloud,
+                modifier = Modifier.fillMaxWidth()
+            ) { openUrl(ctx, Prefs.siteUrl.ifBlank { "https://netgozar.top" }) }
         }
+
+        // ---- دانلود ویندوز و اندروید ----
+        DownloadsCard(ui)
 
         // ---- دربارهٔ ما: متن از پنل سایت، با پشتیبانی از تگ‌های ساده ----
         val en = Lang.isEn()
@@ -204,12 +193,6 @@ fun AboutScreen(ui: AppState.Ui, onOpen: (Page) -> Unit = {}) {
                 NgTag("Android", NG.Blue)
                 NgTag("v" + BuildConfig.VERSION_NAME, NG.Teal)
                 NgTag("Xray", NG.Violet)
-            }
-            if (ui.siteInfo.contact.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                HLine()
-                Spacer(Modifier.height(8.dp))
-                LabelValue(tr("ارتباط با ما", "Contact"), ui.siteInfo.contact)
             }
         }
 
@@ -572,6 +555,90 @@ Support
 • The Support section in the app or the Bale bot. Include your app version and phone model for a faster answer."""
 }
 
+/**
+ * دانلود مستقیم نسخه‌های ویندوز و اندروید، با شمارهٔ نسخهٔ همان لحظه.
+ * آدرس‌ها از پنل می‌آیند؛ اگر پنل لینک اندروید را نداده باشد، همان
+ * نسخهٔ منتشرشده در گیت‌هاب استفاده می‌شود.
+ */
+@Composable
+private fun DownloadsCard(ui: AppState.Ui) {
+    val ctx = LocalContext.current
+    val info = ui.siteInfo
+    val winVer = Support.windowsVersion(info)
+    val winUrl = Support.windowsUrl(info)
+    val droidVer = Support.androidVersion(info, BuildConfig.VERSION_NAME)
+    val arm64 = android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+
+    NgCard(title = tr("دانلود نسخه‌ها", "Downloads"), icon = Icons.Filled.Download) {
+        Text(
+            tr("نسخهٔ ویندوز و اندروید را از همین‌جا مستقیم دریافت کن.",
+                "Get the Windows and Android builds directly from here."),
+            fontSize = 11.5.sp, color = NG.Muted
+        )
+
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("NetGozar برای ویندوز", "NetGozar for Windows"),
+                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text,
+                modifier = Modifier.weight(1f)
+            )
+            NgTag(if (winVer.isBlank()) "—" else "v$winVer", NG.Blue)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            tr("نسخهٔ نصبی ویندوز ۱۰ و ۱۱", "Installer for Windows 10/11"),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+        Spacer(Modifier.height(8.dp))
+        GhostButton(
+            text = if (winUrl.isBlank()) tr("به‌زودی", "Coming soon")
+                   else tr("دانلود برای ویندوز", "Download for Windows"),
+            icon = Icons.Filled.Download,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = winUrl.isNotBlank()
+        ) { if (winUrl.isNotBlank()) openUrl(ctx, winUrl) }
+
+        Spacer(Modifier.height(12.dp))
+        HLine()
+        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                tr("NetGozar برای اندروید", "NetGozar for Android"),
+                fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NG.Text,
+                modifier = Modifier.weight(1f)
+            )
+            NgTag("v$droidVer", NG.Teal)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            tr("APK مستقیم، ${if (arm64) "arm64" else "arm32"}",
+                "Direct APK, ${if (arm64) "arm64" else "arm32"}"),
+            fontSize = 10.5.sp, color = NG.Faint
+        )
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(
+            text = tr("دانلود نسخهٔ اندروید", "Download for Android"),
+            icon = Icons.Filled.Download,
+            modifier = Modifier.fillMaxWidth()
+        ) { openUrl(ctx, Support.androidUrl(info, droidVer, arm64)) }
+        if (arm64) {
+            Spacer(Modifier.height(6.dp))
+            GhostButton(
+                text = tr("نسخهٔ arm32 برای گوشی‌های قدیمی‌تر", "arm32 build for older phones"),
+                modifier = Modifier.fillMaxWidth()
+            ) { openUrl(ctx, Support.androidUrl(info, droidVer, false)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr("نسخهٔ نصب‌شده روی این گوشی: v${BuildConfig.VERSION_NAME}",
+                "Installed on this phone: v${BuildConfig.VERSION_NAME}"),
+            fontSize = 10.sp, color = NG.Faint
+        )
+    }
+}
+
 @Composable
 private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo, onOpen: (Page) -> Unit) {
     val en = Lang.isEn()
@@ -617,7 +684,11 @@ private fun LegalCard(info: top.netgozar.app.core.Api.SiteInfo, onOpen: (Page) -
             Spacer(Modifier.height(6.dp))
             HLine()
             Spacer(Modifier.height(6.dp))
-            LabelValue(tr("پشتیبانی", "Support"), info.contact)
+            Text(
+                tr("برای حذف داده‌ها یا هر پرسش حقوقی، از بخش «پشتیبانی» پیام بده.",
+                    "For data deletion or any legal question, write from the Support section."),
+                fontSize = 10.5.sp, color = NG.Faint
+            )
         }
         Spacer(Modifier.height(8.dp))
         GhostButton(

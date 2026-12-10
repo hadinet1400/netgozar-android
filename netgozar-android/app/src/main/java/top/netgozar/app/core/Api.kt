@@ -346,7 +346,16 @@ object Api {
         val donateLink: String = "",
         /** حجم و مدت هدیهٔ نصب */
         val trialGb: Double = 1.0,
-        val trialDays: Int = 30
+        val trialDays: Int = 30,
+        /** نام کاربری یا لینک ربات تلگرام؛ خالی یعنی ربات پیش‌فرض برنامه */
+        val telegram: String = "",
+        /** نسخه و لینک مستقیم ویندوز (از بلوک latest پنل) */
+        val winVersion: String = "",
+        val winUrl: String = "",
+        /** نسخه و لینک‌های مستقیم اندروید (از بلوک android پنل) */
+        val androidVersion: String = "",
+        val androidArm64: String = "",
+        val androidArm32: String = ""
     )
 
     fun siteInfo(): SiteInfo {
@@ -368,6 +377,9 @@ object Api {
         val about = asObject(obj.opt("about"))
         val donate = asObject(obj.opt("donate"))
         val trial = asObject(obj.opt("trial"))
+        // بلوک‌های نسخه: latest برای ویندوز و android برای اپ اندروید
+        val latest = asObject(obj.opt("latest"))
+        val android = asObject(obj.opt("android"))
         /** بازکردن رشته‌های escape‌شده: \n، \"، \\ و \uXXXX */
         fun unescape(t: String): String {
             if (!t.contains('\\')) return t
@@ -466,7 +478,13 @@ object Api {
             donateHolder = donate?.optString("holder", "").orEmpty(),
             donateLink = donate?.optString("link", "").orEmpty(),
             trialGb = trial?.optDouble("gb", 1.0) ?: 1.0,
-            trialDays = trial?.optInt("days", 30) ?: 30
+            trialDays = trial?.optInt("days", 30) ?: 30,
+            telegram = brand?.optString("telegram", "").orEmpty(),
+            winVersion = latest?.optString("version", "").orEmpty(),
+            winUrl = latest?.optString("url", "").orEmpty(),
+            androidVersion = android?.optString("version", "").orEmpty(),
+            androidArm64 = android?.optString("arm64", "").orEmpty(),
+            androidArm32 = android?.optString("arm32", "").orEmpty()
         )
     }
 

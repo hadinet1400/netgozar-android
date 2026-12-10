@@ -56,6 +56,7 @@ import top.netgozar.app.core.AppState
 import top.netgozar.app.core.IpInfo
 import top.netgozar.app.core.Lang
 import top.netgozar.app.core.Prefs
+import top.netgozar.app.core.Support
 
 private fun openBrowser(url: String) {
     val ctx = AppState.context() ?: return
@@ -280,21 +281,27 @@ fun SupportScreen(ui: AppState.Ui) {
 
         NgCard(title = tr("پشتیبانی", "Support"), icon = Icons.Filled.SupportAgent) {
             Text(
-                tr("سؤالت را همین‌جا بنویس؛ پاسخ از ربات بله هم برایت می‌آید و در همین صفحه دیده می‌شود.",
-                    "Write your question here; the answer also arrives via the Bale bot and appears on this page."),
+                tr("برای گفتگوی سریع، ربات تلگرام یا بله را باز کن. تیکت داخل برنامه هم همین‌جا ثبت می‌شود و پاسخش در همین صفحه می‌آید.",
+                    "For a quick chat open the Telegram or Bale bot. A ticket sent here is answered on this page too."),
                 fontSize = 11.5.sp, color = NG.Muted
             )
-            if (ui.siteInfo.supportLink.isNotBlank() || ui.siteInfo.botLink.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                GhostButton(
-                    text = tr("گفتگوی مستقیم در بله", "Open Bale chat"),
-                    icon = Icons.Filled.OpenInNew,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val link = ui.siteInfo.supportLink.ifBlank { ui.siteInfo.botLink }
-                    openBrowser(link)
-                }
-            }
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton(
+                text = tr("پشتیبانی در تلگرام", "Support on Telegram"),
+                icon = Icons.Filled.Send,
+                modifier = Modifier.fillMaxWidth()
+            ) { openBrowser(Support.telegram(ui.siteInfo)) }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                text = tr("پشتیبانی در بله", "Support on Bale"),
+                icon = Icons.Filled.SupportAgent,
+                modifier = Modifier.fillMaxWidth()
+            ) { openBrowser(Support.bale(ui.siteInfo)) }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr("ربات تلگرام: @${Support.TELEGRAM_USER}", "Telegram bot: @${Support.TELEGRAM_USER}"),
+                fontSize = 10.sp, color = NG.Faint
+            )
             Spacer(Modifier.height(12.dp))
             NgTextField(
                 value = subject,

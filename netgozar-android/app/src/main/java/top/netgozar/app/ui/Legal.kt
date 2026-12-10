@@ -108,13 +108,11 @@ fun LegalScreen(ui: AppState.Ui) {
         }
 
         if (info.contact.isNotBlank()) {
-            NgCard(title = tr("پشتیبانی", "Support")) {
-                Text(info.contact, fontSize = 12.sp, color = NG.Text)
-                Spacer(Modifier.height(4.dp))
+            NgCard(title = tr("ارتباط حقوقی", "Legal contact")) {
                 Text(
-                    tr("برای حذف داده‌ها یا هر پرسش حقوقی، از همین راه ارتباط بگیر.",
-                        "For data deletion or any legal question, contact us here."),
-                    fontSize = 10.5.sp, color = NG.Faint
+                    tr("برای حذف داده‌ها یا هر پرسش حقوقی، از بخش «پشتیبانی» در «بیشتر» پیام بده.",
+                        "For data deletion or any legal question, write from Support under More."),
+                    fontSize = 11.5.sp, color = NG.Muted
                 )
             }
         }

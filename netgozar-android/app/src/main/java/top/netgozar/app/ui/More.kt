@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -91,13 +92,16 @@ fun MoreScreen(ui: AppState.Ui, onOpen: (Page) -> Unit) {
         }
 
         NgCard(title = tr("برنامه", "App")) {
+            MoreRow(Icons.Filled.SmartToy, tr("پشتیبانی", "Support"),
+                tr("ربات تلگرام و بله، تیکت و پاسخ", "Telegram and Bale bots, tickets and replies")) {
+                onOpen(Page.SUPPORT)
+            }
             MoreRow(Icons.Filled.Settings, tr("تنظیمات", "Settings"),
-                tr("زبان، اتصال، امنیت، پشتیبانی و نگهداری",
-                    "Language, connection, security, support and maintenance")) {
+                tr("زبان، اتصال و امنیت", "Language, connection and security")) {
                 onOpen(Page.SETTINGS)
             }
             MoreRow(Icons.Filled.Info, tr("درباره و بروزرسانی", "About & update"),
-                tr("نسخه، هستهٔ اتصال و بروزرسانی", "Version, core and updates")) {
+                tr("نسخه، دانلود ویندوز و اندروید", "Version, Windows and Android downloads")) {
                 onOpen(Page.ABOUT)
             }
             MoreRow(Icons.Filled.PrivacyTip, tr("اطلاعات حقوقی", "Legal"),
