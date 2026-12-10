@@ -470,9 +470,9 @@ fun HelpScreen(ui: AppState.Ui) {
             "در تنظیمات پین یا الگو بگذار؛ با اثر انگشت هم باز می‌شود. با رفتن به پس‌زمینه دوباره قفل می‌شود. «محافظت از صفحه» عکس‌برداری را می‌بندد و پیش‌نمایش برنامه را در فهرست برنامه‌ها پنهان می‌کند.",
             "Set a PIN or pattern in Settings; fingerprint also unlocks. It re-locks when the app goes to the background. Screen protection blocks screenshots and hides the app preview in the recents list."
         ),
-        tr("پشتیبانی و نگهداری", "Support & maintenance") to tr(
-            "همه‌چیز در «تنظیمات ← پشتیبانی و نگهداری» است: راهنمای کامل، تیکت پشتیبانی، گزارش‌ها، ارسال گزارش شبکه یا خطا، و پشتیبان‌گیری و بازیابی تنظیمات. پشتیبان فقط روی گوشی خودت می‌ماند.",
-            "Everything is in Settings → Support & maintenance: the full guide, support tickets, logs, sending a network or error report, and backup/restore. The backup stays on your phone."
+        tr("پشتیبانی، دانلود و نگهداری", "Support, downloads & maintenance") to tr(
+            "پشتیبانی یک جای مشخص دارد: «بیشتر ← پشتیبانی»؛ آنجا دکمهٔ ربات تلگرام و بله و فرم تیکت هست. «بیشتر ← درباره و بروزرسانی» نسخهٔ ویندوز و اندروید را با دکمهٔ دانلود مستقیم نشان می‌دهد. در «تنظیمات ← نگهداری و گزارش» هم راهنما، گزارش‌ها، ارسال گزارش شبکه یا خطا و پشتیبان‌گیری و بازیابی تنظیمات است. پشتیبان فقط روی گوشی خودت می‌ماند.",
+            "Support has one place: More → Support, with the Telegram and Bale bot buttons and the ticket form. More → About & update shows the Windows and Android versions with direct download buttons. Settings → Maintenance & reports holds the guide, logs, network or error reports and backup/restore. The backup stays on your phone."
         ),
         tr("عیب‌یابی سریع", "Quick fixes") to tr(
             "اینترنت قطع است: اول سرور دیگری را انتخاب کن و «تست همه» را بزن؛ اگر همه قرمز بودند، شبکهٔ خودت را عوض کن. وصل می‌شود ولی سایت باز نمی‌شود: در «ابزارها» سنجش شبکه را بزن و اگر DNS کند بود «بهترین DNS» را انتخاب کن. کند است: سرور نزدیک‌تر انتخاب کن و جیتر را در «کیفیت اتصال» ببین. دانلود اینستاگرام نشد: اول تحریم‌شکن را روشن کن و دوباره امتحان کن.",
